@@ -25,7 +25,8 @@
   #progress { height: 10px; background: #333; border-radius: 5px; overflow: hidden; margin-top: 8px; }
   #bar { height: 100%; width: 0; background: #2b7cff; transition: width .15s; }
   #video { position: fixed; left: -9999px; top: 0; width: 320px; height: auto; opacity: 0; pointer-events: none; }
-  #overlay { display: none; position: fixed; inset: 0; pointer-events: none; }
+  #xr8canvas { position: fixed; inset: 0; width: 100% !important; height: 100% !important; z-index: 1; touch-action: none; }
+  #overlay { display: none; position: fixed; inset: 0; pointer-events: none; z-index: 5; }
   #overlay.on { display: block; }
   #overlay .msg { position: absolute; top: 16px; left: 16px; right: 16px; background: rgba(0,0,0,.6);
                   padding: 10px; border-radius: 8px; text-align: center; }
@@ -86,6 +87,7 @@
   <button class="alt" id="btnToggle">Afficher : avatar</button>
 
   <button id="btnXR" disabled>2. Poser le danseur sur ma table (AR)</button>
+  <button id="btnXR8" disabled style="display:none">2. Poser le danseur sur ma table (AR)</button>
 
   <div class="box" id="recBox" style="display:none">
     <div id="recInfo"></div>
@@ -99,6 +101,7 @@
     Filme-toi en entier (de la tête aux pieds), de face, bien éclairé, avec le téléphone posé immobile.<br>
     En AR : bouge doucement le téléphone vers la table jusqu'à voir le cercle blanc, puis touche l'écran pour poser le danseur. Touche encore pour le déplacer.<br>
     Pour faire une vidéo : en AR, touche « ● Filmer », puis « ■ Stop ». La vidéo (avec le son de ta danse, ou ta musique) apparaît sur cette page, prête à partager. Le micro n'est enregistré que si tu choisis « Son de la vidéo AR : micro de la pièce ». Si ça ne marche pas : utilise l'enregistreur d'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d'écran »).<br>
+    Suivi AR sans ARCore : moteur 8th Wall © Niantic Spatial, Inc., utilisé sous <a href="https://github.com/8thwall/engine/blob/main/LICENSE" style="color:#7fd3ff">XR Engine License Agreement</a> (logiciel fourni « tel quel », sans garantie). Cette page n'est ni liée à, ni approuvée par Niantic Spatial.<br>
     Avatars fournis : « Banane cool », « Grenouille », « Vache cool » © Polygonal Mind, licence <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.fr" style="color:#7fd3ff">CC0</a> (usage commercial autorisé, source <a href="https://github.com/ToxSam/open-source-avatars" style="color:#7fd3ff">100Avatars</a>). « Seed-san » © VirtualCast, Inc., licence <a href="https://vrm.dev/licenses/1.0/" style="color:#7fd3ff">VRM Public License 1.0</a> (crédit obligatoire). Ton avatar importé reste sur ton téléphone.
   </div>
 </main>
@@ -454,6 +457,7 @@ const ua = navigator.userAgent;
 const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const isAndroid = /Android/.test(ua);
 let xrOK = false;
+const xr8Possible = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext && !!window.WebAssembly;
 async function detect() {
   if (!window.isSecureContext) showError('Page non sécurisée : il faut l\'ouvrir en HTTPS.');
   if (navigator.xr) {
@@ -462,13 +466,23 @@ async function detect() {
   }
   let txt;
   if (xrOK) txt = 'WebXR AR disponible (Android / Chrome) : analyse + aperçu + AR OK';
-  else if (isIOS) txt = 'iPhone / iPad : analyse et aperçu 3D oui, mais l\'AR sur la table n\'est pas encore disponible dans cette version.';
-  else if (isAndroid) txt = 'Android sans WebXR AR (Chrome à jour ? « Services Google Play pour la RA » installé ?) : analyse + aperçu seulement.';
+  else if (xr8Possible && (isIOS || isAndroid)) txt = (isIOS ? 'iPhone / iPad' : 'Android sans ARCore') + ' : analyse + aperçu + AR avec le moteur 8th Wall (suivi de la table dans le navigateur, nouveau : à tester).';
+  else if (isIOS) txt = 'iPhone / iPad : analyse et aperçu 3D oui, mais l\'AR sur la table n\'est pas disponible ici.';
+  else if (isAndroid) txt = 'Android : analyse + aperçu seulement (la caméra n\'est pas utilisable ici).';
   else txt = 'Ordinateur : analyse + aperçu 3D seulement (pas d\'AR). Pour l\'AR, ouvre cette page sur ton téléphone.';
   modeEl.textContent = txt;
   refreshXRButton();
 }
-function refreshXRButton() { $('btnXR').disabled = !(xrOK && clip); }
+function refreshXRButton() {
+  $('btnXR').disabled = !(xrOK && clip);
+  // sans WebXR (ex. tablette sans ARCore) : un seul bouton, qui lance le moteur 8th Wall
+  $('btnXR').style.display = (!xrOK && xr8Possible) ? 'none' : '';
+  const b = $('btnXR8');
+  b.style.display = xr8Possible ? '' : 'none';
+  b.disabled = !clip;
+  b.className = xrOK ? 'alt' : '';
+  b.textContent = xrOK ? '2bis. AR de test : moteur 8th Wall (sans ARCore)' : '2. Poser le danseur sur ma table (AR)';
+}
 detect();
 
 // ---------- Analyse de la vidéo (MediaPipe, sur le téléphone) ----------
@@ -699,8 +713,12 @@ function initThree() {
   );
   reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
 
+  ensureHolder(); scene.add(holder);
+}
+function ensureHolder() {
+  if (holder) return;
   arFig = makeFigure();
-  holder = new THREE.Group(); holder.visible = false; holder.add(arFig.group); scene.add(holder);
+  holder = new THREE.Group(); holder.visible = false; holder.add(arFig.group);
 }
 
 for (const b of [$('btnSize'), $('btnRec'), $('btnExit')]) b.addEventListener('beforexrselect', e => e.preventDefault());
@@ -932,7 +950,10 @@ function recFrame(time, frame) {
   if (sec >= REC_MAX_SEC) stopRec();
 }
 
-$('btnRec').addEventListener('click', () => { if (recState === 'off') startRec(); else stopRec(); });
+$('btnRec').addEventListener('click', () => {
+  if (xr8On) { if (recState === 'off') startRec8(); else stopRec8(); return; }
+  if (recState === 'off') startRec(); else stopRec();
+});
 
 // MediaRecorder écrit un mp4 « en morceaux » sans durée : WhatsApp le lit comme 1 seconde.
 // On le réécrit en mp4 standard (durée + index au début), sans recompresser : rapide, sur le téléphone.
@@ -977,6 +998,211 @@ $('btnSave').addEventListener('click', () => {
   const f = videoFile(), a = document.createElement('a');
   a.href = lastVideoUrl; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
 });
+
+// ---------- Mode sans ARCore : moteur 8th Wall (suivi de la table par la caméra, dans le navigateur) ----------
+// Le moteur est chargé depuis internet (jsDelivr) au premier lancement, sans clé ni compte. Il dessine lui-même
+// la caméra + l'avatar dans un canvas : pour la vidéo, on copie simplement ce canvas (plus simple qu'en WebXR).
+const XR8_URL = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
+const XR8_RESP = new URLSearchParams(location.search).has('resp'); // secours : échelle « responsive » si les tailles sont fausses
+let xr8On = false, xr8Canvas = null, xr8S = null, reticle8 = null, rec8 = null, xr8Promise = null;
+
+function loadXR8() {
+  if (window.XR8 && window.XR8.run) return Promise.resolve(window.XR8);
+  if (!xr8Promise) xr8Promise = new Promise((resolve, reject) => {
+    const t = setTimeout(() => { xr8Promise = null; reject(new Error('le moteur AR met trop de temps à charger (connexion ?)')); }, 60000);
+    window.addEventListener('xrloaded', () => { clearTimeout(t); resolve(window.XR8); }, { once: true });
+    const el = document.createElement('script');
+    el.src = XR8_URL; el.async = true; el.crossOrigin = 'anonymous'; el.setAttribute('data-preload-chunks', 'slam');
+    el.onerror = () => { clearTimeout(t); xr8Promise = null; reject(new Error('moteur AR non chargé (connexion ?)')); };
+    document.head.appendChild(el);
+  });
+  return xr8Promise;
+}
+
+// le moteur dessine dans le canvas à la taille qu'on lui donne : plein écran, à la résolution de l'écran (2x maximum)
+function fitXR8Canvas() {
+  if (!xr8Canvas) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = Math.round(window.innerWidth * dpr), h = Math.round(window.innerHeight * dpr);
+  if (xr8Canvas.width !== w || xr8Canvas.height !== h) { xr8Canvas.width = w; xr8Canvas.height = h; }
+}
+window.addEventListener('resize', fitXR8Canvas);
+window.addEventListener('orientationchange', () => setTimeout(fitXR8Canvas, 300));
+
+function bestHit8(x, y) {
+  const rank = { DETECTED_SURFACE: 3, ESTIMATED_SURFACE: 2, FEATURE_POINT: 1 };
+  const hs = window.XR8.XrController.hitTest(x, y, ['FEATURE_POINT', 'ESTIMATED_SURFACE', 'DETECTED_SURFACE']) || [];
+  let best = null;
+  for (const h of hs) if (h.distance > 0.15 && (!best || (rank[h.type] || 0) > (rank[best.type] || 0))) best = h;
+  return best;
+}
+
+function placeAt8(h) {
+  const cam = xr8S.camera.position;
+  holder.position.set(h.position.x, h.position.y, h.position.z);
+  holder.rotation.set(0, Math.atan2(cam.x - h.position.x, cam.z - h.position.z), 0);
+  holder.visible = true; placed = true;
+  $('xrMsg').textContent = 'Bonhomme posé ! Touche l\'écran pour le déplacer.';
+}
+
+function xr8Update() {
+  if (!xr8S) return;
+  const time = performance.now();
+  const h = bestHit8(0.5, 0.5);
+  if (h) { reticle8.position.set(h.position.x, h.position.y, h.position.z); reticle8.visible = true; } else reticle8.visible = false;
+  if (!placed && $('xrMsg').dataset.s !== 'found' && h) { $('xrMsg').dataset.s = 'found'; $('xrMsg').textContent = 'Surface trouvée : touche l\'écran pour poser le danseur.'; }
+  const dt = Math.min((time - lastXR) / 1000, 0.1); lastXR = time;
+  const useAv = !!(showAvatar && avatar);
+  if (useAv && avatar.group.parent !== holder) holder.add(avatar.group);
+  if (avatar) avatar.group.visible = useAv;
+  arFig.group.visible = !useAv;
+  if (clip && holder.visible) { const tc = danceClock(time); if (useAv) avatar.update(poseAt(tc), dt); else arFig.update(poseAt(tc)); }
+}
+
+async function startXR8() {
+  unlockAudio();
+  try {
+    // iPhone : l'accès aux capteurs de mouvement se demande ici, tout de suite après le toucher
+    if (isIOS && typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+      const r = await DeviceMotionEvent.requestPermission();
+      if (r !== 'granted') throw new Error('capteurs de mouvement refusés (Réglages > Safari > Mouvement et orientation)');
+    }
+    ensureHolder();
+    placed = false; holder.visible = false; holder.scale.setScalar(SIZES[sizeIdx]);
+    $('btnSize').textContent = 'Taille : ' + sizeLabel();
+    recState = 'off'; refreshRecBtn();
+    $('xrMsg').dataset.s = '';
+    $('xrMsg').textContent = 'Chargement du moteur AR (~6 Mo, une seule fois)…';
+    $('overlay').classList.add('on');
+    session = { end: stopXR8, enabledFeatures: ['xr8'] }; xr8On = true;
+    const XR8 = await loadXR8();
+    if (!xr8On) return;                       // quitté pendant le chargement
+    if (!window.THREE) window.THREE = { ...THREE };   // le moteur cherche three.js dans la page
+    xr8Canvas = document.createElement('canvas'); xr8Canvas.id = 'xr8canvas';
+    document.body.insertBefore(xr8Canvas, $('overlay'));
+    fitXR8Canvas();
+    xr8Canvas.addEventListener('pointerup', (e) => {
+      if (!xr8S) return;
+      const h = bestHit8(e.clientX / window.innerWidth, e.clientY / window.innerHeight) || bestHit8(0.5, 0.5);
+      if (h) placeAt8(h); else $('xrMsg').textContent = 'Pas encore de surface trouvée : bouge doucement le téléphone en visant la table.';
+    });
+    XR8.XrController.configure({ scale: XR8_RESP ? 'responsive' : 'absolute' });
+    XR8.addCameraPipelineModules([
+      XR8.XrController.pipelineModule(),
+      XR8.GlTextureRenderer.pipelineModule(),
+      XR8.Threejs.pipelineModule(),
+      {
+        name: 'choregraphe',
+        onStart: () => {
+          const { scene, camera, renderer } = XR8.Threejs.xrScene();
+          xr8S = { scene, camera, renderer };
+          scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+          const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, 2, 1); scene.add(sun);
+          reticle8 = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+          reticle8.visible = false; scene.add(reticle8);
+          scene.add(holder);
+          camera.position.set(0, 1.4, 0);
+          XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
+          $('xrMsg').textContent = 'Vise la table et bouge doucement…';
+        },
+        onUpdate: () => { try { xr8Update(); } catch (e) { console.error(e); } },
+        onRender: () => { if (recState !== 'off') { try { rec8Frame(performance.now()); } catch (e) { console.error(e); abortRec8('Erreur pendant l\'enregistrement : ' + (e.message || e)); } } },
+        onCameraStatusChange: ({ status }) => {
+          if (status === 'requesting') $('xrMsg').textContent = 'Autorise la caméra pour continuer…';
+          else if (status === 'failed') { showError('Caméra refusée ou indisponible.'); stopXR8(); }
+        },
+        onException: (e) => { console.error(e); showError('Moteur AR : ' + (e && e.message || JSON.stringify(e))); },
+      },
+    ]);
+    XR8.run({ canvas: xr8Canvas });
+  } catch (e) {
+    showError('Lancement de l\'AR (moteur 8th Wall) échoué : ' + (e.message || e));
+    stopXR8();
+  }
+}
+
+function stopXR8() {
+  if (!xr8On) return;
+  xr8On = false;
+  if (recState !== 'off') stopRec8();
+  const XR8 = window.XR8;
+  try { if (XR8 && XR8.stop) { XR8.stop(); XR8.clearCameraPipelineModules(); } } catch (e) { console.warn(e); }
+  if (holder) holder.removeFromParent();
+  if (xr8Canvas) { xr8Canvas.remove(); xr8Canvas = null; }
+  xr8S = null; reticle8 = null; session = null;
+  $('overlay').classList.remove('on');
+}
+$('btnXR8').addEventListener('click', startXR8);
+if (new URLSearchParams(location.search).has('selftest')) window.__x8dbg = () => { const c = xr8S.camera, r = xr8S.renderer; const v = holder.position.clone().project(c); const wp = new THREE.Vector3(); const g = avatar && avatar.group; const bb = g && new THREE.Box3().setFromObject(g); return JSON.stringify({ ndc: v.toArray(), calls: r.info.render.calls, tris: r.info.render.triangles, camFov: c.fov, near: c.near, far: c.far, aspect: c.aspect, sceneKids: xr8S.scene.children.map(k => k.type), bb: bb && [bb.min.toArray(), bb.max.toArray()], gscale: g && g.scale.toArray(), gpos: g && g.position.toArray(), rsize: r.getSize(new THREE.Vector2()).toArray(), cm: c.matrixWorld.elements.slice(12, 15) }); };
+window.__x8front = (d) => { const c = xr8S.camera; const f = new THREE.Vector3(0, 0, -d).applyQuaternion(c.quaternion).add(c.position); placeAt8({ position: f }); };
+window.__x8place = (x, y, z) => placeAt8({ position: { x, y, z } });
+if (new URLSearchParams(location.search).has('selftest')) window.__x8 = () => ({ cam: xr8S && xr8S.camera.position.toArray(), holder: holder && holder.position.toArray(), vis: holder && holder.visible, scale: holder && holder.scale.x, kids: holder && holder.children.map(c => c.type + ':' + c.visible), av: !!avatar, show: showAvatar, hit: window.XR8 && JSON.stringify(window.XR8.XrController.hitTest(0.5, 0.5, ['FEATURE_POINT', 'ESTIMATED_SURFACE', 'DETECTED_SURFACE'])), clip: !!clip });
+
+// Vidéo : on copie le canvas du moteur (caméra + avatar) vers un petit canvas 2D, avec la marque ; MediaRecorder le filme
+function startRec8() {
+  if (!xr8On || recState !== 'off') return;
+  if (typeof MediaRecorder === 'undefined') { $('xrMsg').textContent = 'Ce navigateur ne sait pas enregistrer de vidéo.'; return; }
+  recState = 'starting'; refreshRecBtn();
+}
+function stopRec8() {
+  if (recState === 'off') return;
+  const r = rec8; recState = 'off'; rec8 = null; refreshRecBtn();
+  if (r && r.recorder.state !== 'inactive') r.recorder.stop();
+}
+function abortRec8(why) {
+  const r = rec8; recState = 'off'; rec8 = null; refreshRecBtn();
+  if (r) { r.discard = true; try { if (r.recorder.state !== 'inactive') r.recorder.stop(); } catch (e) {} }
+  $('xrMsg').textContent = why + ' Solution de repli : enregistreur d\'écran du téléphone.';
+}
+function setupRec8(src) {
+  const sw = src.width, sh = src.height;
+  let w, h;
+  if (sw <= sh) { w = REC_SHORT; h = Math.round(REC_SHORT * sh / sw); } else { h = REC_SHORT; w = Math.round(REC_SHORT * sw / sh); }
+  w &= ~1; h &= ~1;
+  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const useMic = !!(soundSrc === 'mic' && micStream && actx && micStream.getAudioTracks().some(t => t.readyState === 'live'));
+  const withAudio = useMic || !!(soundOn && aSrc && actx && actx.state === 'running');
+  const mime = recMime(withAudio);
+  const stream = canvas.captureStream(REC_FPS);
+  const r = { w, h, canvas, ctx, last: -1e9, t0: performance.now(), chunks: [], discard: false, hasAudio: withAudio };
+  if (withAudio) { r.audioDest = actx.createMediaStreamDestination(); if (useMic) { r.micNode = actx.createMediaStreamSource(micStream); r.micNode.connect(r.audioDest); } else tapGain.connect(r.audioDest); r.audioDest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); }
+  r.recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4000000, ...(withAudio ? { audioBitsPerSecond: 128000 } : {}) });
+  r.recorder.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  r.recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    if (r.audioDest) { try { tapGain.disconnect(r.audioDest); } catch (e) {} }
+    if (r.micNode) { try { r.micNode.disconnect(); } catch (e) {} }
+    if (r.discard) return;
+    const type = (r.recorder.mimeType || mime || 'video/webm').split(';')[0];
+    const sec = Math.round((performance.now() - r.t0) / 100) / 10;
+    finishRec(new Blob(r.chunks, { type }), type, sec, r.hasAudio);
+  };
+  r.recorder.start(1000);
+  rec8 = r;
+  if (withAudio) restartAudio();   // la vidéo démarre au début de la danse et de la musique
+  return r;
+}
+function rec8Frame(time) {
+  if (!xr8Canvas || !xr8S) return;
+  const src = xr8S.renderer.domElement;
+  if (!src.width || !src.height) return;
+  if (!rec8) setupRec8(src);
+  const r = rec8;
+  if (time - r.last < 1000 / REC_FPS - 5) return;
+  r.last = time;
+  const { ctx, w, h } = r;
+  ctx.drawImage(src, 0, 0, w, h);   // dans la même image que le rendu : le canvas WebGL est encore lisible
+  ctx.save();
+  ctx.font = `600 ${Math.round(w * 0.04)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 4; ctx.fillStyle = 'rgba(255,255,255,.8)';
+  ctx.fillText('Chorégraphe AR', w / 2, h - Math.round(h * 0.035));
+  ctx.restore();
+  if (recState === 'starting') { recState = 'on'; $('xrMsg').textContent = 'Enregistrement en cours… touche « ■ Stop » pour finir.'; }
+  const sec = (performance.now() - r.t0) / 1000;
+  refreshRecBtn(sec);
+  if (sec >= REC_MAX_SEC) stopRec8();
+}
 
 // Outil de test (seulement si « ?selftest » est dans l'adresse) : fait tourner la chaîne d'enregistrement sans caméra AR
 if (new URLSearchParams(location.search).has('selftest')) {
