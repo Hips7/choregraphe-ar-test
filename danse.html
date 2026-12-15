@@ -66,6 +66,8 @@
 
   <div class="box small" id="soundBox">Son : <span id="soundInfo">pas encore de danse</span></div>
   <button class="alt" id="btnSound">🔊 Son : oui</button>
+  <button class="alt" id="btnSrc">🎞 Son de la vidéo AR : celui de ma danse</button>
+  <div class="small" id="srcHelp" style="display:none">Mode micro : la musique n'est plus jouée par le téléphone (sinon le micro la reprendrait en écho). Mets ta musique avec une autre enceinte si tu veux l'entendre en filmant. Le micro enregistre alors tout ce qu'il entend dans la pièce.</div>
   <label class="btn alt" for="fileMusic">🎵 Mettre une autre musique (mp3…)</label>
   <input type="file" id="fileMusic" accept="audio/*">
   <button class="alt" id="btnMusicReset" style="display:none">↩ Reprendre le son de ma vidéo</button>
@@ -89,7 +91,7 @@
     La vidéo reste sur ton téléphone : rien n'est envoyé sur internet.<br>
     Filme-toi en entier (de la tête aux pieds), de face, bien éclairé, avec le téléphone posé immobile.<br>
     En AR : bouge doucement le téléphone vers la table jusqu'à voir le cercle blanc, puis touche l'écran pour poser le danseur. Touche encore pour le déplacer.<br>
-    Pour faire une vidéo : en AR, touche « ● Filmer », puis « ■ Stop ». La vidéo (avec le son de ta danse, ou ta musique) apparaît sur cette page, prête à partager. Le micro n'est pas enregistré. Si ça ne marche pas : utilise l'enregistreur d'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d'écran »).<br>
+    Pour faire une vidéo : en AR, touche « ● Filmer », puis « ■ Stop ». La vidéo (avec le son de ta danse, ou ta musique) apparaît sur cette page, prête à partager. Le micro n'est enregistré que si tu choisis « Son de la vidéo AR : micro de la pièce ». Si ça ne marche pas : utilise l'enregistreur d'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d'écran »).<br>
     Avatar fourni : « Seed-san » © VirtualCast, Inc., licence <a href="https://vrm.dev/licenses/1.0/" style="color:#7fd3ff">VRM Public License 1.0</a> (crédit obligatoire). Ton avatar importé reste sur ton téléphone.
   </div>
 </main>
@@ -327,12 +329,16 @@ let videoAudio = null;   // son du film de danse (AudioBuffer) ou null
 let musicAudio = null;   // musique importée (remplace le son du film) ou null
 let soundOn = true;
 let aSrc = null, aBuf = null, audioStart = 0;
+let tapGain = null;       // départ du son vers l'enregistrement vidéo
+let soundSrc = 'origin';  // son de la vidéo AR : 'origin' (film de danse / musique) ou 'mic' (micro du téléphone)
+let micStream = null;
 let loopCache = { src: null, clip: null, buf: null };
 
 function getCtx() {
   if (!actx) {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-    actx = new AC(); outGain = actx.createGain(); outGain.connect(actx.destination);
+    actx = new AC(); outGain = actx.createGain(); outGain.connect(actx.destination); tapGain = actx.createGain();
+    outGain.gain.value = soundSrc === 'mic' ? 0 : 1;
     actx.addEventListener('statechange', refreshAudio);
   }
   return actx;
@@ -357,7 +363,7 @@ function loopBuffer() {
   return out;
 }
 function startAudio(buf) {
-  const s = actx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(outGain); s.start();
+  const s = actx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(outGain); s.connect(tapGain); s.start();
   aSrc = s; aBuf = buf; audioStart = actx.currentTime;
 }
 function stopAudio() { try { aSrc.stop(); } catch (e) {} try { aSrc.disconnect(); } catch (e) {} aSrc = null; aBuf = null; }
@@ -381,6 +387,8 @@ function refreshSoundUI() {
   else t = 'aucun (vidéo sans son, ou son illisible). Tu peux mettre une musique ci-dessous.';
   if (clip && has && soundOn && !aSrc && actx && actx.state !== 'running') t += ' — touche l\'écran pour l\'entendre';
   $('soundInfo').textContent = t;
+  $('btnSrc').textContent = soundSrc === 'mic' ? '🎙 Son de la vidéo AR : micro de la pièce' : '🎞 Son de la vidéo AR : celui de ma danse';
+  $('srcHelp').style.display = soundSrc === 'mic' ? 'block' : 'none';
   $('btnSound').textContent = soundOn ? '🔊 Son : oui' : '🔇 Son : non (vidéo sans son)';
   $('btnMusicReset').style.display = musicAudio ? 'block' : 'none';
 }
@@ -613,6 +621,17 @@ async function handleFile(file) {
 $('fileCam').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
 $('fileImp').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
 $('btnToggle').addEventListener('click', () => { showAvatar = !showAvatar; refreshToggle(); });
+$('btnSrc').addEventListener('click', async () => {
+  unlockAudio();
+  if (soundSrc === 'mic') {
+    soundSrc = 'origin'; if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+  } else {
+    try { micStream = await navigator.mediaDevices.getUserMedia({ audio: true }); soundSrc = 'mic'; }
+    catch (e) { showError('Micro refusé ou indisponible (' + (e.message || e) + '). On garde le son de ta danse.'); soundSrc = 'origin'; }
+  }
+  if (outGain) outGain.gain.value = soundSrc === 'mic' ? 0 : 1;
+  refreshAudio();
+});
 $('btnSound').addEventListener('click', () => { unlockAudio(); soundOn = !soundOn; refreshAudio(); });
 $('fileMusic').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
@@ -798,7 +817,7 @@ function abortRec(why) {
   recFallback(why);
 }
 
-function disposeRec(r) { if (r.audioDest) { try { outGain.disconnect(r.audioDest); } catch (e) {} } r.rtA.dispose(); r.rtB.dispose(); r.quadGeo.dispose(); r.camMat.dispose(); r.blitMat.dispose(); }
+function disposeRec(r) { if (r.audioDest) { try { tapGain.disconnect(r.audioDest); } catch (e) {} } if (r.micNode) { try { r.micNode.disconnect(); } catch (e) {} } r.rtA.dispose(); r.rtB.dispose(); r.quadGeo.dispose(); r.camMat.dispose(); r.blitMat.dispose(); }
 
 function setupRec(camW, camH) {
   let w, h;
@@ -826,10 +845,11 @@ function setupRec(camW, camH) {
   const img = new ImageData(new Uint8ClampedArray(buf.buffer), w, h);
   const r = { w, h, rtA, rtB, quadGeo, camTex, camMat, blitMat, camScene: mk(camMat), blitScene: mk(blitMat), qCam: new THREE.Camera(),
               recCam, canvas, ctx, buf, img, last: -1e9, t0: performance.now(), chunks: [], discard: false };
-  const withAudio = !!(soundOn && aSrc && actx && actx.state === 'running'); // le son du film / la musique, jamais le micro
+  const useMic = !!(soundSrc === 'mic' && micStream && actx && micStream.getAudioTracks().some(t => t.readyState === 'live')); // micro seulement si choisi
+  const withAudio = useMic || !!(soundOn && aSrc && actx && actx.state === 'running');
   const mime = recMime(withAudio);
   const stream = canvas.captureStream(REC_FPS);
-  if (withAudio) { r.audioDest = actx.createMediaStreamDestination(); outGain.connect(r.audioDest); r.audioDest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); }
+  if (withAudio) { r.audioDest = actx.createMediaStreamDestination(); if (useMic) { r.micNode = actx.createMediaStreamSource(micStream); r.micNode.connect(r.audioDest); } else tapGain.connect(r.audioDest); r.audioDest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); }
   r.hasAudio = withAudio;
   r.recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4000000, ...(withAudio ? { audioBitsPerSecond: 128000 } : {}) });
   r.recorder.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
