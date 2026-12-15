@@ -31,6 +31,10 @@
   #overlay .row { position: absolute; bottom: 24px; left: 16px; right: 16px; display: flex; gap: 10px; }
   #overlay button { margin: 0; pointer-events: auto; }
   #btnExit { background: #c33; }
+  #btnRec { background: #d62d4a; }
+  #btnRec.on { background: #fff; color: #d62d4a; }
+  #overlay .row button { padding: 14px 6px; font-size: .95rem; }
+  #recVideo { width: 100%; max-height: 70vh; border-radius: 8px; margin-top: 8px; background: #000; }
 </style>
 <script type="importmap">
 { "imports": {
@@ -67,10 +71,18 @@
 
   <button id="btnXR" disabled>2. Poser le danseur sur ma table (AR)</button>
 
+  <div class="box" id="recBox" style="display:none">
+    <div id="recInfo"></div>
+    <video id="recVideo" controls playsinline></video>
+    <button id="btnShare">📤 Partager la vidéo</button>
+    <button class="alt" id="btnSave">💾 Enregistrer dans le téléphone</button>
+  </div>
+
   <div class="box small">
     La vidéo reste sur ton téléphone : rien n'est envoyé sur internet.<br>
     Filme-toi en entier (de la tête aux pieds), de face, bien éclairé, avec le téléphone posé immobile.<br>
     En AR : bouge doucement le téléphone vers la table jusqu'à voir le cercle blanc, puis touche l'écran pour poser le danseur. Touche encore pour le déplacer.<br>
+    Pour faire une vidéo : en AR, touche « ● Filmer », puis « ■ Stop ». La vidéo (sans son) apparaît sur cette page, prête à partager. Si ça ne marche pas : utilise l'enregistreur d'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d'écran »).<br>
     Avatar fourni : « Seed-san » © VirtualCast, Inc., licence <a href="https://vrm.dev/licenses/1.0/" style="color:#7fd3ff">VRM Public License 1.0</a> (crédit obligatoire). Ton avatar importé reste sur ton téléphone.
   </div>
 </main>
@@ -81,6 +93,7 @@
   <div class="msg" id="xrMsg">Vise la table et bouge doucement…</div>
   <div class="row">
     <button id="btnSize">Taille</button>
+    <button id="btnRec">● Filmer</button>
     <button id="btnExit">Quitter l'AR</button>
   </div>
 </div>
@@ -553,7 +566,7 @@ function initThree() {
   holder = new THREE.Group(); holder.visible = false; holder.add(arFig.group); scene.add(holder);
 }
 
-for (const b of [$('btnSize'), $('btnExit')]) b.addEventListener('beforexrselect', e => e.preventDefault());
+for (const b of [$('btnSize'), $('btnRec'), $('btnExit')]) b.addEventListener('beforexrselect', e => e.preventDefault());
 $('btnSize').addEventListener('click', () => {
   sizeIdx = (sizeIdx + 1) % SIZES.length; holder.scale.setScalar(SIZES[sizeIdx]);
   $('btnSize').textContent = 'Taille : ' + sizeLabel();
@@ -565,11 +578,10 @@ $('btnXR').addEventListener('click', async () => {
     placed = false; holder.visible = false; holder.scale.setScalar(SIZES[sizeIdx]);
     $('btnSize').textContent = 'Taille : ' + sizeLabel();
     $('xrMsg').textContent = 'Vise la table et bouge doucement…';
-    session = await navigator.xr.requestSession('immersive-ar', {
-      requiredFeatures: ['hit-test'],
-      optionalFeatures: ['dom-overlay'],
-      domOverlay: { root: $('overlay') }
-    });
+    const base = { requiredFeatures: ['hit-test'], domOverlay: { root: $('overlay') } };
+    try { session = await navigator.xr.requestSession('immersive-ar', { ...base, optionalFeatures: ['dom-overlay', 'camera-access'] }); }
+    catch (e) { console.warn('camera-access refusé, AR sans enregistrement :', e); session = await navigator.xr.requestSession('immersive-ar', { ...base, optionalFeatures: ['dom-overlay'] }); }
+    recState = 'off'; refreshRecBtn();
     $('overlay').classList.add('on');
     renderer.domElement.style.display = 'block';
     await renderer.xr.setReferenceSpaceType('local');
@@ -580,7 +592,8 @@ $('btnXR').addEventListener('click', async () => {
 
     session.addEventListener('select', placeFigure);
     session.addEventListener('end', () => {
-      hitSource = null; session = null;
+      if (recState !== 'off') stopRec();
+      glBinding = null; hitSource = null; session = null;
       $('overlay').classList.remove('on');
       renderer.domElement.style.display = 'none';
       renderer.setAnimationLoop(null);
@@ -623,6 +636,221 @@ function renderXR(time, frame) {
   arFig.group.visible = !useAv;
   if (clip && holder.visible) { if (useAv) avatar.update(poseAt(time / 1000), dt); else arFig.update(poseAt(time / 1000)); }
   renderer.render(scene, camera);
+  if (recState !== 'off' && frame) {
+    try { recFrame(time, frame); } catch (e) { console.error(e); abortRec('Erreur pendant l\'enregistrement : ' + (e.message || e)); }
+  }
+}
+
+// ---------- Enregistrer une vidéo en AR (caméra du téléphone + avatar + petite marque) ----------
+// En WebXR l'image de la caméra n'est pas dans le canvas : on la récupère avec « Raw Camera Access » (camera-access),
+// on la dessine dans une image hors écran, on y ajoute l'avatar vu depuis la même position, puis on lit les pixels
+// pour les envoyer à MediaRecorder. Tout se passe sur le téléphone.
+const REC_SHORT = 540;     // petit côté de la vidéo (pixels)
+const REC_SS = 1.5;        // rendu plus grand puis réduit = bords plus lisses
+const REC_FPS = 30, REC_MAX_SEC = 60;
+const FLIP_CAM = new URLSearchParams(location.search).has('flipcam'); // secours si l'image caméra sort à l'envers
+let recState = 'off';      // 'off' | 'starting' | 'on'
+let glBinding = null, rec = null, noCam = 0, lastVideo = null, lastVideoUrl = null;
+
+const SRGB_GLSL = `
+  vec3 toLin(vec3 c) { return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c)); }
+  vec3 toSrgb(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }`;
+const QUAD_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+function recMime() {
+  if (typeof MediaRecorder === 'undefined') return null;
+  const list = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return list.find(m => MediaRecorder.isTypeSupported(m)) || '';
+}
+
+function refreshRecBtn(sec) {
+  const b = $('btnRec');
+  b.classList.toggle('on', recState === 'on');
+  b.textContent = recState === 'off' ? '● Filmer' : recState === 'starting' ? '… démarrage'
+    : '■ Stop ' + Math.floor((sec || 0) / 60) + ':' + String(Math.floor((sec || 0) % 60)).padStart(2, '0');
+}
+
+function recFallback(why) {
+  recState = 'off'; refreshRecBtn();
+  $('xrMsg').textContent = why + ' Solution de repli : enregistreur d\'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d\'écran »).';
+}
+
+function startRec() {
+  if (!session || recState !== 'off') return;
+  const feats = session.enabledFeatures;
+  if (feats && !feats.includes('camera-access')) return recFallback('Ton téléphone ne donne pas l\'image caméra à la page.');
+  if (!window.XRWebGLBinding) return recFallback('Ce navigateur ne sait pas copier l\'image caméra.');
+  if (typeof MediaRecorder === 'undefined') return recFallback('Ce navigateur ne sait pas enregistrer de vidéo.');
+  glBinding = glBinding || new XRWebGLBinding(session, renderer.getContext());
+  noCam = 0; recState = 'starting'; refreshRecBtn();
+}
+
+function stopRec() {
+  if (recState === 'off') return;
+  const r = rec; recState = 'off'; refreshRecBtn();
+  if (r && r.recorder.state !== 'inactive') r.recorder.stop();
+}
+
+function abortRec(why) {
+  const r = rec; recState = 'off'; refreshRecBtn();
+  if (r) { r.discard = true; try { if (r.recorder.state !== 'inactive') r.recorder.stop(); } catch (e) {} disposeRec(r); rec = null; }
+  recFallback(why);
+}
+
+function disposeRec(r) { r.rtA.dispose(); r.rtB.dispose(); r.quadGeo.dispose(); r.camMat.dispose(); r.blitMat.dispose(); }
+
+function setupRec(camW, camH) {
+  let w, h;
+  if (camW <= camH) { w = REC_SHORT; h = Math.round(REC_SHORT * camH / camW); } else { h = REC_SHORT; w = Math.round(REC_SHORT * camW / camH); }
+  w &= ~1; h &= ~1;
+  const hf = renderer.extensions.has('EXT_color_buffer_float');
+  const rtA = new THREE.WebGLRenderTarget(Math.round(w * REC_SS), Math.round(h * REC_SS),
+    { type: hf ? THREE.HalfFloatType : THREE.UnsignedByteType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false });
+  const rtB = new THREE.WebGLRenderTarget(w, h, { type: THREE.UnsignedByteType, depthBuffer: false, generateMipmaps: false });
+  const quadGeo = new THREE.PlaneGeometry(2, 2);
+  const camTex = new THREE.Texture(); camTex.minFilter = camTex.magFilter = THREE.LinearFilter; camTex.generateMipmaps = false;
+  const camMat = new THREE.ShaderMaterial({
+    uniforms: { tCam: { value: camTex }, flip: { value: FLIP_CAM ? 1 : 0 } }, vertexShader: QUAD_VS, depthTest: false, depthWrite: false,
+    fragmentShader: `uniform sampler2D tCam; uniform float flip; varying vec2 vUv; ${SRGB_GLSL}
+      void main() { vec2 uv = vUv; if (flip > 0.5) uv.y = 1.0 - uv.y; gl_FragColor = vec4(toLin(texture2D(tCam, uv).rgb), 1.0); }` });
+  const blitMat = new THREE.ShaderMaterial({
+    uniforms: { tSrc: { value: rtA.texture } }, vertexShader: QUAD_VS, depthTest: false, depthWrite: false,
+    fragmentShader: `uniform sampler2D tSrc; varying vec2 vUv; ${SRGB_GLSL}
+      void main() { gl_FragColor = vec4(toSrgb(texture2D(tSrc, vec2(vUv.x, 1.0 - vUv.y)).rgb), 1.0); }` }); // 1 - y : les pixels lus sont à l'envers
+  const mk = (mat) => { const sc = new THREE.Scene(); const m = new THREE.Mesh(quadGeo, mat); m.frustumCulled = false; sc.add(m); return sc; };
+  const recCam = new THREE.PerspectiveCamera(); recCam.matrixAutoUpdate = false; recCam.matrixWorldAutoUpdate = false;
+  const canvas = document.createElement('canvas'); canvas.width = w; canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  const buf = new Uint8Array(w * h * 4);
+  const img = new ImageData(new Uint8ClampedArray(buf.buffer), w, h);
+  const r = { w, h, rtA, rtB, quadGeo, camTex, camMat, blitMat, camScene: mk(camMat), blitScene: mk(blitMat), qCam: new THREE.Camera(),
+              recCam, canvas, ctx, buf, img, last: -1e9, t0: performance.now(), chunks: [], discard: false };
+  const mime = recMime();
+  const stream = canvas.captureStream(REC_FPS);
+  r.recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4000000 });
+  r.recorder.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
+  r.recorder.onstop = () => {
+    stream.getTracks().forEach(t => t.stop());
+    if (r.discard) return;
+    const type = (r.recorder.mimeType || mime || 'video/webm').split(';')[0];
+    const blob = new Blob(r.chunks, { type });
+    const sec = Math.round((performance.now() - r.t0) / 100) / 10;
+    disposeRec(r); if (rec === r) rec = null;
+    finishRec(blob, type, sec);
+  };
+  r.recorder.start(1000);
+  rec = r;
+  return r;
+}
+
+// Une image : caméra + avatar → pixels → canvas 2D (avec la marque) ; MediaRecorder le filme
+function composeFrame(glTex, view) {
+  const r = rec, props = renderer.properties.get(r.camTex);
+  props.__webglTexture = glTex; props.__webglInit = true;   // on prête la texture de la caméra à three.js
+  r.recCam.matrixWorld.fromArray(view.transform.matrix);
+  r.recCam.matrixWorldInverse.copy(r.recCam.matrixWorld).invert();
+  r.recCam.projectionMatrix.fromArray(view.projectionMatrix);
+  r.recCam.projectionMatrixInverse.copy(r.recCam.projectionMatrix).invert();
+  const prevRT = renderer.getRenderTarget(), prevXR = renderer.xr.enabled, prevAuto = renderer.autoClear, prevRet = reticle.visible;
+  try {
+    renderer.xr.enabled = false; renderer.autoClear = false; reticle.visible = false;
+    renderer.setRenderTarget(r.rtA); renderer.clear();
+    renderer.render(r.camScene, r.qCam);       // 1. image de la vraie pièce
+    renderer.render(scene, r.recCam);          // 2. avatar par-dessus, vu depuis le même point
+    renderer.setRenderTarget(r.rtB); renderer.clear();
+    renderer.render(r.blitScene, r.qCam);      // 3. réduction + couleurs normales
+    renderer.readRenderTargetPixels(r.rtB, 0, 0, r.w, r.h, r.buf);
+  } finally {
+    renderer.setRenderTarget(prevRT); renderer.xr.enabled = prevXR; renderer.autoClear = prevAuto; reticle.visible = prevRet;
+  }
+  const { ctx, w, h } = r;
+  ctx.putImageData(r.img, 0, 0);
+  ctx.save();
+  ctx.font = `600 ${Math.round(w * 0.04)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
+  ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 4; ctx.fillStyle = 'rgba(255,255,255,.8)';
+  ctx.fillText('Chorégraphe AR', w / 2, h - Math.round(h * 0.035));
+  ctx.restore();
+}
+
+function recFrame(time, frame) {
+  const pose = frame.getViewerPose(renderer.xr.getReferenceSpace());
+  const view = pose && pose.views[0];
+  if (!view || !view.camera) { if (++noCam > 60) abortRec('La page ne reçoit pas l\'image de la caméra.'); return; }
+  if (!rec) setupRec(view.camera.width, view.camera.height);
+  if (time - rec.last < 1000 / REC_FPS - 5) return;
+  const glTex = glBinding.getCameraImage(view.camera);
+  if (!glTex) { if (++noCam > 60) abortRec('La page ne reçoit pas l\'image de la caméra.'); return; }
+  rec.last = time;
+  composeFrame(glTex, view);
+  if (recState === 'starting') { recState = 'on'; $('xrMsg').textContent = 'Enregistrement en cours… touche « ■ Stop » pour finir.'; }
+  const sec = (performance.now() - rec.t0) / 1000;
+  refreshRecBtn(sec);
+  if (sec >= REC_MAX_SEC) stopRec();
+}
+
+$('btnRec').addEventListener('click', () => { if (recState === 'off') startRec(); else stopRec(); });
+
+function finishRec(blob, type, sec) {
+  if (blob.size < 2000) { showError('La vidéo est vide (aucune image reçue de la caméra).'); return; }
+  lastVideo = { blob, ext: type.includes('mp4') ? 'mp4' : 'webm', sec };
+  if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
+  lastVideoUrl = URL.createObjectURL(blob);
+  $('recVideo').src = lastVideoUrl;
+  $('recInfo').textContent = `Ta vidéo : ${sec.toFixed(1)} s, ${(blob.size / 1048576).toFixed(1)} Mo, format ${lastVideo.ext}, sans son.`;
+  $('btnShare').style.display = (navigator.canShare && navigator.canShare({ files: [videoFile()] })) ? 'block' : 'none';
+  $('recBox').style.display = 'block';
+  if (session) session.end();   // retour sur la page, où la vidéo est prête
+  setTimeout(() => $('recBox').scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+}
+function videoFile() {
+  const d = new Date(), z = (n) => String(n).padStart(2, '0');
+  const name = `choregraphe-ar-${d.getFullYear()}${z(d.getMonth() + 1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}${z(d.getSeconds())}.${lastVideo.ext}`;
+  return new File([lastVideo.blob], name, { type: lastVideo.blob.type });
+}
+$('btnShare').addEventListener('click', async () => {
+  try { await navigator.share({ files: [videoFile()], title: 'Ma danse – Chorégraphe AR' }); }
+  catch (e) { if (e.name !== 'AbortError') showError('Partage impossible : ' + e.message + ' — utilise « Enregistrer dans le téléphone ».'); }
+});
+$('btnSave').addEventListener('click', () => {
+  const f = videoFile(), a = document.createElement('a');
+  a.href = lastVideoUrl; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+});
+
+// Outil de test (seulement si « ?selftest » est dans l'adresse) : fait tourner la chaîne d'enregistrement sans caméra AR
+if (new URLSearchParams(location.search).has('selftest')) {
+  window.__rec = {
+    async run(seconds) {
+      if (!renderer) initThree();
+      const gl = renderer.getContext();
+      const c = document.createElement('canvas'); c.width = 320; c.height = 640; const x = c.getContext('2d');
+      const g = x.createLinearGradient(0, 0, 320, 640); g.addColorStop(0, '#d33'); g.addColorStop(.5, '#3a3'); g.addColorStop(1, '#33d');
+      x.fillStyle = g; x.fillRect(0, 0, 320, 640); x.fillStyle = '#fff'; x.font = '40px sans-serif'; x.fillText('HAUT', 100, 60); x.fillText('BAS', 110, 620);
+      const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true); // texture « à la OpenGL » : haut de l'image en haut de l'écran
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (!clip) clip = demoClip();
+      holder.visible = true; holder.position.set(0, -0.3, -0.8); holder.scale.setScalar(0.35);
+      const pc = new THREE.PerspectiveCamera(60, 0.5, 0.01, 20);
+      const view = { transform: { matrix: new THREE.Matrix4().toArray() }, projectionMatrix: pc.projectionMatrix.toArray() };
+      recState = 'on'; setupRec(320, 640);
+      const t0 = performance.now(); let n = 0;
+      while ((performance.now() - t0) / 1000 < seconds) {
+        const t = performance.now();
+        const useAv = !!(showAvatar && avatar);
+        if (useAv && avatar.group.parent !== holder) holder.add(avatar.group);
+        if (avatar) avatar.group.visible = useAv;
+        arFig.group.visible = !useAv;
+        if (useAv) avatar.update(poseAt(t / 1000), 0.033); else arFig.update(poseAt(t / 1000));
+        rec.last = t; composeFrame(tex, view); n++;
+        await new Promise(r => setTimeout(r, 33));
+      }
+      const still = rec.canvas.toDataURL('image/png');
+      stopRec();
+      return { n, still, avatar: !!avatar, mime: recMime() };
+    },
+    get last() { return lastVideo; }
+  };
 }
 
 // ---------- Avatar de base au démarrage ----------
