@@ -895,8 +895,26 @@ function recFrame(time, frame) {
 
 $('btnRec').addEventListener('click', () => { if (recState === 'off') startRec(); else stopRec(); });
 
-function finishRec(blob, type, sec, hasAudio) {
+// MediaRecorder écrit un mp4 « en morceaux » sans durée : WhatsApp le lit comme 1 seconde.
+// On le réécrit en mp4 standard (durée + index au début), sans recompresser : rapide, sur le téléphone.
+const MB_URL = 'https://cdn.jsdelivr.net/npm/mediabunny@1/+esm';
+async function remuxToMp4(blob) {
+  const mb = await import(MB_URL);
+  const input = new mb.Input({ formats: mb.ALL_FORMATS, source: new mb.BlobSource(blob) });
+  const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: 'in-memory' }), target: new mb.BufferTarget() });
+  const conv = await mb.Conversion.init({ input, output });
+  if (!conv.isValid) throw new Error('conversion impossible');
+  await conv.execute();
+  const out = new Blob([output.target.buffer], { type: 'video/mp4' });
+  if (out.size < 2000) throw new Error('fichier vide');
+  return out;
+}
+
+async function finishRec(blob, type, sec, hasAudio) {
   if (blob.size < 2000) { showError('La vidéo est vide (aucune image reçue de la caméra).'); return; }
+  if (session) $('xrMsg').textContent = 'Préparation de la vidéo…';
+  try { blob = await remuxToMp4(blob); type = 'video/mp4'; }
+  catch (e) { console.warn('remux mp4 raté, on garde le fichier brut :', e); showError('Vidéo gardée en format brut (WhatsApp peut la lire comme 1 seconde) : ' + (e.message || e)); }
   lastVideo = { blob, ext: type.includes('mp4') ? 'mp4' : 'webm', sec };
   if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
   lastVideoUrl = URL.createObjectURL(blob);
