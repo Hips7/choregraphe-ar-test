@@ -459,7 +459,14 @@ let lastFrame = 0;
 // ---------- Détection du mode (Android WebXR / iPhone) ----------
 const ua = navigator.userAgent;
 const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isAndroid = /Android/.test(ua);
+// Tablette Android avec Chrome en « site pour ordinateur » : l'identité du navigateur ne dit plus « Android » (X11; Linux), mais l'écran est tactile
+const isAndroid = /Android/.test(ua) || (/X11; Linux/.test(ua) && !/CrOS/.test(ua) && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window));
+let uaSpoofed = false;
+function spoofAndroidUA() {   // le moteur 8th Wall refuse un navigateur qui ne se dit pas Android/iPhone : on lui redonne l'identité mobile
+  if (uaSpoofed || /Android|iPhone|iPad|iPod/.test(navigator.userAgent) || !isAndroid) return;
+  const fake = navigator.userAgent.replace(/\(X11; Linux[^)]*\)/, '(Linux; Android 13; K)').replace(/(Chrome\/[\d.]+) Safari/, '$1 Mobile Safari');
+  try { Object.defineProperty(navigator, 'userAgent', { get: () => fake, configurable: true }); uaSpoofed = true; } catch (e) { console.warn(e); }
+}
 let xrOK = false;
 const xr8Possible = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && window.isSecureContext && !!window.WebAssembly;
 async function detect() {
@@ -1023,7 +1030,7 @@ function xr8Summary() {
   return ['— Diagnostic —', 'étape : ' + xr8D.stage, 'moteur : ' + (window.XR8 ? 'chargé' : 'NON chargé'), 'caméra : ' + xr8D.cam,
     'capteurs : mouvement ' + xr8D.motion + ', gyroscope ' + (xr8D.rot ? 'oui' : 'NON') + ', orientation ' + xr8D.orient,
     'autorisations : ' + JSON.stringify(xr8D.perms), 'WebGL2 : ' + (gl2 ? 'oui' : 'NON') + ', WebAssembly : ' + (window.WebAssembly ? 'oui' : 'NON'),
-    'images traitées : ' + xr8D.frames, (xr8D.exc.length ? 'erreurs : ' + xr8D.exc.join(' | ') : ''), (navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0]].filter(Boolean).join('\n');
+    'images traitées : ' + xr8D.frames, (xr8D.exc.length ? 'erreurs : ' + xr8D.exc.join(' | ') : ''), 'navigateur : ' + (uaSpoofed ? '[identité Android forcée] ' : '') + navigator.userAgent].filter(Boolean).join('\n');
 }
 async function xr8Sensors() {   // les capteurs de mouvement envoient-ils quelque chose ? (le suivi AR en a besoin)
   xr8D.motion = 0; xr8D.rot = false; xr8D.orient = 0; xr8D.perms = {};
@@ -1035,6 +1042,7 @@ async function xr8Sensors() {   // les capteurs de mouvement envoient-ils quelqu
 }
 
 function loadXR8() {
+  spoofAndroidUA();
   if (window.XR8 && window.XR8.run) return Promise.resolve(window.XR8);
   if (!xr8Promise) xr8Promise = new Promise((resolve, reject) => {
     let poll = 0;
@@ -1105,6 +1113,7 @@ function xr8Update() {
 }
 
 let xr8Watch = 0;
+for (const k of ['error', 'warn']) { const o = console[k].bind(console); console[k] = (...a) => { o(...a); try { const t = a.map(x => (x && x.message) || (typeof x === 'object' ? JSON.stringify(x) : String(x))).join(' '); if (xr8On && t.includes('[XR]') && !xr8D.exc.includes(t)) { xr8D.exc.push(t); xr8Say(t.slice(0, 200)); } } catch (e) {} }; }
 async function startXR8(forceNoTrack) {
   unlockAudio();
   try { $('xrErr').textContent = ''; $('xrErr').style.display = 'none'; } catch (e) {}
