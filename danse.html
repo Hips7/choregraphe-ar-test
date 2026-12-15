@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Chorégraphe AR – ma danse en bonhomme 3D</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #111; color: #eee; }
+  main { max-width: 480px; margin: 0 auto; padding: 20px; }
+  h1 { font-size: 1.3rem; margin: 0 0 12px; }
+  .box { background: #222; border-radius: 10px; padding: 12px; margin: 12px 0; font-size: 0.95rem; line-height: 1.4; }
+  .small { font-size: .85rem; color: #aaa; }
+  #mode { font-weight: bold; color: #7fd3ff; }
+  #errors { color: #ff8080; white-space: pre-wrap; font-size: 0.85rem; }
+  #errors:empty { display: none; }
+  button, label.btn { display: block; width: 100%; padding: 16px; margin: 10px 0; font-size: 1.05rem; font-weight: 600; text-align: center;
+           border: 0; border-radius: 10px; background: #2b7cff; color: #fff; cursor: pointer; }
+  button.alt, label.btn.alt { background: #3a3f4b; }
+  button:disabled { background: #444; color: #888; }
+  input[type=file] { display: none; }
+  #view { width: 100%; height: 320px; background: #1b1b1b; border-radius: 10px; overflow: hidden; touch-action: none; }
+  #view canvas { display: block; }
+  #progress { height: 10px; background: #333; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+  #bar { height: 100%; width: 0; background: #2b7cff; transition: width .15s; }
+  #video { position: fixed; left: -9999px; top: 0; width: 320px; height: auto; opacity: 0; pointer-events: none; }
+  #overlay { display: none; position: fixed; inset: 0; pointer-events: none; }
+  #overlay.on { display: block; }
+  #overlay .msg { position: absolute; top: 16px; left: 16px; right: 16px; background: rgba(0,0,0,.6);
+                  padding: 10px; border-radius: 8px; text-align: center; }
+  #overlay .row { position: absolute; bottom: 24px; left: 16px; right: 16px; display: flex; gap: 10px; }
+  #overlay button { margin: 0; pointer-events: auto; }
+  #btnExit { background: #c33; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<main>
+  <h1>Ma danse en bonhomme 3D</h1>
+  <div class="box">Mode détecté : <span id="mode">analyse en cours…</span></div>
+  <div class="box" id="errors"></div>
+
+  <label class="btn" for="fileCam">1. 🎥 Me filmer (~10 s)</label>
+  <input type="file" id="fileCam" accept="video/*" capture>
+  <label class="btn alt" for="fileImp">1bis. 📁 Importer une vidéo</label>
+  <input type="file" id="fileImp" accept="video/*">
+  <button class="alt" id="btnDemo">Essayer sans vidéo (danse d'exemple)</button>
+
+  <div class="box" id="status" style="display:none">
+    <div id="statusTxt"></div>
+    <div id="progress"><div id="bar"></div></div>
+  </div>
+
+  <div id="view"></div>
+  <div class="small" style="margin-top:6px">Aperçu : fais glisser le doigt pour tourner autour du bonhomme.</div>
+
+  <button id="btnXR" disabled>2. Poser le bonhomme sur ma table (AR)</button>
+
+  <div class="box small">
+    La vidéo reste sur ton téléphone : rien n'est envoyé sur internet.<br>
+    Filme-toi en entier (de la tête aux pieds), de face, bien éclairé, avec le téléphone posé immobile.<br>
+    En AR : bouge doucement le téléphone vers la table jusqu'à voir le cercle blanc, puis touche l'écran pour poser le bonhomme. Touche encore pour le déplacer.
+  </div>
+</main>
+
+<video id="video" muted playsinline preload="auto"></video>
+
+<div id="overlay">
+  <div class="msg" id="xrMsg">Vise la table et bouge doucement…</div>
+  <div class="row">
+    <button id="btnSize">Taille</button>
+    <button id="btnExit">Quitter l'AR</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = (id) => document.getElementById(id);
+const modeEl = $('mode'), errEl = $('errors');
+function showError(msg) { errEl.textContent += '⚠ ' + msg + '\n'; console.error(msg); }
+window.addEventListener('error', e => showError(e.message));
+window.addEventListener('unhandledrejection', e => showError(String(e.reason && e.reason.message || e.reason)));
+
+const MP_VERSION = '0.10.21';
+const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSION}`;
+const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
+
+const FPS = 15;          // images analysées par seconde de vidéo
+const MAX_SEC = 10;      // on n'analyse que les 10 premières secondes
+const NL = 33;           // nombre de points du corps (MediaPipe)
+
+// ---------- Données de danse ----------
+// clip = { n, data: Float32Array(n*33*3) } en mètres, repère three.js (Y vers le haut, bonhomme tourné vers +Z),
+// hanches centrées, pieds posés à Y=0.
+let clip = null;
+
+// ---------- Bonhomme en bâtons ----------
+const BONES = [
+  [11,12,0],[11,23,0],[12,24,0],[23,24,0],      // tronc
+  [11,13,1],[13,15,1],[23,25,1],[25,27,1],[27,31,1],[27,29,1],   // côté gauche du danseur
+  [12,14,2],[14,16,2],[24,26,2],[26,28,2],[28,32,2],[28,30,2]    // côté droit
+];
+const JOINTS = [11,12,13,14,15,16,23,24,25,26,27,28];
+const MATS = [0xf2f2f2, 0xff9a3c, 0x3cd7c8].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 }));
+const BONE_GEO = new THREE.CylinderGeometry(0.028, 0.028, 1, 8).translate(0, 0.5, 0);
+const BALL_GEO = new THREE.SphereGeometry(1, 16, 12);
+const UP = new THREE.Vector3(0, 1, 0);
+
+function makeFigure() {
+  const group = new THREE.Group();
+  const bones = BONES.map(([a, b, m]) => { const mesh = new THREE.Mesh(BONE_GEO, MATS[m]); group.add(mesh); return { a, b, mesh }; });
+  const balls = JOINTS.map(j => { const mesh = new THREE.Mesh(BALL_GEO, MATS[0]); mesh.scale.setScalar(j === 15 || j === 16 ? 0.045 : 0.036); group.add(mesh); return { j, mesh }; });
+  const head = new THREE.Mesh(BALL_GEO, MATS[0]); head.scale.setScalar(0.105); group.add(head);
+  const neck = new THREE.Mesh(BONE_GEO, MATS[0]); group.add(neck);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+  shadow.position.y = 0.002; group.add(shadow);
+
+  const A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
+  const P = (p, i, v) => v.set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+  function seg(mesh, a, b) {
+    D.subVectors(b, a); const len = D.length();
+    mesh.position.copy(a); mesh.scale.set(1, Math.max(len, 1e-4), 1);
+    mesh.quaternion.setFromUnitVectors(UP, D.divideScalar(Math.max(len, 1e-4)));
+  }
+  const M = new THREE.Vector3(), H = new THREE.Vector3();
+  return {
+    group,
+    update(p) {
+      for (const bn of bones) seg(bn.mesh, P(p, bn.a, A), P(p, bn.b, B));
+      for (const bl of balls) P(p, bl.j, bl.mesh.position);
+      P(p, 11, A); P(p, 12, B); M.addVectors(A, B).multiplyScalar(0.5);
+      P(p, 7, A); P(p, 8, B); H.addVectors(A, B).multiplyScalar(0.5); H.y += 0.04;
+      head.position.copy(H);
+      seg(neck, M, H);
+    }
+  };
+}
+
+// Image de la danse à l'instant t (secondes), en boucle, avec fondu entre 2 images
+const tmpPose = new Float32Array(NL * 3);
+function poseAt(tSec) {
+  const n = clip.n, f = (tSec * FPS) % n, a = Math.floor(f), b = (a + 1) % n, k = f - a, S = NL * 3;
+  const d = clip.data;
+  for (let i = 0; i < S; i++) tmpPose[i] = d[a * S + i] * (1 - k) + d[b * S + i] * k;
+  return tmpPose;
+}
+
+// ---------- Aperçu 3D sur la page ----------
+const view = $('view');
+const pr = new THREE.WebGLRenderer({ antialias: true });
+pr.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+view.appendChild(pr.domElement);
+const pScene = new THREE.Scene(); pScene.background = new THREE.Color(0x1b1b1b);
+pScene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+const pSun = new THREE.DirectionalLight(0xffffff, 1.5); pSun.position.set(1, 2, 2); pScene.add(pSun);
+const pGrid = new THREE.GridHelper(4, 16, 0x444444, 0x2a2a2a); pScene.add(pGrid);
+const pCam = new THREE.PerspectiveCamera(45, 1, 0.05, 50);
+pCam.position.set(0, 1.1, 3.4);
+const controls = new OrbitControls(pCam, pr.domElement);
+controls.target.set(0, 0.85, 0); controls.enableZoom = false; controls.enablePan = false; controls.update();
+const pFig = makeFigure(); pFig.group.visible = false; pScene.add(pFig.group);
+function resizePreview() {
+  const w = view.clientWidth, h = view.clientHeight;
+  pr.setSize(w, h); pCam.aspect = w / h; pCam.updateProjectionMatrix();
+}
+resizePreview(); window.addEventListener('resize', resizePreview);
+(function previewLoop(ts) {
+  requestAnimationFrame(previewLoop);
+  if (clip) { pFig.update(poseAt(ts / 1000)); pFig.group.visible = true; }
+  pr.render(pScene, pCam);
+})(0);
+
+// ---------- Détection du mode (Android WebXR / iPhone) ----------
+const ua = navigator.userAgent;
+const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const isAndroid = /Android/.test(ua);
+let xrOK = false;
+async function detect() {
+  if (!window.isSecureContext) showError('Page non sécurisée : il faut l\'ouvrir en HTTPS.');
+  if (navigator.xr) {
+    try { xrOK = await navigator.xr.isSessionSupported('immersive-ar'); }
+    catch (e) { showError('Test WebXR impossible : ' + e.message); }
+  }
+  let txt;
+  if (xrOK) txt = 'WebXR AR disponible (Android / Chrome) : analyse + aperçu + AR OK';
+  else if (isIOS) txt = 'iPhone / iPad : analyse et aperçu 3D oui, mais l\'AR sur la table n\'est pas encore disponible dans cette version.';
+  else if (isAndroid) txt = 'Android sans WebXR AR (Chrome à jour ? « Services Google Play pour la RA » installé ?) : analyse + aperçu seulement.';
+  else txt = 'Ordinateur : analyse + aperçu 3D seulement (pas d\'AR). Pour l\'AR, ouvre cette page sur ton téléphone.';
+  modeEl.textContent = txt;
+  refreshXRButton();
+}
+function refreshXRButton() { $('btnXR').disabled = !(xrOK && clip); }
+detect();
+
+// ---------- Analyse de la vidéo (MediaPipe, sur le téléphone) ----------
+let poseLandmarker = null;
+async function getLandmarker() {
+  if (poseLandmarker) return poseLandmarker;
+  setStatus('Chargement du détecteur de corps (une seule fois, ~6 Mo)…', 0);
+  const { PoseLandmarker, FilesetResolver } = await import(`${MP_BASE}/vision_bundle.mjs`);
+  const fileset = await FilesetResolver.forVisionTasks(`${MP_BASE}/wasm`);
+  const make = (delegate) => PoseLandmarker.createFromOptions(fileset, {
+    baseOptions: { modelAssetPath: MODEL_URL, delegate },
+    runningMode: 'VIDEO', numPoses: 1,
+    minPoseDetectionConfidence: 0.4, minPosePresenceConfidence: 0.4, minTrackingConfidence: 0.4
+  });
+  try { poseLandmarker = await make('GPU'); }
+  catch (e) { console.warn('GPU refusé, passage au processeur :', e); poseLandmarker = await make('CPU'); }
+  return poseLandmarker;
+}
+
+function setStatus(txt, frac) {
+  $('status').style.display = 'block';
+  $('statusTxt').textContent = txt;
+  if (frac != null) $('bar').style.width = Math.round(frac * 100) + '%';
+}
+
+function waitSeek(v, t) {
+  return new Promise((res) => {
+    if (Math.abs(v.currentTime - t) < 0.001 && v.readyState >= 2) return res();
+    const done = () => { clearTimeout(to); v.removeEventListener('seeked', done); res(); };
+    const to = setTimeout(done, 4000);
+    v.addEventListener('seeked', done);
+    v.currentTime = t;
+  });
+}
+
+async function analyseVideo(file) {
+  clip = null; refreshXRButton();
+  const lm = await getLandmarker();
+  const v = $('video');
+  const url = URL.createObjectURL(file);
+  try {
+    v.src = url;
+    await new Promise((res, rej) => {
+      v.onloadeddata = res;
+      v.onerror = () => rej(new Error('Impossible de lire cette vidéo (format non reconnu).'));
+      v.load();
+    });
+    let dur = v.duration;
+    if (!isFinite(dur)) { await waitSeek(v, 1e7); dur = v.currentTime; await waitSeek(v, 0); }
+    dur = Math.min(dur, MAX_SEC);
+    const n = Math.floor(dur * FPS);
+    if (n < 8) throw new Error('Vidéo trop courte (il faut au moins 1 seconde).');
+
+    const raw = new Array(n).fill(null);
+    let found = 0;
+    for (let i = 0; i < n; i++) {
+      await waitSeek(v, Math.min(i / FPS, v.duration - 0.02));
+      const res = lm.detectForVideo(v, 1 + i * Math.round(1000 / FPS));
+      if (res.worldLandmarks && res.worldLandmarks[0]) {
+        const w = res.worldLandmarks[0], a = new Float32Array(NL * 3);
+        for (let k = 0; k < NL; k++) { a[k * 3] = w[k].x; a[k * 3 + 1] = -w[k].y; a[k * 3 + 2] = -w[k].z; }
+        raw[i] = a; found++;
+      }
+      setStatus(`Analyse de ta danse… image ${i + 1} / ${n}`, (i + 1) / n);
+    }
+    if (found < n * 0.3) throw new Error('Je ne vois presque jamais de personne dans la vidéo. Filme-toi en entier (tête aux pieds), de face, avec plus de lumière.');
+    // garde-fou : si les épaules sortent plus bas que les hanches, le bonhomme serait à l'envers → on retourne
+    let up = 0, cnt = 0;
+    for (const r of raw) if (r) { up += (r[11 * 3 + 1] + r[12 * 3 + 1]) - (r[23 * 3 + 1] + r[24 * 3 + 1]); cnt++; }
+    if (up < 0) for (const r of raw) if (r) for (let k = 0; k < NL; k++) r[k * 3 + 1] *= -1;
+    clip = buildClip(raw, n);
+    setStatus(`Terminé : ${n} images analysées (${found} avec un corps détecté). Regarde l'aperçu ci-dessous.`, 1);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+  refreshXRButton();
+}
+
+// Trous comblés → lissage léger → pieds posés au sol
+function buildClip(raw, n) {
+  const S = NL * 3;
+  // 1. combler les images où le corps n'a pas été vu
+  const valid = raw.map(r => !!r);
+  for (let i = 0; i < n; i++) {
+    if (valid[i]) continue;
+    let p = i - 1; while (p >= 0 && !valid[p]) p--;
+    let q = i + 1; while (q < n && !valid[q]) q++;
+    const a = p >= 0 ? raw[p] : null, b = q < n ? raw[q] : null, out = new Float32Array(S);
+    if (a && b) { const k = (i - p) / (q - p); for (let j = 0; j < S; j++) out[j] = a[j] * (1 - k) + b[j] * k; }
+    else out.set(a || b);
+    raw[i] = out;
+  }
+  // 2. lissage léger dans le temps : moyenne pondérée [1 2 3 2 1] / 9
+  const W = [1, 2, 3, 2, 1], data = new Float32Array(n * S);
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < S; j++) {
+      let acc = 0, wsum = 0;
+      for (let d = -2; d <= 2; d++) {
+        const k = i + d; if (k < 0 || k >= n) continue;
+        const w = W[d + 2]; acc += raw[k][j] * w; wsum += w;
+      }
+      data[i * S + j] = acc / wsum;
+    }
+  }
+  // 3. pieds au sol : on remonte/descend le bonhomme pour que le point le plus bas touche Y = 0
+  const FEET = [27, 28, 29, 30, 31, 32];
+  for (let i = 0; i < n; i++) {
+    let minY = Infinity;
+    for (const f of FEET) minY = Math.min(minY, data[i * S + f * 3 + 1]);
+    for (let k = 0; k < NL; k++) data[i * S + k * 3 + 1] -= minY;
+  }
+  return { n, data };
+}
+
+// ---------- Danse d'exemple (sans vidéo) ----------
+function demoClip() {
+  const n = 60, S = NL * 3, data = new Float32Array(n * S);
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2, p = new Float32Array(S);
+    const set = (k, x, y, z = 0) => { p[k * 3] = x; p[k * 3 + 1] = y; p[k * 3 + 2] = z; };
+    const sway = Math.sin(t) * 0.05, bob = Math.abs(Math.sin(t)) * 0.03;
+    // repère MediaPipe (Y vers le bas), converti ensuite comme les vraies données
+    const hy = bob;
+    set(23, 0.09 + sway, hy); set(24, -0.09 + sway, hy);
+    set(11, 0.19 + sway * 1.5, hy - 0.5); set(12, -0.19 + sway * 1.5, hy - 0.5);
+    const armL = Math.sin(t) * 0.5, armR = Math.sin(t + Math.PI) * 0.5;
+    set(13, 0.3, hy - 0.42 - armL * 0.2); set(15, 0.38, hy - 0.3 - armL * 0.9, -0.05);
+    set(14, -0.3, hy - 0.42 - armR * 0.2); set(16, -0.38, hy - 0.3 - armR * 0.9, -0.05);
+    const kL = Math.max(0, Math.sin(t)) * 0.25, kR = Math.max(0, -Math.sin(t)) * 0.25;
+    set(25, 0.1, hy + 0.42 - kL * 0.3, -kL); set(27, 0.1, hy + 0.84 - kL * 0.9, kL * 0.5);
+    set(26, -0.1, hy + 0.42 - kR * 0.3, -kR); set(28, -0.1, hy + 0.84 - kR * 0.9, kR * 0.5);
+    set(29, 0.1, hy + 0.87 - kL * 0.9, kL * 0.5 + 0.03); set(31, 0.1, hy + 0.88 - kL * 0.9, kL * 0.5 - 0.1);
+    set(30, -0.1, hy + 0.87 - kR * 0.9, kR * 0.5 + 0.03); set(32, -0.1, hy + 0.88 - kR * 0.9, kR * 0.5 - 0.1);
+    set(0, sway * 2, hy - 0.66, -0.08); set(7, 0.08 + sway * 2, hy - 0.65); set(8, -0.08 + sway * 2, hy - 0.65);
+    for (let k = 0; k < NL; k++) { p[k * 3 + 1] *= -1; p[k * 3 + 2] *= -1; } // mêmes conversions que l'analyse
+    // les points non utilisés restent à (0,0,0) = hanches ; sans effet visible
+    data.set(p, i * S);
+  }
+  // pieds au sol
+  for (let i = 0; i < n; i++) {
+    let minY = Infinity; for (const f of [27, 28, 29, 30, 31, 32]) minY = Math.min(minY, data[i * S + f * 3 + 1]);
+    for (let k = 0; k < NL; k++) data[i * S + k * 3 + 1] -= minY;
+  }
+  return { n, data };
+}
+
+// ---------- Boutons ----------
+async function handleFile(file) {
+  if (!file) return;
+  errEl.textContent = '';
+  try { await analyseVideo(file); }
+  catch (e) { showError(e.message || String(e)); setStatus('Échec de l\'analyse.', 0); }
+}
+$('fileCam').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+$('fileImp').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
+$('btnDemo').addEventListener('click', () => {
+  errEl.textContent = ''; clip = demoClip(); refreshXRButton();
+  setStatus('Danse d\'exemple chargée (aucune vidéo utilisée).', 1);
+});
+
+// ---------- Mode Android : WebXR + hit-test ----------
+let renderer, scene, camera, reticle, session, hitSource = null;
+let holder = null, arFig = null, placed = false;
+const SIZES = [0.1, 0.18, 0.35, 1.0]; // échelle (1 = grandeur nature, ~1,70 m)
+let sizeIdx = 1;
+function sizeLabel() { const s = SIZES[sizeIdx]; return s >= 1 ? 'grandeur nature' : Math.round(1.7 * s * 100) + ' cm'; }
+
+function initThree() {
+  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(window.devicePixelRatio);
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.xr.enabled = true;
+  renderer.domElement.style.display = 'none';
+  document.body.appendChild(renderer.domElement);
+
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.01, 20);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 2));
+  const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, 2, 1); scene.add(sun);
+
+  reticle = new THREE.Mesh(
+    new THREE.RingGeometry(0.08, 0.1, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0xffffff })
+  );
+  reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+
+  arFig = makeFigure();
+  holder = new THREE.Group(); holder.visible = false; holder.add(arFig.group); scene.add(holder);
+}
+
+for (const b of [$('btnSize'), $('btnExit')]) b.addEventListener('beforexrselect', e => e.preventDefault());
+$('btnSize').addEventListener('click', () => {
+  sizeIdx = (sizeIdx + 1) % SIZES.length; holder.scale.setScalar(SIZES[sizeIdx]);
+  $('btnSize').textContent = 'Taille : ' + sizeLabel();
+});
+
+$('btnXR').addEventListener('click', async () => {
+  try {
+    if (!renderer) initThree();
+    placed = false; holder.visible = false; holder.scale.setScalar(SIZES[sizeIdx]);
+    $('btnSize').textContent = 'Taille : ' + sizeLabel();
+    $('xrMsg').textContent = 'Vise la table et bouge doucement…';
+    session = await navigator.xr.requestSession('immersive-ar', {
+      requiredFeatures: ['hit-test'],
+      optionalFeatures: ['dom-overlay'],
+      domOverlay: { root: $('overlay') }
+    });
+    $('overlay').classList.add('on');
+    renderer.domElement.style.display = 'block';
+    await renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(session);
+
+    const viewerSpace = await session.requestReferenceSpace('viewer');
+    hitSource = await session.requestHitTestSource({ space: viewerSpace });
+
+    session.addEventListener('select', placeFigure);
+    session.addEventListener('end', () => {
+      hitSource = null; session = null;
+      $('overlay').classList.remove('on');
+      renderer.domElement.style.display = 'none';
+      renderer.setAnimationLoop(null);
+    });
+    renderer.setAnimationLoop(renderXR);
+  } catch (e) {
+    showError('Lancement WebXR échoué : ' + e.message);
+  }
+});
+$('btnExit').addEventListener('click', () => session && session.end());
+
+const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _c = new THREE.Vector3();
+function placeFigure() {
+  if (!reticle.visible) { $('xrMsg').textContent = 'Pas encore de surface trouvée, continue de viser la table.'; return; }
+  reticle.matrix.decompose(_p, _q, _s);
+  holder.position.copy(_p);
+  // le bonhomme se tourne vers toi au moment où tu le poses
+  _c.setFromMatrixPosition(renderer.xr.getCamera().matrixWorld);
+  holder.rotation.set(0, Math.atan2(_c.x - _p.x, _c.z - _p.z), 0);
+  holder.visible = true; placed = true;
+  $('xrMsg').textContent = 'Bonhomme posé ! Touche l\'écran pour le déplacer.';
+}
+
+function renderXR(time, frame) {
+  if (frame && hitSource) {
+    const hits = frame.getHitTestResults(hitSource);
+    if (hits.length) {
+      const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
+      reticle.visible = true;
+      reticle.matrix.fromArray(pose.transform.matrix);
+    } else {
+      reticle.visible = false;
+    }
+  }
+  if (clip && holder.visible) arFig.update(poseAt(time / 1000));
+  renderer.render(scene, camera);
+}
+</script>
+</body>
+</html>
