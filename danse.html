@@ -18,6 +18,7 @@
            border: 0; border-radius: 10px; background: #2b7cff; color: #fff; cursor: pointer; }
   button.alt, label.btn.alt { background: #3a3f4b; }
   button:disabled { background: #444; color: #888; }
+  select { display: block; width: 100%; padding: 14px; margin: 10px 0; font-size: 1.05rem; font-weight: 600; border: 0; border-radius: 10px; background: #3a3f4b; color: #fff; }
   input[type=file] { display: none; }
   #view { width: 100%; height: 320px; background: #1b1b1b; border-radius: 10px; overflow: hidden; touch-action: none; }
   #view canvas { display: block; }
@@ -74,6 +75,12 @@
   <div class="small">Utilise uniquement une musique dont tu as les droits (surtout si tu publies la vidéo).</div>
 
   <div class="box small" id="avBox">Avatar : <span id="avName">chargement…</span></div>
+  <select id="avatarPick" aria-label="Choisir un avatar">
+    <option value="banane">🍌 Banane cool</option>
+    <option value="grenouille">🐸 Grenouille</option>
+    <option value="vache">🐮 Vache cool</option>
+    <option value="seed">🧑 Seed-san</option>
+  </select>
   <label class="btn alt" for="fileVrm">Importer mon avatar (.vrm)</label>
   <input type="file" id="fileVrm">
   <button class="alt" id="btnToggle">Afficher : avatar</button>
@@ -92,7 +99,7 @@
     Filme-toi en entier (de la tête aux pieds), de face, bien éclairé, avec le téléphone posé immobile.<br>
     En AR : bouge doucement le téléphone vers la table jusqu'à voir le cercle blanc, puis touche l'écran pour poser le danseur. Touche encore pour le déplacer.<br>
     Pour faire une vidéo : en AR, touche « ● Filmer », puis « ■ Stop ». La vidéo (avec le son de ta danse, ou ta musique) apparaît sur cette page, prête à partager. Le micro n'est enregistré que si tu choisis « Son de la vidéo AR : micro de la pièce ». Si ça ne marche pas : utilise l'enregistreur d'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d'écran »).<br>
-    Avatar fourni : « Seed-san » © VirtualCast, Inc., licence <a href="https://vrm.dev/licenses/1.0/" style="color:#7fd3ff">VRM Public License 1.0</a> (crédit obligatoire). Ton avatar importé reste sur ton téléphone.
+    Avatars fournis : « Banane cool », « Grenouille », « Vache cool » © Polygonal Mind, licence <a href="https://creativecommons.org/publicdomain/zero/1.0/deed.fr" style="color:#7fd3ff">CC0</a> (usage commercial autorisé, source <a href="https://github.com/ToxSam/open-source-avatars" style="color:#7fd3ff">100Avatars</a>). « Seed-san » © VirtualCast, Inc., licence <a href="https://vrm.dev/licenses/1.0/" style="color:#7fd3ff">VRM Public License 1.0</a> (crédit obligatoire). Ton avatar importé reste sur ton téléphone.
   </div>
 </main>
 
@@ -195,14 +202,14 @@ async function loadVRM(url, onProgress) {
   if (!vrm) throw new Error('Ce fichier n\'est pas un avatar VRM (les fichiers GLB simples ne sont pas encore pris en charge).');
   VRMUtils.removeUnnecessaryVertices(gltf.scene);
   VRMUtils.combineSkeletons(gltf.scene);
-  vrm.scene.traverse((o) => { o.frustumCulled = false; if (/^robo/i.test(o.name)) o.visible = false; }); // Seed-san : on masque le bras robot du sac (non animé)
+  vrm.scene.traverse((o) => { o.frustumCulled = false; if (/seed/i.test(url) && /^robo/i.test(o.name)) o.visible = false; }); // Seed-san : on masque le bras robot du sac (non animé)
   return vrm;
 }
 
 function makeAvatar(vrm) {
   const hum = vrm.humanoid;
   if (!hum.getNormalizedBoneNode('hips') || !hum.getNormalizedBoneNode('leftUpperArm')) throw new Error('Avatar VRM incomplet (pas de squelette humanoïde).');
-  const flip = vrm.meta && vrm.meta.metaVersion === '0'; // VRM 0.x regarde vers -Z : on tourne le modèle d'un demi-tour
+  const flip = vrm.meta && vrm.meta.metaVersion === '0'; // VRM 0.x : le repère des os est retourné d'un demi-tour (vérifié sur les avatars Polygonal Mind) -> on retourne les points de la danse, pas le modèle
   vrm.scene.updateMatrixWorld(true);
   const node = {}, restPos = {};
   for (const n of BONE_NAMES) { node[n] = hum.getNormalizedBoneNode(n); if (node[n]) restPos[n] = node[n].getWorldPosition(new THREE.Vector3()); }
@@ -210,7 +217,7 @@ function makeAvatar(vrm) {
   const hipsRestY = restPos.hips.y;
   const mids = ['spine', 'chest', 'upperChest'].filter(n => node[n]);
 
-  const pivot = new THREE.Group(); pivot.add(vrm.scene); if (flip) pivot.rotation.y = Math.PI;
+  const pivot = new THREE.Group(); pivot.add(vrm.scene);
   const group = new THREE.Group(); group.add(pivot);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
@@ -310,6 +317,12 @@ async function useVRMFrom(url, label) {
   avatar = next; showAvatar = true; refreshToggle();
   setAvatarName(label);
 }
+const AVATARS = {
+  banane: ['avatars/banane.vrm', 'Banane cool (Polygonal Mind, CC0)'],
+  grenouille: ['avatars/grenouille.vrm', 'Grenouille (Polygonal Mind, CC0)'],
+  vache: ['avatars/vache.vrm', 'Vache cool (Polygonal Mind, CC0)'],
+  seed: ['avatars/seed-san.vrm', 'Seed-san (VirtualCast, licence VRM Public License 1.0)'],
+};
 function refreshToggle() { $('btnToggle').textContent = 'Afficher : ' + (showAvatar ? 'avatar' : 'bonhomme en bâtons'); }
 
 // Image de la danse à l'instant t (secondes), en boucle, avec fondu entre 2 images
@@ -641,6 +654,12 @@ $('fileMusic').addEventListener('change', async (e) => {
 });
 $('btnMusicReset').addEventListener('click', () => { musicAudio = null; refreshAudio(); });
 refreshSoundUI();
+$('avatarPick').addEventListener('change', async (e) => {
+  const sel = e.target, [url, label] = AVATARS[sel.value];
+  errEl.textContent = '';
+  try { await useVRMFrom(url, label); }
+  catch (err) { showError(err.message || String(err)); setAvatarName('avatar précédent conservé'); }
+});
 $('fileVrm').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   errEl.textContent = ''; setAvatarName('lecture de ton fichier…');
@@ -998,7 +1017,7 @@ if (new URLSearchParams(location.search).has('selftest')) {
 }
 
 // ---------- Avatar de base au démarrage ----------
-useVRMFrom('avatars/seed-san.vrm', 'Seed-san (avatar de base, licence VRM Public License 1.0)')
+useVRMFrom(...AVATARS.banane)
   .catch((e) => { showError('Avatar de base non chargé : ' + (e.message || e)); setAvatarName('aucun (bonhomme en bâtons)'); showAvatar = false; refreshToggle(); });
 </script>
 </body>
