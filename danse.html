@@ -30,6 +30,8 @@
   #overlay.on { display: block; }
   #overlay .msg { position: absolute; top: 16px; left: 16px; right: 16px; background: rgba(0,0,0,.6);
                   padding: 10px; border-radius: 8px; text-align: center; }
+  #xrErr { display: none; position: absolute; top: 96px; left: 16px; right: 16px; max-height: calc(100% - 220px); overflow: auto; background: rgba(0,0,0,.75); color: #ffd0d0;
+           padding: 10px; border-radius: 8px; font-size: .8rem; white-space: pre-wrap; text-align: left; }
   #overlay .row { position: absolute; bottom: 24px; left: 16px; right: 16px; display: flex; gap: 10px; }
   #overlay button { margin: 0; pointer-events: auto; }
   #btnExit { background: #c33; }
@@ -110,6 +112,7 @@
 
 <div id="overlay">
   <div class="msg" id="xrMsg">Vise la table et bouge doucement…</div>
+  <div id="xrErr"></div>
   <div class="row">
     <button id="btnSize">Taille</button>
     <button id="btnRec">● Filmer</button>
@@ -125,8 +128,9 @@ import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
 
 const $ = (id) => document.getElementById(id);
 const modeEl = $('mode'), errEl = $('errors');
-function showError(msg) { errEl.textContent += '⚠ ' + msg + '\n'; console.error(msg); }
+function showError(msg) { errEl.textContent += '⚠ ' + msg + '\n'; if ($('overlay').classList.contains('on')) { const x = $('xrErr'); x.style.display = 'block'; if (!x.textContent.includes(msg)) x.textContent += msg + '\n'; } console.error(msg); }
 window.addEventListener('error', e => showError(e.message));
+window.addEventListener('unhandledrejection', e => showError('Erreur : ' + ((e.reason && e.reason.message) || e.reason)));
 window.addEventListener('unhandledrejection', e => showError(String(e.reason && e.reason.message || e.reason)));
 
 const MP_VERSION = '0.10.21';
@@ -481,7 +485,7 @@ function refreshXRButton() {
   b.style.display = xr8Possible ? '' : 'none';
   b.disabled = !clip;
   b.className = xrOK ? 'alt' : '';
-  b.textContent = xrOK ? '2bis. AR de test : moteur 8th Wall (sans ARCore)' : '2. Poser le danseur sur ma table (AR)';
+  b.textContent = xrOK ? '2bis. Si le bouton 2 ne marche pas : AR sans ARCore (moteur 8th Wall)' : '2. Poser le danseur sur ma table (AR)';
 }
 detect();
 
@@ -757,6 +761,7 @@ $('btnXR').addEventListener('click', async () => {
     renderer.setAnimationLoop(renderXR);
   } catch (e) {
     showError('Lancement WebXR échoué : ' + e.message);
+    if (xr8Possible) { showError('→ essai avec le moteur 8th Wall (sans ARCore)…'); startXR8(); }
   }
 });
 $('btnExit').addEventListener('click', () => session && session.end());
@@ -1004,16 +1009,42 @@ $('btnSave').addEventListener('click', () => {
 // la caméra + l'avatar dans un canvas : pour la vidéo, on copie simplement ce canvas (plus simple qu'en WebXR).
 const XR8_URL = 'https://cdn.jsdelivr.net/npm/@8thwall/engine-binary@1.0.0/dist/xr.js';
 const XR8_RESP = new URLSearchParams(location.search).has('resp'); // secours : échelle « responsive » si les tailles sont fausses
+let xr8NoTrack = false;
+const XR8_NOTRACK = new URLSearchParams(location.search).has('notrack'), XR8_TRACK = new URLSearchParams(location.search).has('track');
 let xr8On = false, xr8Canvas = null, xr8S = null, reticle8 = null, rec8 = null, xr8Promise = null;
+
+// ---- Diagnostic affiché DANS l'AR (la liste d'erreurs de la page est cachée derrière) ----
+const xr8D = { motion: 0, rot: false, orient: 0, cam: 'pas encore demandée', frames: 0, perms: {}, exc: [], stage: '' };
+window.addEventListener('devicemotion', (e) => { xr8D.motion++; if (e.rotationRate && e.rotationRate.alpha != null) xr8D.rot = true; });
+window.addEventListener('deviceorientation', (e) => { if (e.alpha != null || e.beta != null) xr8D.orient++; });
+function xr8Say(line) { const el = $('xrErr'); el.style.display = 'block'; el.textContent += line + '\n'; console.warn('[AR] ' + line); }
+function xr8Summary() {
+  const gl2 = (() => { try { return !!document.createElement('canvas').getContext('webgl2'); } catch (e) { return false; } })();
+  return ['— Diagnostic —', 'étape : ' + xr8D.stage, 'moteur : ' + (window.XR8 ? 'chargé' : 'NON chargé'), 'caméra : ' + xr8D.cam,
+    'capteurs : mouvement ' + xr8D.motion + ', gyroscope ' + (xr8D.rot ? 'oui' : 'NON') + ', orientation ' + xr8D.orient,
+    'autorisations : ' + JSON.stringify(xr8D.perms), 'WebGL2 : ' + (gl2 ? 'oui' : 'NON') + ', WebAssembly : ' + (window.WebAssembly ? 'oui' : 'NON'),
+    'images traitées : ' + xr8D.frames, (xr8D.exc.length ? 'erreurs : ' + xr8D.exc.join(' | ') : ''), (navigator.userAgent.match(/Chrome\/[\d.]+/) || [''])[0]].filter(Boolean).join('\n');
+}
+async function xr8Sensors() {   // les capteurs de mouvement envoient-ils quelque chose ? (le suivi AR en a besoin)
+  xr8D.motion = 0; xr8D.rot = false; xr8D.orient = 0; xr8D.perms = {};
+  for (const n of ['accelerometer', 'gyroscope', 'magnetometer']) {
+    try { xr8D.perms[n] = (await navigator.permissions.query({ name: n })).state; } catch (e) { xr8D.perms[n] = '?'; }
+  }
+  await new Promise(r => setTimeout(r, 1500));
+  return xr8D.rot || xr8D.orient > 3;
+}
 
 function loadXR8() {
   if (window.XR8 && window.XR8.run) return Promise.resolve(window.XR8);
   if (!xr8Promise) xr8Promise = new Promise((resolve, reject) => {
-    const t = setTimeout(() => { xr8Promise = null; reject(new Error('le moteur AR met trop de temps à charger (connexion ?)')); }, 60000);
-    window.addEventListener('xrloaded', () => { clearTimeout(t); resolve(window.XR8); }, { once: true });
+    let poll = 0;
+    const t = setTimeout(() => { clearInterval(poll); xr8Promise = null; reject(new Error('le moteur AR met trop de temps à charger (connexion lente ou bloquée ?)')); }, 60000);
+    const ok = () => { clearTimeout(t); clearInterval(poll); resolve(window.XR8); };
+    window.addEventListener('xrloaded', ok, { once: true });
+    poll = setInterval(() => { if (window.XR8 && window.XR8.run) ok(); }, 300);   // au cas où l'événement serait manqué
     const el = document.createElement('script');
     el.src = XR8_URL; el.async = true; el.crossOrigin = 'anonymous'; el.setAttribute('data-preload-chunks', 'slam');
-    el.onerror = () => { clearTimeout(t); xr8Promise = null; reject(new Error('moteur AR non chargé (connexion ?)')); };
+    el.onerror = () => { clearTimeout(t); clearInterval(poll); xr8Promise = null; reject(new Error('moteur AR non chargé (connexion ? site cdn.jsdelivr.net bloqué ?)')); };
     document.head.appendChild(el);
   });
   return xr8Promise;
@@ -1030,11 +1061,24 @@ window.addEventListener('resize', fitXR8Canvas);
 window.addEventListener('orientationchange', () => setTimeout(fitXR8Canvas, 300));
 
 function bestHit8(x, y) {
+  if (xr8NoTrack) return null;
   const rank = { DETECTED_SURFACE: 3, ESTIMATED_SURFACE: 2, FEATURE_POINT: 1 };
   const hs = window.XR8.XrController.hitTest(x, y, ['FEATURE_POINT', 'ESTIMATED_SURFACE', 'DETECTED_SURFACE']) || [];
   let best = null;
   for (const h of hs) if (h.distance > 0.15 && (!best || (rank[h.type] || 0) > (rank[best.type] || 0))) best = h;
   return best;
+}
+
+// Mode sans suivi (tablette sans gyroscope) : la caméra ne bouge pas dans la scène ; on pose le danseur sur un « sol » imaginaire
+// 0,5 m sous la tablette (tablette posée sur un support, objectif vers l'avant). Il reste fixe à l'écran : pose la tablette immobile.
+function groundPoint8(nx, ny) {
+  const cam = xr8S.camera, rc = new THREE.Raycaster();
+  rc.setFromCamera(new THREE.Vector2(nx * 2 - 1, -(ny * 2 - 1)), cam);
+  const o = rc.ray.origin, d = rc.ray.direction.clone();
+  if (d.y > -0.05) d.y = -0.05;
+  d.normalize();
+  const t = Math.min((o.y - 0) / -d.y, 4);
+  return { position: { x: o.x + d.x * t, y: o.y + d.y * t, z: o.z + d.z * t } };
 }
 
 function placeAt8(h) {
@@ -1047,6 +1091,7 @@ function placeAt8(h) {
 
 function xr8Update() {
   if (!xr8S) return;
+  xr8D.frames++;
   const time = performance.now();
   const h = bestHit8(0.5, 0.5);
   if (h) { reticle8.position.set(h.position.x, h.position.y, h.position.z); reticle8.visible = true; } else reticle8.visible = false;
@@ -1059,8 +1104,11 @@ function xr8Update() {
   if (clip && holder.visible) { const tc = danceClock(time); if (useAv) avatar.update(poseAt(tc), dt); else arFig.update(poseAt(tc)); }
 }
 
-async function startXR8() {
+let xr8Watch = 0;
+async function startXR8(forceNoTrack) {
   unlockAudio();
+  try { $('xrErr').textContent = ''; $('xrErr').style.display = 'none'; } catch (e) {}
+  xr8D.frames = 0; xr8D.exc = []; xr8D.cam = 'pas encore demandée'; xr8D.stage = 'départ';
   try {
     // iPhone : l'accès aux capteurs de mouvement se demande ici, tout de suite après le toucher
     if (isIOS && typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
@@ -1072,21 +1120,42 @@ async function startXR8() {
     $('btnSize').textContent = 'Taille : ' + sizeLabel();
     recState = 'off'; refreshRecBtn();
     $('xrMsg').dataset.s = '';
-    $('xrMsg').textContent = 'Chargement du moteur AR (~6 Mo, une seule fois)…';
     $('overlay').classList.add('on');
     session = { end: stopXR8, enabledFeatures: ['xr8'] }; xr8On = true;
+    // 1. capteurs
+    xr8D.stage = '1/4 capteurs de mouvement';
+    $('xrMsg').textContent = '1/4 Test des capteurs de mouvement…';
+    if (forceNoTrack === true || XR8_NOTRACK) xr8NoTrack = true;
+    else if (XR8_TRACK || isIOS) xr8NoTrack = false;
+    else {
+      const gyro = await xr8Sensors();
+      if (!xr8On) return;
+      xr8NoTrack = !gyro;
+      if (!gyro) {
+        xr8Say('Cette tablette n\'envoie aucune donnée de gyroscope à la page (' + JSON.stringify(xr8D.perms) + ').');
+        xr8Say('Si Chrome les bloque : cadenas de l\'adresse > Paramètres du site > Capteurs de mouvement > Autoriser, puis recharge.');
+        xr8Say('→ Mode SANS SUIVI : pose la tablette immobile (support), le danseur reste fixe à l\'écran.');
+      }
+    }
+    // 2. moteur
+    xr8D.stage = '2/4 chargement du moteur';
+    $('xrMsg').textContent = '2/4 Chargement du moteur AR (~6 Mo, une seule fois)…';
     const XR8 = await loadXR8();
     if (!xr8On) return;                       // quitté pendant le chargement
     if (!window.THREE) window.THREE = { ...THREE };   // le moteur cherche three.js dans la page
+    xr8D.stage = '3/4 démarrage caméra';
+    $('xrMsg').textContent = '3/4 Démarrage de la caméra…';
     xr8Canvas = document.createElement('canvas'); xr8Canvas.id = 'xr8canvas';
     document.body.insertBefore(xr8Canvas, $('overlay'));
     fitXR8Canvas();
     xr8Canvas.addEventListener('pointerup', (e) => {
       if (!xr8S) return;
-      const h = bestHit8(e.clientX / window.innerWidth, e.clientY / window.innerHeight) || bestHit8(0.5, 0.5);
-      if (h) placeAt8(h); else $('xrMsg').textContent = 'Pas encore de surface trouvée : bouge doucement le téléphone en visant la table.';
+      const nx = e.clientX / window.innerWidth, ny = e.clientY / window.innerHeight;
+      if (xr8NoTrack) { placeAt8(groundPoint8(nx, ny)); return; }
+      const h = bestHit8(nx, ny) || bestHit8(0.5, 0.5);
+      if (h) placeAt8(h); else $('xrMsg').textContent = 'Pas encore de surface trouvée : bouge doucement la tablette en visant la table.';
     });
-    XR8.XrController.configure({ scale: XR8_RESP ? 'responsive' : 'absolute' });
+    XR8.XrController.configure({ scale: (XR8_RESP || xr8NoTrack) ? 'responsive' : 'absolute', disableWorldTracking: xr8NoTrack });
     XR8.addCameraPipelineModules([
       XR8.XrController.pipelineModule(),
       XR8.GlTextureRenderer.pipelineModule(),
@@ -1101,29 +1170,43 @@ async function startXR8() {
           reticle8 = new THREE.Mesh(new THREE.RingGeometry(0.08, 0.1, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
           reticle8.visible = false; scene.add(reticle8);
           scene.add(holder);
-          camera.position.set(0, 1.4, 0);
+          camera.position.set(0, xr8NoTrack ? 0.5 : 1.4, 0);
           XR8.XrController.updateCameraProjectionMatrix({ origin: camera.position, facing: camera.quaternion });
-          $('xrMsg').textContent = 'Vise la table et bouge doucement…';
+          xr8D.stage = '4/4 en marche';
+          $('xrMsg').textContent = xr8NoTrack ? 'Mode sans suivi : pose la tablette immobile, puis touche l\'écran pour poser le danseur.' : 'Vise la table et bouge doucement…';
         },
         onUpdate: () => { try { xr8Update(); } catch (e) { console.error(e); } },
         onRender: () => { if (recState !== 'off') { try { rec8Frame(performance.now()); } catch (e) { console.error(e); abortRec8('Erreur pendant l\'enregistrement : ' + (e.message || e)); } } },
         onCameraStatusChange: ({ status }) => {
+          xr8D.cam = status;
           if (status === 'requesting') $('xrMsg').textContent = 'Autorise la caméra pour continuer…';
-          else if (status === 'failed') { showError('Caméra refusée ou indisponible.'); stopXR8(); }
+          else if (status === 'failed') { xr8Say('Caméra refusée ou indisponible.'); xr8Say(xr8Summary()); }
         },
-        onException: (e) => { console.error(e); showError('Moteur AR : ' + (e && e.message || JSON.stringify(e))); },
+        onException: (e) => {
+          const txt = (e && e.message) || JSON.stringify(e); xr8D.exc.push(txt); console.error(e);
+          xr8Say('Moteur AR : ' + txt);
+          if (e && e.type === 'permission' && e.permission === 'deviceorientation' && !xr8NoTrack) {
+            xr8Say('Capteurs de mouvement refusés → relance en mode sans suivi…');
+            setTimeout(() => { stopXR8(); startXR8(true); }, 600);
+          } else xr8Say(xr8Summary());
+        },
       },
     ]);
     XR8.run({ canvas: xr8Canvas });
+    clearTimeout(xr8Watch);
+    xr8Watch = setTimeout(() => {
+      if (xr8On && xr8D.frames === 0) { xr8Say('Le moteur AR ne démarre pas (20 s sans image).'); xr8Say(xr8Summary()); }
+    }, 20000);
   } catch (e) {
+    xr8Say('Lancement de l\'AR (moteur 8th Wall) échoué : ' + (e.message || e));
+    xr8Say(xr8Summary());
     showError('Lancement de l\'AR (moteur 8th Wall) échoué : ' + (e.message || e));
-    stopXR8();
   }
 }
 
 function stopXR8() {
   if (!xr8On) return;
-  xr8On = false;
+  xr8On = false; clearTimeout(xr8Watch);
   if (recState !== 'off') stopRec8();
   const XR8 = window.XR8;
   try { if (XR8 && XR8.stop) { XR8.stop(); XR8.clearCameraPipelineModules(); } } catch (e) { console.warn(e); }
@@ -1132,7 +1215,7 @@ function stopXR8() {
   xr8S = null; reticle8 = null; session = null;
   $('overlay').classList.remove('on');
 }
-$('btnXR8').addEventListener('click', startXR8);
+$('btnXR8').addEventListener('click', () => startXR8());
 if (new URLSearchParams(location.search).has('selftest')) window.__x8dbg = () => { const c = xr8S.camera, r = xr8S.renderer; const v = holder.position.clone().project(c); const wp = new THREE.Vector3(); const g = avatar && avatar.group; const bb = g && new THREE.Box3().setFromObject(g); return JSON.stringify({ ndc: v.toArray(), calls: r.info.render.calls, tris: r.info.render.triangles, camFov: c.fov, near: c.near, far: c.far, aspect: c.aspect, sceneKids: xr8S.scene.children.map(k => k.type), bb: bb && [bb.min.toArray(), bb.max.toArray()], gscale: g && g.scale.toArray(), gpos: g && g.position.toArray(), rsize: r.getSize(new THREE.Vector2()).toArray(), cm: c.matrixWorld.elements.slice(12, 15) }); };
 window.__x8front = (d) => { const c = xr8S.camera; const f = new THREE.Vector3(0, 0, -d).applyQuaternion(c.quaternion).add(c.position); placeAt8({ position: f }); };
 window.__x8place = (x, y, z) => placeAt8({ position: { x, y, z } });
