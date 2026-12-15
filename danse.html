@@ -202,6 +202,7 @@ detect();
 
 // ---------- Analyse de la vidéo (MediaPipe, sur le téléphone) ----------
 let poseLandmarker = null;
+let lastTs = 0; // horodatage qui ne fait que croître, même entre deux analyses (exigé par MediaPipe)
 async function getLandmarker() {
   if (poseLandmarker) return poseLandmarker;
   setStatus('Chargement du détecteur de corps (une seule fois, ~6 Mo)…', 0);
@@ -255,7 +256,8 @@ async function analyseVideo(file) {
     let found = 0;
     for (let i = 0; i < n; i++) {
       await waitSeek(v, Math.min(i / FPS, v.duration - 0.02));
-      const res = lm.detectForVideo(v, 1 + i * Math.round(1000 / FPS));
+      lastTs += Math.round(1000 / FPS);
+      const res = lm.detectForVideo(v, lastTs);
       if (res.worldLandmarks && res.worldLandmarks[0]) {
         const w = res.worldLandmarks[0], a = new Float32Array(NL * 3);
         for (let k = 0; k < NL; k++) { a[k * 3] = w[k].x; a[k * 3 + 1] = -w[k].y; a[k * 3 + 2] = -w[k].z; }
