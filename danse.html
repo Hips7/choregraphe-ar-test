@@ -50,7 +50,7 @@
   <div class="box">Mode détecté : <span id="mode">analyse en cours…</span></div>
   <div class="box" id="errors"></div>
 
-  <label class="btn" for="fileCam">1. 🎥 Me filmer (~10 s)</label>
+  <label class="btn" for="fileCam">1. 🎥 Me filmer (1 min max)</label>
   <input type="file" id="fileCam" accept="video/*" capture>
   <label class="btn alt" for="fileImp">1bis. 📁 Importer une vidéo</label>
   <input type="file" id="fileImp" accept="video/*">
@@ -115,7 +115,7 @@ const MP_BASE = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MP_VERSI
 const MODEL_URL = 'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
 
 const FPS = 15;          // images analysées par seconde de vidéo
-const MAX_SEC = 10;      // on n'analyse que les 10 premières secondes
+const MAX_SEC = 60;      // on n'analyse que la première minute
 const NL = 33;           // nombre de points du corps (MediaPipe)
 
 // ---------- Données de danse ----------
@@ -403,6 +403,8 @@ function waitSeek(v, t) {
 
 async function analyseVideo(file) {
   clip = null; refreshXRButton();
+  let wake = null; // garde l'écran allumé pendant l'analyse (sinon Chrome peut couper)
+  try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) { console.warn('wake lock refusé', e); }
   const lm = await getLandmarker();
   const v = $('video');
   const url = URL.createObjectURL(file);
@@ -430,7 +432,7 @@ async function analyseVideo(file) {
         for (let k = 0; k < NL; k++) { a[k * 3] = w[k].x; a[k * 3 + 1] = -w[k].y; a[k * 3 + 2] = -w[k].z; }
         raw[i] = a; found++;
       }
-      setStatus(`Analyse de ta danse… image ${i + 1} / ${n}`, (i + 1) / n);
+      setStatus(`Analyse de ta danse… ${Math.round(100 * (i + 1) / n)} % (image ${i + 1} / ${n}). Laisse l\'écran allumé.`, (i + 1) / n);
     }
     if (found < n * 0.3) throw new Error('Je ne vois presque jamais de personne dans la vidéo. Filme-toi en entier (tête aux pieds), de face, avec plus de lumière.');
     // garde-fou : si les épaules sortent plus bas que les hanches, le bonhomme serait à l'envers → on retourne
@@ -441,6 +443,7 @@ async function analyseVideo(file) {
     setStatus(`Terminé : ${n} images analysées (${found} avec un corps détecté). Regarde l'aperçu ci-dessous.`, 1);
   } finally {
     URL.revokeObjectURL(url);
+    if (wake) wake.release().catch(() => {});
   }
   refreshXRButton();
 }
