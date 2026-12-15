@@ -64,6 +64,13 @@
   <div id="view"></div>
   <div class="small" style="margin-top:6px">Aperçu : fais glisser le doigt pour tourner autour du danseur.</div>
 
+  <div class="box small" id="soundBox">Son : <span id="soundInfo">pas encore de danse</span></div>
+  <button class="alt" id="btnSound">🔊 Son : oui</button>
+  <label class="btn alt" for="fileMusic">🎵 Mettre une autre musique (mp3…)</label>
+  <input type="file" id="fileMusic" accept="audio/*">
+  <button class="alt" id="btnMusicReset" style="display:none">↩ Reprendre le son de ma vidéo</button>
+  <div class="small">Utilise uniquement une musique dont tu as les droits (surtout si tu publies la vidéo).</div>
+
   <div class="box small" id="avBox">Avatar : <span id="avName">chargement…</span></div>
   <label class="btn alt" for="fileVrm">Importer mon avatar (.vrm)</label>
   <input type="file" id="fileVrm">
@@ -82,7 +89,7 @@
     La vidéo reste sur ton téléphone : rien n'est envoyé sur internet.<br>
     Filme-toi en entier (de la tête aux pieds), de face, bien éclairé, avec le téléphone posé immobile.<br>
     En AR : bouge doucement le téléphone vers la table jusqu'à voir le cercle blanc, puis touche l'écran pour poser le danseur. Touche encore pour le déplacer.<br>
-    Pour faire une vidéo : en AR, touche « ● Filmer », puis « ■ Stop ». La vidéo (sans son) apparaît sur cette page, prête à partager. Si ça ne marche pas : utilise l'enregistreur d'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d'écran »).<br>
+    Pour faire une vidéo : en AR, touche « ● Filmer », puis « ■ Stop ». La vidéo (avec le son de ta danse, ou ta musique) apparaît sur cette page, prête à partager. Le micro n'est pas enregistré. Si ça ne marche pas : utilise l'enregistreur d'écran du Samsung (balaye vers le bas avec 2 doigts → « Enregistreur d'écran »).<br>
     Avatar fourni : « Seed-san » © VirtualCast, Inc., licence <a href="https://vrm.dev/licenses/1.0/" style="color:#7fd3ff">VRM Public License 1.0</a> (crédit obligatoire). Ton avatar importé reste sur ton téléphone.
   </div>
 </main>
@@ -312,6 +319,82 @@ function poseAt(tSec) {
   return tmpPose;
 }
 
+// ---------- Son : celui du film de danse (ou une musique importée), rejoué en boucle avec la danse ----------
+// Le son est lu par Web Audio. L'horloge de la danse est celle du son : image et son restent collés.
+// Pour la vidéo AR, le même son part aussi dans une « sortie d'enregistrement » ajoutée à MediaRecorder.
+let actx = null, outGain = null;
+let videoAudio = null;   // son du film de danse (AudioBuffer) ou null
+let musicAudio = null;   // musique importée (remplace le son du film) ou null
+let soundOn = true;
+let aSrc = null, aBuf = null, audioStart = 0;
+let loopCache = { src: null, clip: null, buf: null };
+
+function getCtx() {
+  if (!actx) {
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+    actx = new AC(); outGain = actx.createGain(); outGain.connect(actx.destination);
+    actx.addEventListener('statechange', refreshAudio);
+  }
+  return actx;
+}
+function unlockAudio() { const c = getCtx(); if (c && c.state !== 'running') c.resume().catch(() => {}); }
+document.addEventListener('click', unlockAudio);
+document.addEventListener('pointerup', unlockAudio);
+document.addEventListener('visibilitychange', () => refreshAudio());
+
+// son découpé / complété (silence) à la durée exacte de la boucle de danse
+function loopBuffer() {
+  const src = musicAudio || videoAudio;
+  if (!src || !clip || !actx) return null;
+  if (loopCache.src === src && loopCache.clip === clip) return loopCache.buf;
+  const sr = src.sampleRate, len = Math.max(1, Math.round(clip.n / FPS * sr));
+  const out = actx.createBuffer(Math.min(src.numberOfChannels, 2), len, sr);
+  for (let c = 0; c < out.numberOfChannels; c++) {
+    const d = src.getChannelData(c);
+    out.getChannelData(c).set(d.length > len ? d.subarray(0, len) : d);
+  }
+  loopCache = { src, clip, buf: out };
+  return out;
+}
+function startAudio(buf) {
+  const s = actx.createBufferSource(); s.buffer = buf; s.loop = true; s.connect(outGain); s.start();
+  aSrc = s; aBuf = buf; audioStart = actx.currentTime;
+}
+function stopAudio() { try { aSrc.stop(); } catch (e) {} try { aSrc.disconnect(); } catch (e) {} aSrc = null; aBuf = null; }
+function refreshAudio() {
+  const buf = actx ? loopBuffer() : null;
+  const want = !!(soundOn && buf && actx.state === 'running' && (!document.hidden || session));
+  if (aSrc && (!want || aBuf !== buf)) stopAudio();
+  if (want && !aSrc) startAudio(buf);
+  refreshSoundUI();
+}
+function restartAudio() { if (aSrc) { stopAudio(); refreshAudio(); } }
+// temps de la danse en secondes : horloge du son quand il joue, sinon horloge de la page
+function danceClock(tsMs) { return aSrc ? Math.max(0, actx.currentTime - audioStart) : tsMs / 1000; }
+
+function refreshSoundUI() {
+  const has = !!(musicAudio || videoAudio);
+  let t;
+  if (!clip) t = 'pas encore de danse';
+  else if (musicAudio) t = 'ta musique importée';
+  else if (videoAudio) t = 'celui de ta vidéo';
+  else t = 'aucun (vidéo sans son, ou son illisible). Tu peux mettre une musique ci-dessous.';
+  if (clip && has && soundOn && !aSrc && actx && actx.state !== 'running') t += ' — touche l\'écran pour l\'entendre';
+  $('soundInfo').textContent = t;
+  $('btnSound').textContent = soundOn ? '🔊 Son : oui' : '🔇 Son : non (vidéo sans son)';
+  $('btnMusicReset').style.display = musicAudio ? 'block' : 'none';
+}
+
+async function decodeFile(file) {
+  const c = getCtx(); if (!c) throw new Error('Ce navigateur ne sait pas lire le son.');
+  if (file.size > 300 * 1048576) throw new Error('Fichier trop gros pour en extraire le son sur le téléphone.');
+  const buf = await c.decodeAudioData(await file.arrayBuffer());
+  let peak = 0; const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i += 50) { const a = Math.abs(d[i]); if (a > peak) peak = a; }
+  if (peak < 0.002) throw new Error('silence');
+  return buf;
+}
+
 // ---------- Aperçu 3D sur la page ----------
 const view = $('view');
 const pr = new THREE.WebGLRenderer({ antialias: true });
@@ -340,7 +423,7 @@ let lastFrame = 0;
     if (useAv && avatar.group.parent !== pScene) pScene.add(avatar.group);
     if (avatar) avatar.group.visible = useAv;
     pFig.group.visible = !useAv && !!clip;
-    if (clip) { if (useAv) avatar.update(poseAt(ts / 1000), dt); else pFig.update(poseAt(ts / 1000)); }
+    if (clip) { const tc = danceClock(ts); if (useAv) avatar.update(poseAt(tc), dt); else pFig.update(poseAt(tc)); }
   }
   pr.render(pScene, pCam);
 })(0);
@@ -402,10 +485,13 @@ function waitSeek(v, t) {
 }
 
 async function analyseVideo(file) {
-  clip = null; refreshXRButton();
+  clip = null; videoAudio = null; musicAudio = null; refreshAudio(); refreshXRButton();
   let wake = null; // garde l'écran allumé pendant l'analyse (sinon Chrome peut couper)
   try { if (navigator.wakeLock) wake = await navigator.wakeLock.request('screen'); } catch (e) { console.warn('wake lock refusé', e); }
   const lm = await getLandmarker();
+  setStatus('Récupération du son de ta vidéo…', 0);
+  try { videoAudio = await decodeFile(file); }
+  catch (e) { videoAudio = null; console.warn('pas de son récupéré :', e); }
   const v = $('video');
   const url = URL.createObjectURL(file);
   try {
@@ -440,6 +526,7 @@ async function analyseVideo(file) {
     for (const r of raw) if (r) { up += (r[11 * 3 + 1] + r[12 * 3 + 1]) - (r[23 * 3 + 1] + r[24 * 3 + 1]); cnt++; }
     if (up < 0) for (const r of raw) if (r) for (let k = 0; k < NL; k++) r[k * 3 + 1] *= -1;
     clip = buildClip(raw, n);
+    refreshAudio();
     setStatus(`Terminé : ${n} images analysées (${found} avec un corps détecté). Regarde l'aperçu ci-dessous.`, 1);
   } finally {
     URL.revokeObjectURL(url);
@@ -526,6 +613,15 @@ async function handleFile(file) {
 $('fileCam').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
 $('fileImp').addEventListener('change', e => { handleFile(e.target.files[0]); e.target.value = ''; });
 $('btnToggle').addEventListener('click', () => { showAvatar = !showAvatar; refreshToggle(); });
+$('btnSound').addEventListener('click', () => { unlockAudio(); soundOn = !soundOn; refreshAudio(); });
+$('fileMusic').addEventListener('change', async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  errEl.textContent = '';
+  try { musicAudio = await decodeFile(f); soundOn = true; refreshAudio(); }
+  catch (err) { showError('Impossible de lire cette musique (' + (err.message || err) + ').'); }
+});
+$('btnMusicReset').addEventListener('click', () => { musicAudio = null; refreshAudio(); });
+refreshSoundUI();
 $('fileVrm').addEventListener('change', async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   errEl.textContent = ''; setAvatarName('lecture de ton fichier…');
@@ -535,7 +631,7 @@ $('fileVrm').addEventListener('change', async (e) => {
   finally { URL.revokeObjectURL(url); }
 });
 $('btnDemo').addEventListener('click', () => {
-  errEl.textContent = ''; clip = demoClip(); refreshXRButton();
+  errEl.textContent = ''; clip = demoClip(); videoAudio = null; refreshAudio(); refreshXRButton();
   setStatus('Danse d\'exemple chargée (aucune vidéo utilisée).', 1);
 });
 
@@ -576,6 +672,7 @@ $('btnSize').addEventListener('click', () => {
 });
 
 $('btnXR').addEventListener('click', async () => {
+  unlockAudio();
   try {
     if (!renderer) initThree();
     placed = false; holder.visible = false; holder.scale.setScalar(SIZES[sizeIdx]);
@@ -637,7 +734,7 @@ function renderXR(time, frame) {
   if (useAv && avatar.group.parent !== holder) holder.add(avatar.group);
   if (avatar) avatar.group.visible = useAv;
   arFig.group.visible = !useAv;
-  if (clip && holder.visible) { if (useAv) avatar.update(poseAt(time / 1000), dt); else arFig.update(poseAt(time / 1000)); }
+  if (clip && holder.visible) { const tc = danceClock(time); if (useAv) avatar.update(poseAt(tc), dt); else arFig.update(poseAt(tc)); }
   renderer.render(scene, camera);
   if (recState !== 'off' && frame) {
     try { recFrame(time, frame); } catch (e) { console.error(e); abortRec('Erreur pendant l\'enregistrement : ' + (e.message || e)); }
@@ -660,9 +757,10 @@ const SRGB_GLSL = `
   vec3 toSrgb(vec3 c) { c = clamp(c, 0.0, 1.0); return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }`;
 const QUAD_VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
-function recMime() {
+function recMime(audio) {
   if (typeof MediaRecorder === 'undefined') return null;
-  const list = ['video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  const list = audio ? ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus'] : [];
+  list.push('video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm');
   return list.find(m => MediaRecorder.isTypeSupported(m)) || '';
 }
 
@@ -700,7 +798,7 @@ function abortRec(why) {
   recFallback(why);
 }
 
-function disposeRec(r) { r.rtA.dispose(); r.rtB.dispose(); r.quadGeo.dispose(); r.camMat.dispose(); r.blitMat.dispose(); }
+function disposeRec(r) { if (r.audioDest) { try { outGain.disconnect(r.audioDest); } catch (e) {} } r.rtA.dispose(); r.rtB.dispose(); r.quadGeo.dispose(); r.camMat.dispose(); r.blitMat.dispose(); }
 
 function setupRec(camW, camH) {
   let w, h;
@@ -728,9 +826,12 @@ function setupRec(camW, camH) {
   const img = new ImageData(new Uint8ClampedArray(buf.buffer), w, h);
   const r = { w, h, rtA, rtB, quadGeo, camTex, camMat, blitMat, camScene: mk(camMat), blitScene: mk(blitMat), qCam: new THREE.Camera(),
               recCam, canvas, ctx, buf, img, last: -1e9, t0: performance.now(), chunks: [], discard: false };
-  const mime = recMime();
+  const withAudio = !!(soundOn && aSrc && actx && actx.state === 'running'); // le son du film / la musique, jamais le micro
+  const mime = recMime(withAudio);
   const stream = canvas.captureStream(REC_FPS);
-  r.recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4000000 });
+  if (withAudio) { r.audioDest = actx.createMediaStreamDestination(); outGain.connect(r.audioDest); r.audioDest.stream.getAudioTracks().forEach(t => stream.addTrack(t)); }
+  r.hasAudio = withAudio;
+  r.recorder = new MediaRecorder(stream, { ...(mime ? { mimeType: mime } : {}), videoBitsPerSecond: 4000000, ...(withAudio ? { audioBitsPerSecond: 128000 } : {}) });
   r.recorder.ondataavailable = (e) => { if (e.data && e.data.size) r.chunks.push(e.data); };
   r.recorder.onstop = () => {
     stream.getTracks().forEach(t => t.stop());
@@ -739,10 +840,11 @@ function setupRec(camW, camH) {
     const blob = new Blob(r.chunks, { type });
     const sec = Math.round((performance.now() - r.t0) / 100) / 10;
     disposeRec(r); if (rec === r) rec = null;
-    finishRec(blob, type, sec);
+    finishRec(blob, type, sec, r.hasAudio);
   };
   r.recorder.start(1000);
   rec = r;
+  if (withAudio) restartAudio();   // la vidéo démarre au début de la danse et de la musique
   return r;
 }
 
@@ -793,13 +895,13 @@ function recFrame(time, frame) {
 
 $('btnRec').addEventListener('click', () => { if (recState === 'off') startRec(); else stopRec(); });
 
-function finishRec(blob, type, sec) {
+function finishRec(blob, type, sec, hasAudio) {
   if (blob.size < 2000) { showError('La vidéo est vide (aucune image reçue de la caméra).'); return; }
   lastVideo = { blob, ext: type.includes('mp4') ? 'mp4' : 'webm', sec };
   if (lastVideoUrl) URL.revokeObjectURL(lastVideoUrl);
   lastVideoUrl = URL.createObjectURL(blob);
   $('recVideo').src = lastVideoUrl;
-  $('recInfo').textContent = `Ta vidéo : ${sec.toFixed(1)} s, ${(blob.size / 1048576).toFixed(1)} Mo, format ${lastVideo.ext}, sans son.`;
+  $('recInfo').textContent = `Ta vidéo : ${sec.toFixed(1)} s, ${(blob.size / 1048576).toFixed(1)} Mo, format ${lastVideo.ext}, ${hasAudio ? 'avec le son' : 'sans son'}.`;
   $('btnShare').style.display = (navigator.canShare && navigator.canShare({ files: [videoFile()] })) ? 'block' : 'none';
   $('recBox').style.display = 'block';
   if (session) session.end();   // retour sur la page, où la vidéo est prête
@@ -844,15 +946,16 @@ if (new URLSearchParams(location.search).has('selftest')) {
         if (useAv && avatar.group.parent !== holder) holder.add(avatar.group);
         if (avatar) avatar.group.visible = useAv;
         arFig.group.visible = !useAv;
-        if (useAv) avatar.update(poseAt(t / 1000), 0.033); else arFig.update(poseAt(t / 1000));
+        if (useAv) avatar.update(poseAt(danceClock(t)), 0.033); else arFig.update(poseAt(danceClock(t)));
         rec.last = t; composeFrame(tex, view); n++;
         await new Promise(r => setTimeout(r, 33));
       }
       const still = rec.canvas.toDataURL('image/png');
       stopRec();
-      return { n, still, avatar: !!avatar, mime: recMime() };
+      return { n, still, avatar: !!avatar, mime: recMime(false) };
     },
     get last() { return lastVideo; }
+    ,get snd() { return { playing: !!aSrc, state: actx && actx.state, loop: aBuf && aBuf.duration, clip: clip && clip.n / FPS, clock: danceClock(performance.now()) }; }
   };
 }
 
