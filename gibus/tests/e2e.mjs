@@ -95,18 +95,62 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   await waitS(page, "S.phase==='idle' && S.attempts.length===3");
   await shot(page, '09-historique');
   const best = await S(page, 'S.best'); assert.ok(best.power >= 200 && best.power <= 600);
-  // validation : figé, survit au rechargement
-  await act(page, 'Valider');
-  await waitS(page, "S.phase==='frozen'"); await shot(page, '10-fige');
-  await page.reload(); await page.waitForTimeout(500);
-  assert.equal(await S(page, 'S.phase'), 'frozen'); assert.match(await page.locator('#result').innerText(), /Résultat figé/);
-  assert.equal(await page.getByRole('button', { name: /Filmer|Refaire|Démarrer/ }).count(), 0);
-  await page.getByRole('button', { name: /Effacer et recommencer/ }).click();
-  assert.equal(await S(page, 'S.phase'), 'off');
-  assert.deepEqual(errors, []);
-  // confidentialité : en mode simulation, aucune requête ne quitte la machine, et aucune n'envoie de données
+  // confidentialité (page de capture) : en mode simulation, aucune requête ne quitte la machine, et aucune n'envoie de données
   const bad = reqs.filter((r) => !r.url().startsWith(new URL(BASE).origin) || r.method() !== 'GET' || r.postData());
   assert.deepEqual(bad.map((r) => r.method() + ' ' + r.url()), []);
+  reqs.length = 0;
+  // validation : figé, puis la révélation du pouvoir s'ouvre toute seule
+  await act(page, 'Valider');
+  await page.waitForURL(/pouvoir\.html/, { timeout: 15000 });
+  const clipKB = await page.evaluate(() => (localStorage.getItem('gibus.geste-3d.v1') || '').length / 1024);
+  assert.ok(clipKB > 20 && clipKB < 120, 'geste 3D rangé sur le téléphone : ' + clipKB + ' Ko');
+  await page.waitForFunction(() => window.__arene && (window.__arene.ready || window.__arene.phase === 'error'), null, { timeout: 90000 });
+  assert.equal(await page.evaluate(() => window.__arene.phase), 'ready', 'arène prête : ' + JSON.stringify(await page.evaluate(() => window.__arene.errors)));
+  await shot(page, '11-arene-prete');
+  await page.getByRole('button', { name: /Révéler mon pouvoir/ }).click();
+  await page.waitForFunction(() => window.__arene.t > 3.2, null, { timeout: 15000 });
+  const mid = await page.evaluate(() => window.__arene.stats());
+  assert.ok(mid.lit > 0.03 && mid.colors > 25, 'scène 3D vivante pendant le geste : ' + JSON.stringify(mid));
+  await shot(page, '12-rejeu-du-geste');
+  assert.match(await page.locator('#title').innerText(), /TON GESTE/);
+  await page.waitForFunction(() => window.__arene.phase === 'reveal', null, { timeout: 15000 }); await page.waitForTimeout(1300); await shot(page, '13-carte-retournee');
+  await page.waitForFunction(() => window.__arene.phase === 'done', null, { timeout: 15000 });
+  const pw = await page.evaluate(() => window.__arene.power);
+  assert.equal(await page.locator('#cPow').innerText(), String(Math.round(pw.power)));
+  assert.equal(await page.locator('#cName').innerText(), pw.name);
+  assert.match(await page.locator('#cRar').innerText(), /COMMUNE|RARE|ÉPIQUE|LÉGENDAIRE/);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--rc').trim()), pw.rarity.color);
+  assert.ok(await page.locator('#after').isVisible());
+  assert.ok((await page.evaluate(() => window.__arene.said)).includes(pw.name), 'la voix annonce le pouvoir');
+  await shot(page, '14-pouvoir-revele');
+  const end = await page.evaluate(() => window.__arene.stats()); assert.ok(end.lit > 0.03, 'image finale non vide : ' + JSON.stringify(end));
+  // autre avatar, rejouer, sans erreur
+  const av0 = await page.evaluate(() => window.__arene.avatarId);
+  await page.getByRole('button', { name: /Autre avatar/ }).click();
+  await page.waitForFunction((a) => window.__arene.avatarId !== a && window.__arene.phase === 'show', av0, { timeout: 30000 });
+  await page.waitForTimeout(2500); await shot(page, '15-autre-avatar');
+  await page.waitForFunction(() => window.__arene.phase === 'done', null, { timeout: 20000 });
+  await page.getByRole('button', { name: /Rejouer le geste/ }).click();
+  await page.waitForFunction(() => window.__arene.phase === 'show', null, { timeout: 5000 });
+  assert.deepEqual(await page.evaluate(() => window.__arene.errors), []);
+  assert.deepEqual(errors, []);
+  // confidentialité (arène) : seules des lectures (GET) vers la machine locale et le CDN des bibliothèques 3D, rien envoyé
+  const bad2 = reqs.filter((r) => !/^https?:\/\/(localhost:\d+|cdn\.jsdelivr\.net)\//.test(r.url()) && !r.url().startsWith('data:') && !r.url().startsWith('blob:') || r.method() !== 'GET' || r.postData());
+  assert.deepEqual(bad2.map((r) => r.method() + ' ' + r.url()), []);
+  // retour : le résultat est toujours figé, on peut revoir son pouvoir, puis tout effacer
+  await page.goto(BASE); await page.waitForTimeout(500);
+  assert.equal(await S(page, 'S.phase'), 'frozen'); assert.match(await page.locator('#result').innerText(), /Résultat figé/);
+  assert.equal(await page.getByRole('button', { name: /Filmer|Refaire|Démarrer/ }).count(), 0);
+  assert.equal(await page.getByRole('button', { name: /Voir mon pouvoir/ }).count(), 1);
+  await page.getByRole('button', { name: /Effacer et recommencer/ }).click();
+  assert.equal(await S(page, 'S.phase'), 'off');
+  // résultat figé par une ancienne version (sans geste 3D) : message clair, pas de plantage
+  await page.evaluate(() => localStorage.setItem('gibus.resultat-fige.v1', JSON.stringify({ power: 343, percent: 92, moves: 4, tries: 3, at: new Date().toISOString() })));
+  await page.goto(BASE.replace('index.html', 'pouvoir.html')); await page.waitForTimeout(500);
+  assert.match(await page.locator('#msg').innerText(), /avant cette version/);
+  await page.evaluate(() => localStorage.clear());
+  await page.reload(); await page.waitForTimeout(300);
+  assert.match(await page.locator('#msg').innerText(), /Aucun pouvoir/);
   await b.close();
 });
 

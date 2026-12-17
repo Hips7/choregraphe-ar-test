@@ -1,0 +1,125 @@
+// Avatar VRM piloté par les points du corps (MediaPipe, en mètres, repère three.js).
+// Repris de la page de danse déjà validée sur le S21 (danse.html) : chaque os est tourné pour que sa direction de repos
+// pointe vers la direction mesurée. Limite connue : la torsion autour de l'axe d'un os (poignet, avant-bras) n'est pas reconstruite.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+
+const NL = 33;
+const gltfLoader = new GLTFLoader();
+gltfLoader.register((parser) => new VRMLoaderPlugin(parser));
+const BONE_NAMES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
+  'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand',
+  'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes'];
+
+export async function loadVRM(url, onProgress) {
+  const gltf = await gltfLoader.loadAsync(url, onProgress);
+  const vrm = gltf.userData.vrm;
+  if (!vrm) throw new Error('Ce fichier n\'est pas un avatar VRM (les fichiers GLB simples ne sont pas encore pris en charge).');
+  VRMUtils.removeUnnecessaryVertices(gltf.scene);
+  VRMUtils.combineSkeletons(gltf.scene);
+  vrm.scene.traverse((o) => { o.frustumCulled = false; if (/seed/i.test(url) && /^robo/i.test(o.name)) o.visible = false; }); // Seed-san : on masque le bras robot du sac (non animé)
+  return vrm;
+}
+
+export function makeAvatar(vrm, clip) {
+  const hum = vrm.humanoid;
+  if (!hum.getNormalizedBoneNode('hips') || !hum.getNormalizedBoneNode('leftUpperArm')) throw new Error('Avatar VRM incomplet (pas de squelette humanoïde).');
+  const flip = vrm.meta && vrm.meta.metaVersion === '0'; // VRM 0.x : le repère des os est retourné d'un demi-tour (vérifié sur les avatars Polygonal Mind) -> on retourne les points de la danse, pas le modèle
+  vrm.scene.updateMatrixWorld(true);
+  const node = {}, restPos = {};
+  for (const n of BONE_NAMES) { node[n] = hum.getNormalizedBoneNode(n); if (node[n]) restPos[n] = node[n].getWorldPosition(new THREE.Vector3()); }
+  const restDir = (a, b) => restPos[b].clone().sub(restPos[a]).normalize();
+  const hipsRestY = restPos.hips.y;
+  const mids = ['spine', 'chest', 'upperChest'].filter(n => node[n]);
+
+  const pivot = new THREE.Group(); pivot.add(vrm.scene);
+  const group = new THREE.Group(); group.add(pivot);
+  const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32).rotateX(-Math.PI / 2),
+    new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
+  shadow.position.y = 0.002; group.add(shadow);
+
+  const L = Array.from({ length: NL }, () => new THREE.Vector3());
+  const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3();
+  const M = new THREE.Matrix4(), I = new THREE.Quaternion();
+  const Qh = new THREE.Quaternion(), Qc = new THREE.Quaternion(), Qhead = new THREE.Quaternion();
+  const Dq = new THREE.Quaternion(), Tq = new THREE.Quaternion(), Wq = new THREE.Quaternion(), Rq = new THREE.Quaternion();
+  let first = true;
+  let refHipY = 0.9;   // hauteur moyenne des hanches dans le geste = hauteur de repos de l'avatar
+  { let s = 0; for (let i = 0; i < clip.n; i++) s += (clip.data[i * NL * 3 + 23 * 3 + 1] + clip.data[i * NL * 3 + 24 * 3 + 1]) / 2; refHipY = Math.max(s / clip.n, 0.2); }
+  let alpha = 1;
+
+  function setQ(name, q) {
+    const n = node[name]; if (!n) return;
+    if (first) n.quaternion.copy(q); else n.quaternion.slerp(q, alpha);
+  }
+  // repère (gauche→droite, haut, avant) à partir d'une ligne gauche/droite et d'un « haut » approximatif
+  function frame(out, left, right, up) {
+    X.subVectors(left, right).normalize();
+    Z.crossVectors(X, up).normalize();
+    Y.crossVectors(Z, X);
+    return out.setFromRotationMatrix(M.makeBasis(X, Y, Z));
+  }
+  // os « from » dont la direction de repos vers « to » doit pointer vers target ; parentW = rotation monde du parent
+  function aim(name, childName, target, parentW, outW) {
+    if (!node[name] || !node[childName]) { outW.copy(parentW); return false; }
+    outW.setFromUnitVectors(restDir(name, childName), target);
+    Tq.copy(parentW).invert().multiply(outW);
+    setQ(name, Tq);
+    return true;
+  }
+
+  function update(p, dt) {
+    alpha = 1 - Math.exp(-Math.max(dt, 1 / 120) * 30); // lissage supplémentaire (~35 ms)
+    for (let i = 0; i < NL; i++) { L[i].set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); if (flip) { L[i].x = -L[i].x; L[i].z = -L[i].z; } }
+    // tronc
+    const hipMid = T.addVectors(L[23], L[24]).multiplyScalar(0.5).clone();
+    const shMid = new THREE.Vector3().addVectors(L[11], L[12]).multiplyScalar(0.5);
+    const up = shMid.clone().sub(hipMid).normalize();
+    frame(Qh, L[23], L[24], up);
+    frame(Qc, L[11], L[12], up);
+    setQ('hips', Qh);
+    Dq.copy(Qh).invert().multiply(Qc);
+    Tq.copy(I.identity()).slerp(Dq, 1 / mids.length);
+    for (const n of mids) setQ(n, Tq);
+    // tête : oreilles = gauche/droite, nez = avant (le nez est ~4 cm sous les oreilles au repos : on compense)
+    X.subVectors(L[7], L[8]).normalize();
+    const earMid = new THREE.Vector3().addVectors(L[7], L[8]).multiplyScalar(0.5);
+    const fwd = new THREE.Vector3().subVectors(L[0], earMid); fwd.y += 0.045;
+    fwd.addScaledVector(X, -fwd.dot(X)).normalize();
+    Y.crossVectors(fwd, X);
+    Qhead.setFromRotationMatrix(M.makeBasis(X, Y, fwd));
+    Dq.copy(Qc).invert().multiply(Qhead);
+    if (node.neck) { Tq.copy(I.identity()).slerp(Dq, 0.5); setQ('neck', Tq); setQ('head', Tq); } else setQ('head', Dq);
+    // bras
+    for (const [s, sh, el, wr] of [['left', 11, 13, 15], ['right', 12, 14, 16]]) {
+      T.subVectors(L[el], L[sh]).normalize();
+      aim(s + 'UpperArm', s + 'LowerArm', T, Qc, Wq);
+      const upW = Wq.clone();
+      T.subVectors(L[wr], L[el]).normalize();
+      aim(s + 'LowerArm', s + 'Hand', T, upW, Rq);
+    }
+    // jambes
+    for (const [s, hp, kn, an, toe] of [['left', 23, 25, 27, 31], ['right', 24, 26, 28, 32]]) {
+      T.subVectors(L[kn], L[hp]).normalize();
+      aim(s + 'UpperLeg', s + 'LowerLeg', T, Qh, Wq);
+      const upW = Wq.clone();
+      T.subVectors(L[an], L[kn]).normalize();
+      aim(s + 'LowerLeg', s + 'Foot', T, upW, Wq);
+      const loW = Wq.clone();
+      T.subVectors(L[toe], L[an]).normalize();
+      if (node[s + 'Foot'] && node[s + 'Toes']) {
+        Rq.setFromUnitVectors(restDir(s + 'Foot', s + 'Toes'), T);
+        Tq.copy(loW).invert().multiply(Rq); Dq.copy(I.identity()).slerp(Tq, 0.7);
+        setQ(s + 'Foot', Dq);
+      }
+    }
+    // position du bassin : montée / descente proportionnelles à la taille de l'avatar
+    const k = hipsRestY / refHipY;
+    node.hips.position.set(hipMid.x * k, Math.max(hipMid.y * k, 0.05), hipMid.z * k);
+    first = false;
+    hum.update();
+  }
+  return { group, update, vrm, dispose() { VRMUtils.deepDispose(vrm.scene); } };
+}
+

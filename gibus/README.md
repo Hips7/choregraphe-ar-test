@@ -11,3 +11,12 @@ Tout se passe sur le téléphone (suivi du corps MediaPipe) ; rien n'est envoyé
 
 Limites connues : téléphone qui bouge pendant la prise = faux mouvements ; bras levés au-dessus de la tête sortent du cadre si on est trop près ;
 inversions gauche/droite du détecteur non traitées ; non testé sur de vraies prises humaines.
+
+## Brique 2 : l'avatar rejoue le geste, le pouvoir se révèle (pouvoir.html)
+- **Flux** : index.html (capture, copie, « Valider ») → pouvoir.html (arène 3D). « Voir mon pouvoir » rouvre la révélation tant que le résultat est figé.
+- **Données** : pendant la 1re prise on garde aussi les points 3D « monde » de MediaPipe ; `js/clip.js` les réduit à 75 images (15 i/s × 5 s) rangées en millimètres dans localStorage (`gibus.geste-3d.v1`, ~40 Ko). Rien ne sort du téléphone.
+- **Fichiers** : `js/clip.js` (geste 3D), `js/pouvoir.js` (rareté, nom), `js/store.js` (mémoire locale), `js/avatar.js` (os de l'avatar, repris de danse.html), `js/arene.js` (scène, effets, déroulé, son).
+- **Avatars** : `../avatars/{banane,grenouille,vache}.vrm` (CC0, Polygonal Mind). Effets, chapeau, son : tout est généré par le code, aucune ressource externe.
+- **Rareté** : commune <300 (gris), rare 300-449 (bleu), épique 450-599 (violet), légendaire 600 (or). Jamais d'orange.
+- **Outils** : `node tests/visuel.mjs [commune|rare|epique|legendaire|avatars]` enregistre des captures de contrôle dans %TEMP%/gibus-vis. Paramètres de test de la page : `?puissance=520` (voir une rareté sans refaire de geste), `?avatar=vache`, `?rapide=1`.
+- **Limites connues** : la torsion des poignets n'est pas reproduite ; le chapeau est posé d'après la taille du modèle (à revoir sur de vrais avatars importés) ; geste filmé de face seulement (le 3D de MediaPipe est estimé, pas mesuré) ; le nom est tiré d'une petite liste provisoire.

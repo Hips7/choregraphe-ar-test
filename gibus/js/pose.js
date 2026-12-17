@@ -52,7 +52,8 @@ export class CameraSource {
     if (!landmarker || v.readyState < 2 || v.currentTime === this.lastVideoTime) return undefined;
     this.lastVideoTime = v.currentTime;
     const res = landmarker.detectForVideo(v, now);
-    const lm = res.landmarks && res.landmarks[0];
+    const lm = res.landmarks && res.landmarks[0], wl = res.worldLandmarks && res.worldLandmarks[0];
+    this.world = lm && wl ? wl.map((q) => ({ x: q.x, y: q.y, z: q.z })) : null;     // points en mètres (3D), pour rejouer le geste sur un avatar
     return lm ? lm.map((p) => ({ x: p.x, y: p.y, v: p.visibility ?? 1 })) : null;
   }
   onCaptureStart() {}
@@ -69,6 +70,12 @@ export class ReplaySource {
   async start() {}
   stop() {}
   isLive() { return true; }
+  out(lm) {      // les gestes de test n'ont que du 2D : on en tire des points « monde » plausibles (1,9 m de haut pour l'image entière)
+    if (!lm) { this.world = null; return lm; }
+    const hx = (lm[23].x + lm[24].x) / 2, hy = (lm[23].y + lm[24].y) / 2;
+    this.world = lm.map((q) => ({ x: (q.x - hx) * 1.9, y: (q.y - hy) * 1.9, z: 0 }));
+    return lm;
+  }
   setIdle(name, skip = 0) { this.idle = this.synth.perform(name, { seed: 1, dropout: 0, outliers: 0, jitter: 0.002 }).slice(skip); }   // pose tenue entre deux prises (tests)
   onCaptureStart(now) {
     const spec = this.specs[Math.min(this.takeNo, this.specs.length - 1)] || 'wave';
@@ -83,11 +90,11 @@ export class ReplaySource {
       const k = Math.floor(((now - this.play.t0) / 1000) * 30);
       if (k >= this.play.frames.length) this.play = null;
       else if (k === this.last) return undefined;
-      else { this.last = k; return this.play.none ? null : this.play.frames[k].lm; }
+      else { this.last = k; return this.play.none ? null : this.out(this.play.frames[k].lm); }
     }
     const k = Math.floor(((now - this.t0) / 1000) * 30);
     if (k === this.last) return undefined;
     this.last = k;
-    return this.idle[k % this.idle.length].lm;
+    return this.out(this.idle[k % this.idle.length].lm);
   }
 }

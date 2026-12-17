@@ -1,4 +1,7 @@
 // Gibus – prototype « geste 5 s + score ». Écrans, caméra, prises, essais, validation.
+import { buildClip } from './clip.js';
+import { loadFrozen, saveFrozen, saveClip, clearFrozen } from './store.js';
+import { hashClip } from './pouvoir.js';
 import { prepareTrack, compareTracks, analyzeMovements, computePower, poseAt, KP_LIST, LIMB_PAIRS, DURATION, SIM_MIN, SIM_MAX, MAX_MOVES, POWER_CAP } from './similarity.js';
 import { bodyInFrame, FrameGate, inFrameRatio, MARGIN } from './frame.js';
 import { loadLandmarker, CameraSource, ReplaySource } from './pose.js';
@@ -8,7 +11,6 @@ const GO_HOLD_MS = 800;        // il faut rester dans le cadre vert ce temps ava
 const COUNT_S = 3;
 const MIN_IN_FRAME = 0.85;     // part de la prise où le corps doit être entier dans le cadre
 const FOLLOW_DEG = 28;         // un membre est « vert » s'il est à moins de 28° du guide
-const STORE_KEY = 'gibus.resultat-fige.v1';
 
 const params = new URLSearchParams(location.search);
 const simSpecs = params.get('sim') ? params.get('sim').split(',') : null;
@@ -58,17 +60,6 @@ function beep(freq, ms) {
   } catch (e) { /* le son est un bonus */ }
 }
 const buzz = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) { /* idem */ } };
-
-// ---------- mémoire du résultat figé ----------
-function loadFrozen() {
-  try {
-    const f = JSON.parse(localStorage.getItem(STORE_KEY));
-    const num = (x) => typeof x === 'number' && Number.isFinite(x);
-    return f && num(f.power) && num(f.percent) && num(f.moves) && num(f.tries) && typeof f.at === 'string' && !Number.isNaN(Date.parse(f.at)) ? f : null;
-  } catch (e) { return null; }
-}
-function saveFrozen(f) { try { localStorage.setItem(STORE_KEY, JSON.stringify(f)); } catch (e) { console.warn('stockage local refusé', e); } }
-function clearFrozen() { try { localStorage.removeItem(STORE_KEY); } catch (e) { /* rien */ } }
 
 // ---------- caméra ----------
 let wake = null;
@@ -165,7 +156,9 @@ function finishCaptureInner() {
     const iL = KP_LIST.indexOf(23), iR = KP_LIST.indexOf(24), both = [];
     for (let k = 0; k < track.n; k++) { const l = track.pts[iL][k], r = track.pts[iR][k]; if (l && r) both.push({ x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 }); }
     const hipRef = { x: both.reduce((s, p) => s + p.x, 0) / both.length, y: both.reduce((s, p) => s + p.y, 0) / both.length };
-    S.orig = { track, moves, eff: mv.effective, hipRef }; S.attempts = []; S.best = null; S.phase = 'idle';
+    const clip = buildClip(frames.map((f) => ({ t: f.t, w: f.w })));
+    if (!clip) return fail('je n\'ai pas pu reconstruire ton geste en 3D. Mets-toi de face, en entier, avec plus de lumière, puis recommence.');
+    S.orig = { track, moves, eff: mv.effective, hipRef, clip }; S.attempts = []; S.best = null; S.phase = 'idle';
     S.score = { kind: 'ok', big: fm(mv.effective), sub: `mouvements comptés (${moves} vus${moves > mv.effective + 0.05 ? ', les répétitions comptent moins' : ''})` };
     setTimeout(() => say(`Geste enregistré. ${fm(mv.effective)} mouvements comptés.`), 700);
     render();
@@ -188,8 +181,13 @@ function finishCaptureInner() {
 function validateBest() {
   if (!S.best) return;
   if (!window.confirm(`Valider le résultat ?\n\nPuissance ${fmt(S.best.power)} · ressemblance ${fmt(S.best.percent)} % · ${fm(S.best.moves)} mouvements.\n\nIl sera figé : plus d'essai possible.`)) return;
-  S.frozen = { power: S.best.power, percent: S.best.percent, moves: S.best.moves, tries: S.attempts.length, at: new Date().toISOString() };
-  saveFrozen(S.frozen); stopCamera(); S.phase = 'frozen'; render();
+  const frozen = { power: S.best.power, percent: S.best.percent, moves: S.best.moves, tries: S.attempts.length, at: new Date().toISOString(), seed: hashClip(S.orig.clip) };
+  if (!saveFrozen(frozen) || !saveClip(S.orig.clip)) {       // mémoire pleine ou bloquée : on ne fige rien, le joueur peut réessayer
+    clearFrozen(); showError('la mémoire du téléphone est pleine ou bloquée : je n\'ai pas pu garder ton résultat. Libère de la place (ou quitte la navigation privée) et appuie de nouveau sur « Valider ».'); return;
+  }
+  S.frozen = frozen; stopCamera(); S.phase = 'frozen'; render();
+  const q = new URLSearchParams(location.search); q.delete('sim');
+  window.location.href = 'pouvoir.html' + (q.toString() ? '?' + q : '');   // la révélation du pouvoir
 }
 function stopCamera() { if (S.src) S.src.stop(); setBig(''); }
 function resetAll() {
@@ -322,7 +320,7 @@ function tick(now) {
         const r = bodyInFrame(lm);
         S.live = { lm, ok: r.ok, missing: r.missing };
         gate.update(r.ok);
-        if (S.phase === 'recording') S.rec.frames.push({ t: (now - S.rec.t0) / 1000, lm });
+        if (S.phase === 'recording') S.rec.frames.push({ t: (now - S.rec.t0) / 1000, lm, w: S.src.world || null });
       }
       step(now);
       handStep(now);
@@ -431,7 +429,7 @@ function render() {
       A.append(btn('Annuler', 'ghost', cancelCapture)); break;
     case 'review': stepEl.textContent = 'Ton geste'; break;
     case 'processing': stepEl.textContent = 'Analyse…'; break;
-    case 'frozen': stepEl.textContent = 'Résultat figé'; setHint(''); A.append(btn('Effacer et recommencer', 'ghost', resetAll)); break;
+    case 'frozen': stepEl.textContent = 'Résultat figé'; setHint(''); A.append(btn('Voir mon pouvoir', 'main', () => { window.location.href = 'pouvoir.html'; })); A.append(btn('Effacer et recommencer', 'ghost', resetAll)); break;
   }
   renderResult(); renderHistory();
 }
