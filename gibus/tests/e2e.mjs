@@ -135,7 +135,7 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   assert.deepEqual(await page.evaluate(() => window.__arene.errors), []);
   assert.deepEqual(errors, []);
   // confidentialité (arène) : seules des lectures (GET) vers la machine locale et le CDN des bibliothèques 3D, rien envoyé
-  const bad2 = reqs.filter((r) => !/^https?:\/\/(localhost:\d+|cdn\.jsdelivr\.net)\//.test(r.url()) && !r.url().startsWith('data:') && !r.url().startsWith('blob:') || r.method() !== 'GET' || r.postData());
+  const bad2 = reqs.filter((r) => !(r.url().startsWith(new URL(BASE).origin + '/') || /^https:\/\/cdn\.jsdelivr\.net\//.test(r.url())) && !r.url().startsWith('data:') && !r.url().startsWith('blob:') || r.method() !== 'GET' || r.postData());
   assert.deepEqual(bad2.map((r) => r.method() + ' ' + r.url()), []);
   // retour : le résultat est toujours figé, on peut revoir son pouvoir, puis tout effacer
   await page.goto(BASE); await page.waitForTimeout(500);
