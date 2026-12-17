@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { loadVRM, makeAvatar } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
 import { makePower, hashClip } from './pouvoir.js';
+import { makeEffets } from './effets.js';
+import { makeBus, makeGroup, charge as sonCharge, impact as sonImpact, reveal as sonReveal } from './son.js';
 
 const $ = (id) => document.getElementById(id);
 const AVATARS = [
@@ -19,7 +21,8 @@ const T_FLIP = T_IMPACT + 0.7, T_COUNT = 1.3;
 const params = new URLSearchParams(location.search);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);      // les réglages de test n'existent qu'en local : en ligne, la rareté ne se choisit pas
 const FAST = LOCAL && params.get('rapide') === '1';          // tests : même scène, 4× plus vite
-const A = { phase: 'loading', t: 0, ready: false, power: null, avatarId: null, muted: false, errors: [] };
+const A = { phase: 'loading', t: 0, ready: false, power: null, avatarId: null, muted: false, errors: [], virtual: false, vnow: 0 };
+const clockNow = () => (A.virtual ? A.vnow : performance.now());          // horloge simulée pour les captures vidéo de contrôle (A.virtual) ; sinon l'horloge normale
 window.__arene = A;
 
 function say(msg, sub = '', actions = null) {
@@ -65,7 +68,8 @@ async function boot() {
     camera.fov = camera.aspect < 0.8 ? 56 : 42;               // téléphone en hauteur : champ plus large, pour garder la caméra près de l'octogone
     const t = Math.tan((camera.fov * Math.PI) / 360);
     A.camDist = Math.max(2.9 / (2 * t), 2.1 / (camera.aspect * 2 * t));       // tout le corps + les bras écartés
-    camera.updateProjectionMatrix();
+    A.fovBase = camera.fov; camera.updateProjectionMatrix();
+    if (A.fx) A.fx.resize(w, h);
   }
   window.addEventListener('resize', resize); resize();
 
@@ -137,17 +141,9 @@ async function boot() {
   // étincelles qui montent autour de l'avatar
   const SP = 40 + inten * 30, sparks = makePoints(SP, 0.05, rc, 0.9); scene.add(sparks.pts);
   const sparkSeed = Array.from({ length: SP }, (_, i) => ({ a: i * 2.399, r: 0.35 + (i % 7) * 0.07, sp: 0.4 + (i % 5) * 0.18, ph: (i * 0.37) % 1 }));
-  // aura au sol + pilier de lumière
-  const aura = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.62, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: rc, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  aura.position.y = 0.012; scene.add(aura);
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 4.5, 32, 1, true), new THREE.MeshBasicMaterial({ color: rc, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  pillar.position.y = 2.2; scene.add(pillar);
-  // choc final
-  const shock = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: rc, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
-  shock.position.y = 0.02; scene.add(shock);
-  const BN = 140 + inten * 90, burst = makePoints(BN, 0.09 + inten * 0.015, rc, 0.9); scene.add(burst.pts);
-  const burstV = Array.from({ length: BN }, (_, i) => { const a = i * 2.399, u = ((i * 0.618) % 1) * 2 - 1, s = Math.sqrt(1 - u * u), sp = 2 + ((i * 0.37) % 1) * (3 + inten * 1.2); return new THREE.Vector3(Math.cos(a) * s * sp, Math.abs(u) * sp * 0.8 + 1.2, Math.sin(a) * s * sp); });
-  let burstT = -1;
+  // aura, éclairs, boule d'énergie, pilier, onde de choc, débris, lignes de vitesse, halo : voir effets.js
+  const fx = makeEffets({ scene, camera, renderer, color: rc, inten });
+  A.fx = fx;
 
   // ----- avatar -----
   let av = null, hat = null, handNodes = [null, null], rest = null;
@@ -183,28 +179,24 @@ async function boot() {
     av.update(tmp, dt);
   }
 
-  // ----- son (synthèse maison) -----
-  let ac = null, riser = null;
-  const tone = (f, t0, d, type = 'sine', g = 0.2) => { const o = ac.createOscillator(), v = ac.createGain(); o.type = type; o.frequency.value = f; v.gain.setValueAtTime(0, t0); v.gain.linearRampToValueAtTime(g, t0 + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t0 + d); o.connect(v).connect(ac.destination); o.start(t0); o.stop(t0 + d + 0.05); };
+  // ----- son : tout est programmé d'avance sur l'horloge audio (précis), voir son.js -----
+  let ac = null, bus = null, showG = null;
+  const applyMute = () => { if (bus) bus.master.gain.value = A.muted ? 0 : 0.85; };
   function audioStart() {
-    if (A.muted) return;
     try {
+      if (showG) showG.kill();
       ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume();
-      const t = ac.currentTime, o = ac.createOscillator(), f = ac.createBiquadFilter(), v = ac.createGain();
-      o.type = 'sawtooth'; o.frequency.setValueAtTime(110, t); o.frequency.exponentialRampToValueAtTime(880, t + (T_IMPACT - 0.2) / (FAST ? 4 : 1));
-      f.type = 'lowpass'; f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(3500, t + T_IMPACT / (FAST ? 4 : 1));
-      v.gain.setValueAtTime(0.0001, t); v.gain.linearRampToValueAtTime(0.16, t + T_IMPACT / (FAST ? 4 : 1)); v.gain.linearRampToValueAtTime(0, t + (T_IMPACT + 0.1) / (FAST ? 4 : 1));
-      o.connect(f).connect(v).connect(ac.destination); o.start(t); o.stop(t + T_IMPACT / (FAST ? 4 : 1) + 0.3); riser = o;
+      bus = bus || makeBus(ac); applyMute();
+      const t = ac.currentTime + 0.03, D = T_IMPACT / speed;
+      showG = makeGroup(bus, 0.55);
+      sonCharge(bus, showG, t, inten, D); sonImpact(bus, showG, t + D, inten); sonReveal(bus, showG, t + D + 0.7 / speed, inten, T_COUNT / speed);
     } catch (e) { /* le son est un bonus */ }
   }
-  function audioImpact() {
-    if (!ac || A.muted) return;
+  function audioSkip() {                 // « Passer » : on coupe la montée et on joue le choc tout de suite
     try {
-      const t = ac.currentTime, o = ac.createOscillator(), v = ac.createGain();
-      o.frequency.setValueAtTime(140, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.6); v.gain.setValueAtTime(0.7, t); v.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
-      o.connect(v).connect(ac.destination); o.start(t); o.stop(t + 0.8);
-      const notes = [523, 659, 784, 1047].slice(0, 1 + inten);          // plus rare = plus de notes
-      notes.forEach((f, i) => tone(f, t + 0.25 + i * 0.11, 0.9, 'triangle', 0.16));
+      if (!ac || !bus) return;
+      const t = ac.currentTime + 0.02; if (showG) showG.kill(t);
+      const g = makeGroup(bus, 0.55); sonImpact(bus, g, t, inten); sonReveal(bus, g, t + 0.6 / speed, inten, T_COUNT / speed);
     } catch (e) { /* idem */ }
   }
   let voiceOn = true;
@@ -213,12 +205,12 @@ async function boot() {
 
   // ----- déroulé -----
   const speed = FAST ? 4 : 1;
-  let t0 = 0, played = false, flipped = false, counted = false, cheerT = 0;
+  let flipAt = -1, t0 = 0, played = false, flipped = false, counted = false, cheerT = 0;
   const title = $('title'), flash = $('flash'), vig = $('vignette'), card = $('card');
   function setPhase(p) { A.phase = p; document.body.dataset.phase = p; }
   function start() {
     $('center').hidden = true; $('after').hidden = true; $('stagecard').hidden = true; card.classList.remove('flip');
-    $('skip').hidden = false; t0 = performance.now(); played = false; flipped = false; counted = false; burstT = -1; cheer = 0;
+    $('skip').hidden = false; t0 = clockNow(); played = false; flipped = false; counted = false; cheer = 0; fx.reset(); flipAt = -1; { const inn = card.querySelector('.in'); inn.style.transform = ''; inn.style.transition = ''; }
     clearTrails(); audioStart(); setPhase('show');
   }
   function reveal() {       // la carte se retourne, la puissance monte
@@ -226,23 +218,24 @@ async function boot() {
     $('cRar').textContent = A.power.rarity.label.toUpperCase();
     $('cName').textContent = A.power.name;
     $('cStats').textContent = `${Math.round(A.power.percent)} % de ressemblance · ${fm(A.power.moves)} mouvements comptés`;
-    requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('flip')));
-    cheerT = performance.now(); setPhase('reveal');
+    if (A.virtual) { flipAt = clockNow(); card.querySelector('.in').style.transition = 'none'; } else requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('flip')));
+    cheerT = clockNow(); setPhase('reveal');
     speak(`Pouvoir ${A.power.rarity.label.toLowerCase()}. ${A.power.name}. Puissance ${Math.round(A.power.power)}.`); A.said.push(A.power.name);
   }
   const fm = (x) => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ','); };
-  function skip() { if (A.phase === 'show') { try { if (riser) riser.stop(); } catch (e) { /* déjà arrêté */ } t0 = performance.now() - (T_IMPACT + 0.1) * 1000 / speed; } }
+  function skip() { if (A.phase === 'show') { audioSkip(); t0 = clockNow() - (T_IMPACT + 0.1) * 1000 / speed; } }
   $('skip').addEventListener('click', skip);
   $('again').addEventListener('click', start);
   $('other').addEventListener('click', async () => { if ($('other').disabled) return; $('other').disabled = true; const i = AVATARS.findIndex((a) => a.id === A.avatarId); try { await loadAvatar(AVATARS[(i + 1) % AVATARS.length].id); $('center').hidden = true; start(); } catch (e) { fatal('Cet avatar ne se charge pas.', String(e.message || e)); } finally { $('other').disabled = false; } });
-  $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); if (A.muted) try { speechSynthesis.cancel(); if (riser) riser.stop(); } catch (e) { /* idem */ } });
+  $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
   const clock = new THREE.Clock(), hp0 = new THREE.Vector3();
+  function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
+  A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
   function frame() {
-    requestAnimationFrame(frame);
     try {
-      const dt = Math.min(clock.getDelta(), 0.1), now = performance.now();
+      const dt = A.virtual ? A.vdt : Math.min(clock.getDelta(), 0.1), now = clockNow();
       const t = A.hold != null ? A.hold : A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done' ? ((now - t0) / 1000) * speed : 0;   // A.hold : image figée (contrôle visuel)
       A.t = t;
       // avancement du déroulé
@@ -253,15 +246,11 @@ async function boot() {
         // textes
         if (A.phase === 'show') { title.hidden = false; title.textContent = t < T_INTRO + T_REPLAY ? 'TON GESTE' : 'LE POUVOIR MONTE…'; }
         // lumières et halo (la couleur de la rareté se devine pendant la charge)
-        key.intensity = 60 * Math.min(1, t / 0.8); glow.intensity = 0.3 + (charge * 1.1 + (A.phase === 'reveal' || A.phase === 'done' ? 0.5 : 0)) * (0.7 + inten * 0.2);
+        key.intensity = 60 * Math.min(1, t / 0.8); glow.intensity = 0.3 + (charge * 0.45 + (A.phase === 'reveal' || A.phase === 'done' ? 0.25 : 0)) * (0.7 + inten * 0.15);
         vig.style.opacity = String(0.12 * Math.min(1, t / 3) + charge * 0.22 + (A.phase === 'reveal' || A.phase === 'done' ? 0.08 : 0));
         edgeMat.opacity = 0.25 + 0.15 * Math.min(1, t / 3) + charge * 0.4 + (A.phase === 'reveal' || A.phase === 'done' ? 0.3 : 0);
-        aura.material.opacity = Math.min(1, 0.2 + (t - T_INTRO) / 4) * (0.3 + 0.08 * inten) * (A.phase === 'reveal' ? 1.3 : 1);
-        const ar = 1 + charge * 0.5 + Math.sin(now / 220) * 0.04; aura.scale.setScalar(ar * (1.4 - charge * 0.6));
-        pillar.material.opacity = (charge * 0.14 + (A.phase === 'reveal' || A.phase === 'done' ? 0.05 : 0)) * (inten >= 3 ? 1 : 0.5);
-        pillar.rotation.y += dt * 0.8;
         // impact
-        if (!played && t >= T_IMPACT) { played = true; burstT = now; flash.style.transition = 'none'; flash.style.opacity = String(0.55 + inten * 0.1); requestAnimationFrame(() => { flash.style.transition = `opacity ${0.5 / speed}s ease-out`; flash.style.opacity = '0'; }); audioImpact(); cheer = 1; }
+        if (!played && t >= T_IMPACT) { played = true; cheer = 1; fx.impact(); }
         if (!flipped && t >= T_FLIP) reveal();
         if (A.phase === 'reveal' && !counted) { const k = Math.min(1, (now - cheerT) / (T_COUNT * 1000 / speed)); $('cPow').textContent = String(Math.round(A.power.power * (1 - Math.pow(1 - k, 3)))); if (k >= 1) { counted = true; $('after').hidden = false; setPhase('done'); } }
       } else if (A.phase === 'done') {
@@ -281,22 +270,22 @@ async function boot() {
       // étincelles
       for (let i = 0; i < SP; i++) { const s = sparkSeed[i], u = ((now / 1000) * s.sp * 0.5 + s.ph) % 1, on = A.phase === 'loading' || A.phase === 'ready' ? 0 : 1; const a = s.a + now / 900 * s.sp; sparks.pos[i * 3] = on ? Math.cos(a) * s.r : 9999; sparks.pos[i * 3 + 1] = u * 2.1; sparks.pos[i * 3 + 2] = Math.sin(a) * s.r; }
       sparks.geo.attributes.position.needsUpdate = true; sparks.mat.opacity = A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done' ? 0.85 : 0;
-      // explosion
-      if (burstT > 0) {
-        const e = ((now - burstT) / 1000) * speed;
-        if (e > 2.2) { burstT = -1; burst.pos.fill(9999); shock.material.opacity = 0; }
-        else { for (let i = 0; i < BN; i++) { const v = burstV[i]; burst.pos[i * 3] = v.x * e; burst.pos[i * 3 + 1] = 0.9 + v.y * e - 2.2 * e * e; burst.pos[i * 3 + 2] = v.z * e; } burst.mat.opacity = Math.max(0, 1 - e / 2.2); shock.scale.setScalar(1 + e * 4.5); shock.material.opacity = Math.max(0, 0.9 - e * 1.1); }
-        burst.geo.attributes.position.needsUpdate = true;
-      }
+      if (A.virtual && flipAt >= 0 && A.phase !== 'show') { const k = Math.min(1, (now - flipAt) / 1050); card.querySelector('.in').style.transform = `rotateY(${(1 - Math.pow(1 - k, 3)) * 180}deg)`; }
+      // effets d'énergie (le flash blanc suit le temps des effets, pas une transition CSS : même rendu en capture vidéo)
+      const chargeNow = A.phase === 'show' ? Math.min(1, Math.max(0, (t - T_INTRO - T_REPLAY) / T_CHARGE)) : 0;
+      fx.update({ charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)) }, A.hold != null ? 0 : dt);
       cheer = Math.max(0, cheer - dt * 0.35); updateCrowd(now / 1000);
       // caméra : petit tour autour de l'octogone, un peu plus près à l'impact
-      const orb = Math.sin(t * 0.35) * 0.3;               // reste entre les deux poteaux de face (à ±22°)
+      const orb = A.orbit != null ? A.orbit : Math.sin(t * 0.35) * 0.3;               // reste entre les deux poteaux de face (à ±22°)
       const dist = A.camDist * (A.phase === 'loading' || A.phase === 'ready' ? 1.15 : 1 - Math.min(0.12, Math.max(0, (t - T_IMPACT)) * 0.2));
       camera.position.set(Math.sin(orb) * dist, 1.15, Math.cos(orb) * dist);
       const sh = played && t - T_IMPACT < 0.35 ? (0.35 - (t - T_IMPACT)) * 0.08 : 0;      // tremblement à l'impact
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
       camera.lookAt(0, 0.95, 0);
-      renderer.render(scene, camera);
+      const e0 = fx.after;
+      flash.style.opacity = e0 >= 0 ? String(Math.max(0, (0.16 + inten * 0.03) * (1 - e0 / 0.25))) : '0';
+      camera.fov = A.fovBase * (e0 >= 0 ? 1 - 0.16 * Math.exp(-e0 * 7) : 1); camera.updateProjectionMatrix();
+      fx.render();
     } catch (e) { if (A.errors.length < 20) { console.error(e); A.errors.push(String(e && e.message || e)); } }
   }
 
@@ -304,13 +293,21 @@ async function boot() {
   await loadAvatar(A.avatarId);
   A.stats = () => {                    // pour les tests : proportion de pixels « allumés » et nombre de teintes dans l'image 3D
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4 * w * h);
-    renderer.render(scene, camera); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    fx.render(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
     let lit = 0; const seen = new Set();
     for (let i = 0; i < px.length; i += 16) { if (px[i] + px[i + 1] + px[i + 2] > 90) lit++; seen.add((px[i] >> 4) * 256 + (px[i + 1] >> 4) * 16 + (px[i + 2] >> 4)); }
     return { lit: lit / (px.length / 16), colors: seen.size };
   };
+  A.probe = (sec = 1) => {            // pour les tests : le sens de l'avatar et la position des mains pendant le geste, au même instant
+    av.group.scale.setScalar(1); poseAt(sec, 1);
+    const h = av.vrm.humanoid; scene.updateMatrixWorld(true);
+    const P = (n) => h.getRawBoneNode(n).getWorldPosition(new THREE.Vector3());   // les os réellement dessinés (pas les os « normalisés »)
+    const chest = P('chest'), out = { dbg: { pivotRotY: av.group.children[0].rotation.y, meta: av.vrm.meta && av.vrm.meta.metaVersion, chain: (() => { const c = []; for (let q = h.getRawBoneNode('leftUpperArm'); q; q = q.parent) c.push(q.type + ':' + q.name + ':' + q.rotation.y.toFixed(2)); return c.join(' < '); })(), lUA: P('leftUpperArm').toArray().map((v) => +v.toFixed(2)), rUA: P('rightUpperArm').toArray().map((v) => +v.toFixed(2)), head: P('head').toArray().map((v) => +v.toFixed(2)) } };
+    for (const n of ['leftHand', 'rightHand', 'leftLowerArm', 'rightLowerArm']) { const p = P(n).sub(chest); out[n] = { toCamera: p.z, x: p.x, up: p.y }; }   // +z = vers la caméra de l'arène
+    return out;
+  };
   const go = document.createElement('button'); go.className = 'go'; go.textContent = 'Révéler mon pouvoir'; go.addEventListener('click', start);
   setPhase('ready'); A.ready = true;
   say('Ton geste est prêt.', `Ton avatar : ${AVATARS.find((a) => a.id === A.avatarId).label}.`, [go]);
-  frame();
+  loop();
 }

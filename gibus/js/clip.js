@@ -8,10 +8,26 @@ const MIN_VALID = 0.3;            // il faut avoir vu le corps sur au moins 30 %
 const FEET = [27, 28, 29, 30, 31, 32];
 const SMOOTH = [1, 2, 3, 2, 1];
 
-// frames : [{ t (s), w : 33 × {x,y,z} (MediaPipe : Y vers le bas) | null }] → { n, fps, data: Float32Array(n*99) } | null
+// Sens des axes des points « monde » : on ne le suppose pas, on le lit sur le corps du joueur, qui fait face à la caméra.
+//  - profondeur : le nez est devant les oreilles et les pointes de pied devant les talons. Convention MediaPipe : petit Z = proche de la caméra.
+//    Si la mesure dit l'inverse (nettement), on inverse Z. Sans indice clair (< 3 cm), on garde la convention MediaPipe.
+//  - gauche/droite : l'épaule gauche du joueur est à droite de l'image (flux non miroir) ; on compare avec les points « image » (lm) s'ils sont fournis.
+function axisSigns(ok) {
+  let dz = 0, nz = 0, dx = 0, nx = 0;
+  for (const f of ok) {
+    const w = f.w;
+    const face = w[0].z - (w[7].z + w[8].z) / 2, foot = (w[31].z + w[32].z) / 2 - (w[29].z + w[30].z) / 2;
+    if (Number.isFinite(face + foot)) { dz += face + foot; nz++; }
+    if (f.lm && f.lm.length >= NL) { const a = (w[11].x - w[12].x) * (f.lm[11].x - f.lm[12].x); if (Number.isFinite(a)) { dx += a; nx++; } }
+  }
+  return { fz: nz && dz / nz > 0.03 ? -1 : 1, fx: nx && dx / nx < 0 ? -1 : 1 };
+}
+
+// frames : [{ t (s), w : 33 × {x,y,z} (MediaPipe : Y vers le bas) | null, lm? : points image }] → { n, fps, data: Float32Array(n*99) } | null
 export function buildClip(frames) {
   const ok = frames.filter((f) => f && f.w && f.w.length >= NL && Number.isFinite(f.t));
   if (!ok.length) return null;
+  const { fx, fz } = axisSigns(ok);
   // 1. image brute la plus proche de chaque instant de sortie
   let raw = new Array(N).fill(null), found = 0, j = 0;
   for (let i = 0; i < N; i++) {
@@ -19,7 +35,7 @@ export function buildClip(frames) {
     while (j + 1 < ok.length && Math.abs(ok[j + 1].t - t) <= Math.abs(ok[j].t - t)) j++;
     if (Math.abs(ok[j].t - t) > MAX_GAP_S) continue;
     const a = new Float32Array(STRIDE);
-    for (let k = 0; k < NL; k++) { const p = ok[j].w[k]; a[k * 3] = p.x; a[k * 3 + 1] = -p.y; a[k * 3 + 2] = -p.z; }
+    for (let k = 0; k < NL; k++) { const p = ok[j].w[k]; a[k * 3] = fx * p.x; a[k * 3 + 1] = -p.y; a[k * 3 + 2] = -fz * p.z; }
     if (a.every(Number.isFinite)) { raw[i] = a; found++; }
   }
   if (found < N * MIN_VALID) return null;

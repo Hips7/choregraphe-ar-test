@@ -34,11 +34,20 @@ export function makeAvatar(vrm, clip) {
   const mids = ['spine', 'chest', 'upperChest'].filter(n => node[n]);
 
   const pivot = new THREE.Group(); pivot.add(vrm.scene);
+  // Les avatars VRM 0.x regardent vers -Z (VRM 1.0 : +Z) et leur « gauche » est du côté -X. Les points du joueur, eux, regardent la caméra (+Z).
+  // On retourne donc les points (flip) pour piloter les os, puis on retourne tout l'avatar d'un demi-tour : il fait face à la caméra
+  // ET ses bras partent du bon côté. (Sans ce demi-tour : avatar de dos, ou bras qui partent dans le dos.)
+  if (flip) pivot.rotation.y = Math.PI;
   const group = new THREE.Group(); group.add(pivot);
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.4, 32).rotateX(-Math.PI / 2),
     new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
   shadow.position.y = 0.002; group.add(shadow);
 
+  // Au repos un avatar VRM 0.x regarde vers -Z (sa gauche est à -X) : son repère de repos est déjà tourné d'un demi-tour par rapport à celui que
+  // « frame() » suppose (regard vers +Z). Sans cette correction, le tronc et la tête se tournaient d'un demi-tour tandis que les bras visaient
+  // dans le repère retourné : les bras partaient dans le dos. R = ce demi-tour, appliqué aux repères du tronc, du bassin et de la tête.
+  const R = new THREE.Quaternion();
+  if (flip) R.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
   const L = Array.from({ length: NL }, () => new THREE.Vector3());
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3();
   const M = new THREE.Matrix4(), I = new THREE.Quaternion();
@@ -76,8 +85,8 @@ export function makeAvatar(vrm, clip) {
     const hipMid = T.addVectors(L[23], L[24]).multiplyScalar(0.5).clone();
     const shMid = new THREE.Vector3().addVectors(L[11], L[12]).multiplyScalar(0.5);
     const up = shMid.clone().sub(hipMid).normalize();
-    frame(Qh, L[23], L[24], up);
-    frame(Qc, L[11], L[12], up);
+    frame(Qh, L[23], L[24], up).multiply(R);
+    frame(Qc, L[11], L[12], up).multiply(R);
     setQ('hips', Qh);
     Dq.copy(Qh).invert().multiply(Qc);
     Tq.copy(I.identity()).slerp(Dq, 1 / mids.length);
@@ -88,7 +97,7 @@ export function makeAvatar(vrm, clip) {
     const fwd = new THREE.Vector3().subVectors(L[0], earMid); fwd.y += 0.045;
     fwd.addScaledVector(X, -fwd.dot(X)).normalize();
     Y.crossVectors(fwd, X);
-    Qhead.setFromRotationMatrix(M.makeBasis(X, Y, fwd));
+    Qhead.setFromRotationMatrix(M.makeBasis(X, Y, fwd)).multiply(R);
     Dq.copy(Qc).invert().multiply(Qhead);
     if (node.neck) { Tq.copy(I.identity()).slerp(Dq, 0.5); setQ('neck', Tq); setQ('head', Tq); } else setQ('head', Dq);
     // bras

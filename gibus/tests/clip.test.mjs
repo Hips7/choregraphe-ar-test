@@ -81,3 +81,36 @@ test('clip : unpack refuse les données abîmées', () => {
   assert.equal(unpackClip({ n: 75, fps: 15, d: [1, 2, 3] }), null);
   assert.equal(unpackClip({ n: 75, fps: 15, d: new Array(75 * 99).fill('x') }), null);
 });
+
+// ---- sens des axes : on ne se fie pas à une convention supposée, on la lit sur le corps du joueur (il fait face à la caméra) ----
+function facing(zToCam) {                // zToCam = signe de Z du côté de la caméra dans les points monde (-1 : MediaPipe « petit Z = proche »)
+  const w = worldPose();
+  w[0] = { ...w[0], z: 0.09 * zToCam };                                           // le nez est devant les oreilles
+  w[31] = { ...w[31], z: 0.14 * zToCam }; w[32] = { ...w[32], z: 0.14 * zToCam };   // les pointes de pied devant les talons
+  return w;
+}
+const zOf = (c, k, i) => c.data[k * 99 + i * 3 + 2];
+
+test('clip : la profondeur est lue sur le corps : le nez finit devant les oreilles, quelle que soit la convention des points monde', () => {
+  for (const s of [-1, 1]) {
+    const c = buildClip(seq(() => facing(s)));
+    assert.ok(zOf(c, 10, 0) - (zOf(c, 10, 7) + zOf(c, 10, 8)) / 2 > 0.05, 'convention ' + s + ' : nez vers la caméra (+Z three.js)');
+    assert.ok(zOf(c, 10, 31) - zOf(c, 10, 29) > 0.05, 'convention ' + s + ' : pointes de pied vers la caméra');
+  }
+});
+
+test('clip : sans indice de profondeur (tout à plat), on garde la convention MediaPipe (petit Z = proche de la caméra)', () => {
+  const w = worldPose(); w[15] = { ...w[15], z: -0.4 };       // une main tendue vers la caméra
+  const c = buildClip(seq(() => w));
+  assert.ok(zOf(c, 10, 15) > 0.3, 'main vers la caméra = +Z');
+});
+
+test('clip : gauche / droite lus sur l\'image : l\'épaule gauche du joueur (à droite de l\'image) finit à +X', () => {
+  const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0 })); lm[11] = { x: 0.6, y: 0.4, z: 0 }; lm[12] = { x: 0.4, y: 0.4, z: 0 };
+  for (const flipX of [1, -1]) {
+    const frames = seq(() => { const w = facing(-1); w.forEach((p) => { p.x *= flipX; }); return w; }).map((f) => ({ ...f, lm }));
+    const c = buildClip(frames);
+    const x = (i) => c.data[10 * 99 + i * 3];
+    assert.ok(x(11) > x(12) + 0.2, 'x inversé = ' + flipX);
+  }
+});
