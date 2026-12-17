@@ -79,6 +79,34 @@
   footer { color: var(--mut); font-size: .8rem; margin-top: 18px; }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .1s linear; } }
+  /* ----- mode à distance ----- */
+  :root { --energy: #7df9ff; --ar: .75; }
+  .stage { max-width: calc(68vh * var(--ar)); }
+  .bar i { background: var(--energy); box-shadow: 0 0 8px var(--energy); }
+  #remote, #rscore { position: fixed; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px; font-weight: 900; }
+  #remote.ok, #rscore.ok { background: #0b8f4f; color: #fff; }
+  #remote.bad, #rscore.bad { background: #c4202f; color: #fff; }
+  .rbig { font-size: clamp(54px, 17vw, 120px); line-height: 1.05; letter-spacing: -.01em; }
+  .rbig.num { font-size: clamp(180px, 62vw, 340px); line-height: 1; }
+  .rsub { font-size: clamp(22px, 6vw, 40px); font-weight: 700; margin-top: 14px; max-width: 14em; }
+  #rscore { z-index: 60; cursor: pointer; }
+  .sbig { font-size: clamp(110px, 38vw, 280px); line-height: 1; }
+  .ssub { font-size: clamp(26px, 8vw, 54px); font-weight: 800; margin-top: 10px; max-width: 14em; }
+  .shint { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); font-size: 1.1rem; font-weight: 600; opacity: .85; }
+  #rcancel { position: fixed; z-index: 70; left: 16px; right: 16px; bottom: calc(14px + env(safe-area-inset-bottom)); width: auto; background: rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.5); }
+  body.cap { overflow: hidden; }
+  body.rec { background: #02050b; }
+  body.rec main > :not(#stage) { display: none; }
+  body.rec .stage { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100dvh * var(--ar))); max-width: none; border-radius: 0; z-index: 20; }
+  /* contour d'énergie : un filet lumineux très fin sur le bord de l'écran, avec un éclat qui le parcourt */
+  #energy { display: none; position: fixed; inset: 0; z-index: 30; pointer-events: none; box-shadow: inset 0 0 0 1px rgba(125,249,255,.55), inset 0 0 12px rgba(125,249,255,.35); }
+  body.rec #energy { display: block; }
+  #energy::before { content: ""; position: absolute; inset: 0; padding: 3px; background: conic-gradient(from var(--spin, 0deg), transparent 0 50%, var(--energy) 72%, #fff 80%, transparent 92%);
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask-composite: exclude;
+    filter: drop-shadow(0 0 5px var(--energy)); }
+  @property --spin { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+  @keyframes spin { to { --spin: 360deg; } }
+  @media (prefers-reduced-motion: no-preference) { #energy::before { animation: spin 2s linear infinite; } }
 </style>
 </head>
 <body>
@@ -102,6 +130,7 @@
   <div class="actions" id="actions"></div>
   <div class="opts" id="opts" hidden>
     <label><input type="checkbox" id="optGuide" checked> Guide : le squelette de ton 1er geste</label>
+    <label><input type="checkbox" id="optVoice" checked> Voix qui guide et annonce le score</label>
     <label><input type="checkbox" id="optBack"> Caméra arrière</label>
   </div>
 
@@ -112,6 +141,10 @@
     <span id="debug"></span>
   </footer>
 </main>
+<div id="remote" hidden role="status" aria-live="assertive"></div>
+<div id="rscore" hidden role="button" tabindex="0" aria-label="Score : touche pour voir le détail"></div>
+<div id="energy" aria-hidden="true"></div>
+<button id="rcancel" hidden>Annuler</button>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

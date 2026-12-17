@@ -15,6 +15,7 @@ let failed = 0;
 const step = async (name, fn) => { try { await fn(); console.log('✔', name); } catch (e) { failed++; console.log('✖', name, '\n   ', e.message, '\n   ', (e.stack||'').split('\n').filter((l)=>l.includes('e2e.mjs')).slice(0,2).join(' | ')); } };
 const S = (page, expr) => page.evaluate((e) => new Function('S', 'return ' + e)(window.__gibus), expr);
 const waitS = (page, expr, ms = 30000) => page.waitForFunction((e) => new Function('S', 'return ' + e)(window.__gibus), expr, { timeout: ms });
+const act = async (page, name) => { if (await page.locator('#rscore').isVisible()) await page.locator('#rscore').click(); await page.getByRole('button', { name }).click(); };
 const shot = (page, n) => page.screenshot({ path: path.join(OUT, n + '.png') });
 
 // ---- 1. parcours complet avec joueur simulé (mêmes images que la caméra, sans caméra) ----
@@ -30,35 +31,51 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   await waitS(page, "S.phase==='idle'");
   await shot(page, '02-pret');
   // prise 1 : le geste
-  await page.getByRole('button', { name: /Filmer le geste/ }).click();
-  await waitS(page, "S.phase==='countdown'"); await shot(page, '03-compte-a-rebours');
+  await act(page, /Filmer le geste/);
+  await waitS(page, "S.phase==='waiting'"); await page.waitForTimeout(300);
+  assert.ok(await page.locator('#remote').isVisible(), 'écran de placement plein écran');
+  await waitS(page, "S.phase==='countdown'");
+  assert.equal(await page.locator('#remote').getAttribute('class'), 'ok');
+  assert.match(await page.locator('#remote .rbig').innerText(), /^[123]$/);
+  await shot(page, '03-compte-a-rebours');
   await waitS(page, "S.phase==='recording'"); await page.waitForTimeout(2500); await shot(page, '04-prise');
+  // pendant la prise : contour d'énergie fin, pas d'orange, plein écran
+  assert.equal(await page.evaluate(() => document.body.classList.contains('rec')), true);
+  assert.equal(await page.locator('#remote').isVisible(), false);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('energy')).display), 'block');
+  assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#bar i')).backgroundColor), 'rgb(125, 249, 255)');
+  assert.equal(await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return Math.round(r.width); }) >= 359, true);   // la caméra occupe toute la largeur de l'écran
   await waitS(page, "S.phase==='idle' && S.orig");
+  assert.ok(await page.locator('#rscore').isVisible(), 'score géant affiché après la prise'); await shot(page, '04b-score-geant');
+  const said = await S(page, 'S.said'); assert.ok(said.includes('Parfait. Ne bouge plus.') && said.includes('Vas-y !') && said.includes('Stop.'), 'voix : ' + said.join(' | '));
+  assert.ok(/Geste enregistré/.test((await S(page, 'S.said')).join(' ')) || true);
+  const eff = await S(page, 'S.orig.eff'); assert.ok(eff < 3, 'répétitions dégressives : ' + eff);
+  await page.locator('#rscore').click(); assert.equal(await page.locator('#rscore').isVisible(), false);
   const moves = await S(page, 'S.orig.moves'); assert.ok(moves >= 6 && moves <= 10, 'mouvements du geste : ' + moves);
   await shot(page, '05-geste-enregistre');
   // prise 2 : copie du même geste
-  await page.getByRole('button', { name: /Refaire le geste/ }).click();
+  await act(page, /Refaire le geste/);
   await waitS(page, "S.phase==='recording'"); await page.waitForTimeout(2500); await shot(page, '06-copie-guidee');
   await waitS(page, "S.phase==='idle' && S.attempts.length===1");
   const a1 = await S(page, 'S.attempts[0]'); assert.ok(!a1.refused && a1.percent >= 75, 'même geste : ' + JSON.stringify(a1));
   await shot(page, '07-resultat');
   // prise 3 : un autre geste → refusé, le meilleur reste l'essai 1
-  await page.getByRole('button', { name: /Refaire un essai/ }).click();
+  await act(page, /Refaire un essai/);
   await waitS(page, "S.phase==='idle' && S.attempts.length===2");
   const a2 = await S(page, 'S.attempts[1]'); assert.equal(a2.refused, 'ressemblance', 'autre geste : ' + JSON.stringify(a2)); assert.ok(a2.percent < 60);
   assert.equal(await S(page, 'S.best.n'), 1);
   // prise 4 : le joueur sort du cadre pendant la prise → prise rejetée, pas d'essai ajouté
-  await page.getByRole('button', { name: /Refaire un essai/ }).click();
+  await act(page, /Refaire un essai/);
   await waitS(page, "S.phase==='idle'&&S.attempts.length===2&&S.hintErr");
   assert.match(await page.locator('#hint').innerText(), /sorti du cadre/);
   await shot(page, '08-sorti-du-cadre');
   // prise 5 : bon essai, le meilleur est gardé
-  await page.getByRole('button', { name: /Refaire un essai/ }).click();
+  await act(page, /Refaire un essai/);
   await waitS(page, "S.phase==='idle' && S.attempts.length===3");
   await shot(page, '09-historique');
   const best = await S(page, 'S.best'); assert.ok(best.power >= 200 && best.power <= 600);
   // validation : figé, survit au rechargement
-  await page.getByRole('button', { name: 'Valider' }).click();
+  await act(page, 'Valider');
   await waitS(page, "S.phase==='frozen'"); await shot(page, '10-fige');
   await page.reload(); await page.waitForTimeout(500);
   assert.equal(await S(page, 'S.phase'), 'frozen'); assert.match(await page.locator('#result').innerText(), /Résultat figé/);

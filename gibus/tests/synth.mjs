@@ -44,6 +44,15 @@ export const GESTURES = {
   stork: (t) => { const u = keys([[0, 0], [1, 1], [3, 1], [4, 0], [5, 0]], t); return { lTh: 3 + 70 * u, lSh: -60 * u, lUp: 8 + 120 * u, lFo: 6 + 130 * u }; },
   // sauts sur place : tout le corps monte et descend, bras le long du corps
   hop: (t) => ({ drop: -0.13 * Math.abs(Math.sin(2 * Math.PI * 0.7 * t)) }),
+  // 8 mouvements tous différents : un membre à la fois (bras droit, bras gauche, jambes, saut-flexion, coude)
+  combo: (t) => {
+    const r1 = keys([[0, 0], [0.2, 0], [0.65, 1], [1.4, 1], [1.85, 2], [5, 2]], t);
+    const l1 = keys([[0, 0], [0.8, 0], [1.25, 1], [2.0, 1], [2.45, 2], [5, 2]], t);
+    const rl = keys([[0, 0], [2.6, 0], [3.05, 1], [5, 1]], t), ll = keys([[0, 0], [3.2, 0], [3.65, 1], [5, 1]], t);
+    const dr = keys([[0, 0], [3.8, 0], [4.2, 1], [5, 1]], t), el = keys([[0, 0], [4.3, 0], [4.75, 1], [5, 1]], t);
+    const arm = (u) => (u <= 1 ? 8 + 82 * u : 90 + 80 * (u - 1));
+    return { rUp: arm(r1), rFo: arm(r1) - 170 * 0 - 110 * el, lUp: arm(l1), lFo: arm(l1), rTh: 3 + 67 * rl, lTh: 3 + 67 * ll, drop: 0.14 * dr };
+  },
   // quasi immobile (légers tremblements)
   still: (t) => ({ lUp: 8 + 1.5 * Math.sin(t * 2), rUp: 8 + 1.5 * Math.sin(t * 1.7) }),
 };

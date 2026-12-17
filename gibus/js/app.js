@@ -1,5 +1,5 @@
 // Gibus – prototype « geste 5 s + score ». Écrans, caméra, prises, essais, validation.
-import { prepareTrack, compareTracks, countMovements, computePower, poseAt, KP_LIST, LIMB_PAIRS, DURATION, SIM_MIN, SIM_MAX, MAX_MOVES, POWER_CAP } from './similarity.js';
+import { prepareTrack, compareTracks, analyzeMovements, computePower, poseAt, KP_LIST, LIMB_PAIRS, DURATION, SIM_MIN, SIM_MAX, MAX_MOVES, POWER_CAP } from './similarity.js';
 import { bodyInFrame, FrameGate, inFrameRatio, MARGIN } from './frame.js';
 import { loadLandmarker, CameraSource, ReplaySource } from './pose.js';
 
@@ -24,18 +24,31 @@ const S = {
   anchor: null,
   guide: true, facing: 'user',
   hint: '', hintErr: false,
+  voice: true, said: [], score: null, wasGreen: null, lastSay: 0,
 };
 window.__gibus = S;       // lecture seule pour les tests automatiques
 const gate = new FrameGate();
 
 // ---------- petits outils ----------
 const fmt = (x) => Math.round(x);
+const fm = (x) => (Number.isInteger(Math.round(x * 10) / 10) ? String(Math.round(x * 10) / 10) : (Math.round(x * 10) / 10).toFixed(1).replace('.', ','));   // 5,3 · 9
 function setHint(txt, err = false) { if (S.hint !== txt || S.hintErr !== err) { S.hint = txt; S.hintErr = err; const h = $('hint'); h.textContent = txt; h.classList.toggle('err', err); } }
 function setBig(html, red = false) { const b = $('big'); if (b.dataset.k !== html) { b.dataset.k = html; b.innerHTML = html; } b.classList.toggle('red', red); }
 function showError(msg) { console.warn(msg); setHint('Problème : ' + msg, true); }
 window.addEventListener('error', (e) => showError(e.message));
 window.addEventListener('unhandledrejection', (e) => showError(String((e.reason && e.reason.message) || e.reason)));
 
+// ---------- voix (mode à distance : à 3 m on n'entend plus qu'on ne lit) ----------
+function say(text) {
+  S.said.push(text);
+  if (!S.voice || !('speechSynthesis' in window)) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.05;
+    const v = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  } catch (e) { /* la voix est un bonus */ }
+}
 let actx = null;
 function beep(freq, ms) {
   try {
@@ -64,7 +77,7 @@ function sizeStage() {
   if (!S.src) return;
   const { w, h } = S.src.size;
   $('stage').style.aspectRatio = `${w} / ${h}`;
-  $('stage').style.maxWidth = `calc(68vh * ${w / h})`;
+  document.documentElement.style.setProperty('--ar', String(w / h));
   $('scene').classList.toggle('mirror', !!S.src.mirror);
 }
 const cameraError = (e) => {
@@ -99,9 +112,9 @@ async function startCamera() {
 
 // ---------- prises ----------
 function startCapture(kind) {
-  S.kind = kind; S.phase = 'waiting'; S.greenSince = null; S.redSince = null; S.rec = null; render();
+  S.kind = kind; S.phase = 'waiting'; S.greenSince = null; S.redSince = null; S.rec = null; S.score = null; S.wasGreen = null; S.lastSay = 0; render();
 }
-function cancelCapture() { S.phase = 'idle'; S.rec = null; render(); }
+function cancelCapture() { S.phase = 'idle'; S.rec = null; try { speechSynthesis.cancel(); } catch (e) { /* rien */ } render(); }
 
 function step(now) {      // enchaîne attente → compte à rebours → prise
   if (S.phase === 'waiting') {
@@ -113,52 +126,67 @@ function step(now) {      // enchaîne attente → compte à rebours → prise
     if (!gate.green) { S.redSince = S.redSince ?? now; if (now - S.redSince > 600) { S.phase = 'waiting'; S.greenSince = null; render(); return; } }
     else S.redSince = null;
     const left = COUNT_S - Math.floor((now - S.cd0) / 1000);
-    if (left !== S.lastCount) { S.lastCount = left; if (left > 0) { beep(660, 120); buzz(20); } }
+    if (left !== S.lastCount) { S.lastCount = left; if (left > 0) { if (S.voice) say(String(left)); else beep(660, 120); buzz(20); } }
     if (left <= 0) {
       S.phase = 'recording'; S.rec = { kind: S.kind, t0: now, frames: [] };
       S.src.onCaptureStart && S.src.onCaptureStart(now);
-      beep(990, 250); buzz(60); render();
+      if (S.voice) say('Vas-y !'); else beep(990, 250);
+      buzz(60); render();
     }
   } else if (S.phase === 'recording') {
     if ((now - S.rec.t0) / 1000 >= DURATION) finishCapture();
   }
 }
 
-function fail(msg) { S.phase = 'idle'; S.rec = null; buzz([80, 60, 80]); render(); showError(msg); }
+function fail(msg) {
+  S.phase = 'idle'; S.rec = null; buzz([80, 60, 80]);
+  const txt = msg.charAt(0).toUpperCase() + msg.slice(1);
+  S.score = { kind: 'bad', big: 'RATÉ', sub: txt };
+  say('Raté. ' + msg);
+  render(); showError(msg);
+}
 
 function finishCapture() {
   try { finishCaptureInner(); } catch (e) { console.error(e); fail('l\'analyse a échoué (' + e.message + '). Recommence la prise.'); }
 }
 function finishCaptureInner() {
   const { frames, kind } = S.rec; S.rec = null; S.phase = 'processing';
-  beep(440, 200); buzz(40);
+  if (S.voice) say('Stop.'); else beep(440, 200);
+  buzz(40);
   const { w, h } = S.src.size;
   const track = prepareTrack(frames, { aspect: w / h });
   const inside = inFrameRatio(frames);
   if (!track.ok) return fail('je ne t\'ai pas assez vu sur ces 5 secondes. Mets-toi de face, en entier, avec plus de lumière, puis recommence.');
   if (inside < MIN_IN_FRAME) return fail(`tu es sorti du cadre pendant la prise (entier dans le cadre seulement ${fmt(inside * 100)} % du temps). Recule un peu et recommence.`);
-  const moves = countMovements(track);
+  const mv = analyzeMovements(track), moves = mv.count;
   if (kind === 'orig') {
     if (moves === 0) return fail('je n\'ai vu aucun mouvement. Fais un geste plus grand et plus vif (bras, jambes), puis recommence.');
     const iL = KP_LIST.indexOf(23), iR = KP_LIST.indexOf(24), both = [];
     for (let k = 0; k < track.n; k++) { const l = track.pts[iL][k], r = track.pts[iR][k]; if (l && r) both.push({ x: (l.x + r.x) / 2, y: (l.y + r.y) / 2 }); }
     const hipRef = { x: both.reduce((s, p) => s + p.x, 0) / both.length, y: both.reduce((s, p) => s + p.y, 0) / both.length };
-    S.orig = { track, moves, hipRef }; S.attempts = []; S.best = null; S.phase = 'idle'; render();
-    setHint(`Geste enregistré : ${moves} mouvement${moves > 1 ? 's' : ''} vus. Maintenant refais exactement le même geste.`);
+    S.orig = { track, moves, eff: mv.effective, hipRef }; S.attempts = []; S.best = null; S.phase = 'idle';
+    S.score = { kind: 'ok', big: fm(mv.effective), sub: `mouvements comptés (${moves} vus${moves > mv.effective + 0.05 ? ', les répétitions comptent moins' : ''})` };
+    setTimeout(() => say(`Geste enregistré. ${fm(mv.effective)} mouvements comptés.`), 700);
+    render();
+    setHint(`Geste enregistré : ${moves} mouvement${moves > 1 ? 's' : ''} vus, ${fm(mv.effective)} comptés. Maintenant refais exactement le même geste.`);
     return;
   }
   const cmp = compareTracks(S.orig.track, track);
-  const pw = computePower(cmp.percent, S.orig.moves, moves);
-  const a = { n: S.attempts.length + 1, percent: cmp.percent, distance: cmp.distance, shift: cmp.shift, movesOrig: S.orig.moves, movesCopy: moves, power: pw.power, refused: pw.refused, moves: pw.moves };
+  const pw = computePower(cmp.percent, S.orig.eff, moves, S.orig.moves);
+  const a = { n: S.attempts.length + 1, percent: cmp.percent, distance: cmp.distance, shift: cmp.shift, movesOrig: S.orig.moves, effOrig: S.orig.eff, movesCopy: moves, power: pw.power, refused: pw.refused, moves: pw.moves };
   S.attempts.push(a);
   if (!a.refused && (!S.best || a.power > S.best.power || (a.power === S.best.power && a.percent > S.best.percent))) S.best = a;
-  S.phase = 'idle'; S.last = a; render();
+  S.phase = 'idle'; S.last = a;
+  S.score = a.refused ? { kind: 'bad', big: fmt(a.percent) + ' %', sub: a.refused === 'ressemblance' ? 'Refusé : trop différent' : a.refused === 'copie' ? 'Refusé : copie trop calme' : 'Refusé' }
+                      : { kind: 'ok', big: fmt(a.percent) + ' %', sub: 'Puissance ' + fmt(a.power) };
+  setTimeout(() => say(a.refused ? `${fmt(a.percent)} pour cent. Refusé.` : `${fmt(a.percent)} pour cent. Puissance ${fmt(a.power)}.`), 700);
+  render();
   setHint(a.refused === 'ressemblance' ? 'Trop différent du premier geste. Refais-le plus pareil, ou filme un nouveau geste.' : a.refused === 'copie' ? 'Ta copie est trop calme : fais les mêmes mouvements, aussi vifs.' : a.refused === 'mouvement' ? 'Aucun mouvement vu.' : (S.best === a ? 'Meilleur essai jusqu\'ici. Tu peux retenter ou valider.' : 'Essai enregistré. Le meilleur est gardé : retente ou valide.'));
 }
 
 function validateBest() {
   if (!S.best) return;
-  if (!window.confirm(`Valider le résultat ?\n\nPuissance ${fmt(S.best.power)} · ressemblance ${fmt(S.best.percent)} % · ${S.best.moves} mouvements.\n\nIl sera figé : plus d'essai possible.`)) return;
+  if (!window.confirm(`Valider le résultat ?\n\nPuissance ${fmt(S.best.power)} · ressemblance ${fmt(S.best.percent)} % · ${fm(S.best.moves)} mouvements.\n\nIl sera figé : plus d'essai possible.`)) return;
   S.frozen = { power: S.best.power, percent: S.best.percent, moves: S.best.moves, tries: S.attempts.length, at: new Date().toISOString() };
   saveFrozen(S.frozen); stopCamera(); S.phase = 'frozen'; render();
 }
@@ -258,8 +286,44 @@ function tick(now) {
   } finally { requestAnimationFrame(tick); }
 }
 
-// textes qui bougent à chaque image : compte à rebours, aide du cadre, barre de temps
+// Mode à distance (téléphone posé à 2-3 m) : pendant la capture, plus de petit texte.
+//  - placement / compte à rebours : tout l'écran est une couleur (vert = bien placé, rouge = recule) + très gros mot + voix ;
+//  - prise : caméra plein écran, contour d'énergie très fin sur le bord (pas d'orange) ;
+//  - fin : score géant, le détail n'apparaît que lorsqu'on touche l'écran.
+const redWord = () => (S.live.lm ? 'RECULE' : 'JE NE TE VOIS PAS');
+function chrome(now) {
+  const cap = ['waiting', 'countdown', 'recording'].includes(S.phase);
+  document.body.classList.toggle('cap', cap);
+  document.body.classList.toggle('rec', S.phase === 'recording');
+  $('rcancel').hidden = !cap;
+  const R = $('remote'), showR = S.phase === 'waiting' || S.phase === 'countdown';
+  R.hidden = !showR;
+  if (showR) {
+    const green = S.phase === 'countdown' || gate.green;
+    R.className = green ? 'ok' : 'bad';
+    let big, sub = '';
+    if (S.phase === 'countdown') big = String(Math.max(1, COUNT_S - Math.floor((now - S.cd0) / 1000)));
+    else if (gate.green) { big = 'PARFAIT'; sub = 'Ne bouge plus'; }
+    else { big = redWord(); sub = 'Place-toi en entier dans le cadre'; }
+    const html = `<div class="rbig${S.phase === 'countdown' ? ' num' : ''}">${big}</div><div class="rsub">${sub}</div>`;
+    if (R.dataset.k !== html) { R.dataset.k = html; R.innerHTML = html; }
+    if (S.phase === 'waiting') {                        // voix de placement
+      if (gate.green !== S.wasGreen) { S.wasGreen = gate.green; S.lastSay = now; say(gate.green ? 'Parfait. Ne bouge plus.' : (S.live.lm ? 'Recule.' : 'Je ne te vois pas.')); }
+      else if (!gate.green && now - S.lastSay > 5000) { S.lastSay = now; say(S.live.lm ? 'Recule.' : 'Je ne te vois pas.'); }
+    }
+  }
+  const sc = $('rscore'), showS = !!S.score && S.phase === 'idle';
+  sc.hidden = !showS;
+  if (showS) {
+    sc.className = S.score.kind;
+    const html = `<div class="sbig">${S.score.big}</div><div class="ssub">${S.score.sub}</div><div class="shint">Touche l'écran pour voir le détail</div>`;
+    if (sc.dataset.k !== html) { sc.dataset.k = html; sc.innerHTML = html; }
+  }
+}
+
+// textes de la vue normale qui bougent à chaque image : aide du cadre, barre de temps
 function overlay(now) {
+  chrome(now);
   const badge = $('badge'), bar = $('bar');
   badge.hidden = !['idle', 'waiting', 'countdown'].includes(S.phase);
   badge.textContent = gate.green ? 'Dans le cadre' : 'Hors cadre'; badge.className = 'badge ' + (gate.green ? 'go' : 'stop');
@@ -268,15 +332,10 @@ function overlay(now) {
   if (S.phase === 'recording') {
     const e = (now - S.rec.t0) / 1000;
     bar.firstElementChild.style.width = Math.min(100, (e / DURATION) * 100) + '%';
-    setBig(e < 0.7 ? '<div class="t">Go !</div>' : '');
+    setBig('');
     setHint(S.kind === 'copy' && S.guide ? 'Suis le guide bleu : un membre vert suit bien, rouge s\'écarte.' : 'Fais ton geste !');
-  } else if (S.phase === 'countdown') {
-    const left = Math.max(1, COUNT_S - Math.floor((now - S.cd0) / 1000));
-    setBig(`<div class="n">${left}</div>`);
-    setHint(S.kind === 'copy' ? 'Prépare-toi : tu vas refaire le même geste.' : 'Prépare-toi à faire ton geste.');
-  } else if (S.phase === 'waiting') {
-    setBig(gate.green ? '<div class="t">Ne bouge pas…</div>' : `<div class="t">Mets-toi en entier dans le cadre</div><small>${need}</small>`, !gate.green);
-    setHint('La prise démarre toute seule quand le cadre est vert.');
+  } else if (S.phase === 'countdown' || S.phase === 'waiting') {
+    setBig('');
   } else if (S.phase === 'idle') {
     setBig('');
     if (!S.hintErr && !S.orig) setHint(gate.green ? 'Tu es en entier dans le cadre. Appuie sur « Filmer le geste ».' : 'Pose le téléphone à 2 ou 3 mètres, recule jusqu\'à voir ta tête et tes pieds. ' + need);
@@ -329,7 +388,7 @@ function resultCard(a, title, cls) {
     <div class="score"><span class="v">${fmt(a.percent)}</span><span class="u">% de ressemblance</span></div>
     <div class="meter"><i style="width:${Math.min(100, m * 100)}%"></i><u style="left:${SIM_MIN}%"></u><u style="left:${SIM_MAX}%"></u></div>
     <div class="scale"><span>0</span><span>${SIM_MIN} : refusé</span><span>${SIM_MAX} : max</span></div>
-    <div class="trio"><div><b>${a.movesOrig}</b><span>mouvements (max ${MAX_MOVES})</span></div><div><b>${a.refused ? '–' : fmt(a.power)}</b><span>puissance (max ${POWER_CAP})</span></div><div><b>${a.n}</b><span>essai</span></div></div>
+    <div class="trio"><div><b>${fm(a.effOrig)}</b><span>mouvements comptés (${a.movesOrig} vus, max ${MAX_MOVES})</span></div><div><b>${a.refused ? '–' : fmt(a.power)}</b><span>puissance (max ${POWER_CAP})</span></div><div><b>${a.n}</b><span>essai</span></div></div>
     ${why}<p class="tech">Écart moyen ${a.distance.toFixed(1)}° · décalage de départ ${(a.shift / 30).toFixed(1)} s · mouvements vus dans la copie : ${a.movesCopy}</p></div>`;
 }
 function renderResult() {
@@ -339,13 +398,13 @@ function renderResult() {
     const f = S.frozen;
     R.innerHTML = `<div class="card best"><h2>Résultat figé le ${new Date(f.at).toLocaleString('fr-FR')}</h2>
       <div class="score"><span class="v">${fmt(f.power)}</span><span class="u">de puissance (max ${POWER_CAP})</span></div>
-      <div class="trio"><div><b>${fmt(f.percent)} %</b><span>ressemblance</span></div><div><b>${f.moves}</b><span>mouvements</span></div><div><b>${f.tries}</b><span>essai${f.tries > 1 ? 's' : ''}</span></div></div></div>`;
+      <div class="trio"><div><b>${fmt(f.percent)} %</b><span>ressemblance</span></div><div><b>${fm(f.moves)}</b><span>mouvements comptés</span></div><div><b>${f.tries}</b><span>essai${f.tries > 1 ? 's' : ''}</span></div></div></div>`;
     return;
   }
-  if (!S.attempts.length) { R.innerHTML = S.orig ? `<div class="card"><h2>Ton geste</h2><div class="score"><span class="v">${S.orig.moves}</span><span class="u">mouvement${S.orig.moves > 1 ? 's' : ''} vus (max ${MAX_MOVES})</span></div></div>` : ''; return; }
+  if (!S.attempts.length) { R.innerHTML = S.orig ? `<div class="card"><h2>Ton geste</h2><div class="score"><span class="v">${fm(S.orig.eff)}</span><span class="u">mouvements comptés (${S.orig.moves} vus, max ${MAX_MOVES})</span></div></div>` : ''; return; }
   const last = S.last || S.attempts[S.attempts.length - 1];
   let h = resultCard(last, `Essai ${last.n}`, last.refused ? 'refused' : (last === S.best ? 'best' : ''));
-  if (S.best && S.best !== last) h += `<div class="card best"><h2>Meilleur essai (n° ${S.best.n})</h2><div class="score"><span class="v">${fmt(S.best.power)}</span><span class="u">de puissance · ${fmt(S.best.percent)} % · ${S.best.moves} mouvements</span></div></div>`;
+  if (S.best && S.best !== last) h += `<div class="card best"><h2>Meilleur essai (n° ${S.best.n})</h2><div class="score"><span class="v">${fmt(S.best.power)}</span><span class="u">de puissance · ${fmt(S.best.percent)} % · ${fm(S.best.moves)} mouvements</span></div></div>`;
   R.innerHTML = h;
 }
 function renderHistory() {
@@ -353,10 +412,13 @@ function renderHistory() {
   if (['waiting', 'countdown', 'recording', 'processing'].includes(S.phase)) { H.innerHTML = ''; return; }
   if (S.attempts.length < 2) { H.innerHTML = ''; return; }
   H.innerHTML = '<div class="card"><h2>Tous les essais</h2><table><thead><tr><th>Essai</th><th>Ressemblance</th><th>Mouv.</th><th>Puissance</th></tr></thead><tbody>' +
-    S.attempts.map((a) => `<tr class="${a === S.best ? 'best' : a.refused ? 'refused' : ''}"><td>${a.n}${a === S.best ? ' ★' : ''}</td><td>${fmt(a.percent)} %</td><td>${a.movesOrig}</td><td>${a.refused ? 'refusé' : fmt(a.power)}</td></tr>`).join('') + '</tbody></table></div>';
+    S.attempts.map((a) => `<tr class="${a === S.best ? 'best' : a.refused ? 'refused' : ''}"><td>${a.n}${a === S.best ? ' ★' : ''}</td><td>${fmt(a.percent)} %</td><td>${fm(a.effOrig)}</td><td>${a.refused ? 'refusé' : fmt(a.power)}</td></tr>`).join('') + '</tbody></table></div>';
 }
 
 // ---------- démarrage ----------
+$('rcancel').addEventListener('click', cancelCapture);
+$('rscore').addEventListener('click', () => { S.score = null; window.scrollTo(0, 0); chrome(performance.now()); });
+$('optVoice').addEventListener('change', (e) => { S.voice = e.target.checked; if (S.voice) say('Voix activée.'); else try { speechSynthesis.cancel(); } catch (err) { /* rien */ } });
 $('optGuide').addEventListener('change', (e) => { S.guide = e.target.checked; });
 $('optBack').addEventListener('change', async (e) => {
   S.facing = e.target.checked ? 'environment' : 'user';

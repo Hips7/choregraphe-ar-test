@@ -197,10 +197,14 @@ export function speedSeries(track) {
   }
   return sp;
 }
-export function countMovements(track) {
-  if (!track.ok) return 0;
+// Détecte les mouvements et les range par « sorte » : une répétition du même mouvement compte de moins en moins.
+// Sorte d'un mouvement = membre qui bouge le plus (main G/D, pied G/D, corps ; les deux mains ou les deux pieds si ils
+// bougent ensemble) + axe du déplacement (sans sens : aller et retour = même mouvement) + ampleur.
+// Valeur : 1 la 1re fois, 0,5 la 2e, 0,25 la 3e…
+const SAME_AXIS_DEG = 35, SAME_SIZE = 2.6, BOTH_RATIO = 0.7;
+export function analyzeMovements(track) {
+  if (!track.ok) return { count: 0, effective: 0, moves: [] };
   const sp = speedSeries(track), n = track.n;
-  // sommets de vitesse
   const peaks = [];
   for (let k = 2; k < n - 2; k++) if (sp[k] >= T.hi && sp[k] >= sp[k - 1] && sp[k] > sp[k + 1] && sp[k] >= sp[k - 2] && sp[k] >= sp[k + 2]) peaks.push(k);
   const kept = [];
@@ -211,18 +215,64 @@ export function countMovements(track) {
     if (lo > T.dip * Math.min(sp[last], sp[k])) { if (sp[k] > sp[last]) kept[kept.length - 1] = k; }   // pas de vraie pause : même mouvement
     else kept.push(k);
   }
-  return kept.length;
+  const P = (id) => track.pts[KI[id]];
+  const hip = track.hip;                                  // milieu des hanches (sans sa position médiane)
+  const moves = kept.map((k) => {
+    let lo = k, hi = k;                                   // étendue du mouvement : jusqu'à ce que la vitesse retombe
+    while (lo > 0 && sp[lo - 1] < sp[lo] && sp[lo - 1] > 0.25 * sp[k]) lo--;
+    while (hi < n - 1 && sp[hi + 1] < sp[hi] && sp[hi + 1] > 0.25 * sp[k]) hi++;
+    lo = Math.max(0, lo - 3); hi = Math.min(n - 1, hi + 3);
+    const disp = (series, ref) => {
+      const a = series[lo], b = series[hi], ha = ref && ref[lo], hb = ref && ref[hi];
+      if (!a || !b) return { x: 0, y: 0, len: 0 };
+      const x = b.x - a.x - (ha && hb ? hb.x - ha.x : 0), y = b.y - a.y - (ha && hb ? hb.y - ha.y : 0);
+      return { x, y, len: Math.hypot(x, y) };
+    };
+    const cand = { LW: disp(P(LW), hip), RW: disp(P(RW), hip), LA: disp(P(LA), hip), RA: disp(P(RA), hip), HIP: disp(hip, null) };
+    let best = 'HIP';
+    for (const c of Object.keys(cand)) if (cand[c].len > cand[best].len) best = c;
+    let cls = best, vec = cand[best];
+    for (const [pair, name] of [[['LW', 'RW'], 'W2'], [['LA', 'RA'], 'A2']]) {
+      if (pair.includes(best)) {
+        const other = pair.find((c) => c !== best);
+        if (cand[other].len >= BOTH_RATIO * cand[best].len) {
+          const A = cand[best], B = cand[other], avg = (A.len + B.len) / 2;
+          let x = (A.x + B.x) / 2, y = (A.y + B.y) / 2;                       // les deux ensemble : mouvement commun
+          if (Math.hypot(x, y) < 0.35 * avg) { x = (A.x - B.x) / 2; y = (A.y - B.y) / 2; }   // en miroir (ex. applaudir) : écartement
+          cls = name; vec = { x, y, len: avg };
+        }
+      }
+    }
+    const axis = ((Math.atan2(vec.y, vec.x) * 180) / Math.PI + 180) % 180;
+    return { frame: k, cls, axis, len: vec.len };
+  });
+  const clusters = [];
+  let effective = 0;
+  for (const m of moves) {
+    let c = null, cd = Infinity;
+    for (const q of clusters) {
+      const d = Math.abs(q.axis - m.axis), dd = Math.min(d, 180 - d);
+      const ratio = Math.max(q.len, m.len) / Math.max(1e-6, Math.min(q.len, m.len));
+      if (q.cls === m.cls && dd <= SAME_AXIS_DEG && ratio <= SAME_SIZE && dd < cd) { c = q; cd = dd; }
+    }
+    if (c) { m.times = ++c.times; } else { clusters.push({ cls: m.cls, axis: m.axis, len: m.len, times: 1 }); m.times = 1; }
+    m.value = 0.5 ** (m.times - 1);
+    effective += m.value;
+  }
+  return { count: moves.length, effective: Math.min(effective, MAX_MOVES), moves };
 }
+export const countMovements = (track) => analyzeMovements(track).count;
 
 // ---------- 4. Puissance ----------
 // refused : null | 'ressemblance' | 'mouvement' | 'copie' (copie trop calme) | 'invalide'
-// movesCopy est facultatif : s'il est donné, la copie doit montrer au moins la moitié des mouvements de l'original.
-export function computePower(percent, moves, movesCopy = Infinity) {
+// moves = mouvements effectifs de l'original (répétitions dégressives) ; movesCopy (facultatif) = mouvements vus dans la copie,
+// qui doit en montrer au moins la moitié de ceux vus dans l'original (movesSeen, par défaut = moves).
+export function computePower(percent, moves, movesCopy = Infinity, movesSeen = moves) {
   if (!Number.isFinite(percent) || Number.isNaN(moves) || Number.isNaN(movesCopy)) return { refused: 'invalide', power: 0, moves: 0, percent: 0 };
   if (moves <= 0) return { refused: 'mouvement', power: 0, moves: 0, percent };
   const m = Math.min(moves, MAX_MOVES);
   if (percent < SIM_MIN) return { refused: 'ressemblance', power: 0, moves: m, percent };
-  if (movesCopy < Math.ceil(T.minCopyMoves * moves)) return { refused: 'copie', power: 0, moves: m, percent };
+  if (movesCopy < Math.ceil(T.minCopyMoves * movesSeen)) return { refused: 'copie', power: 0, moves: m, percent };
   const q = Math.max(0, Math.min(1, (percent - SIM_MIN) / (SIM_MAX - SIM_MIN)));
   const power = Math.min(POWER_CAP, POWER_BASE + POWER_SPAN * q * (m / MAX_MOVES));
   return { refused: null, power, moves: m, percent };
