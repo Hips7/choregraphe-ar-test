@@ -1,0 +1,111 @@
+// Contrôle de la vraie page dans un vrai navigateur (Chromium). Lancer : node tests/e2e.mjs [url-de-base]
+// Prérequis : la page servie (ex. python -m http.server 8123 depuis « Chorégraphe AR »).
+import { chromium } from 'playwright-core';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const BASE = process.argv[2] || 'http://localhost:8123/gibus/index.html';
+const OUT = process.env.SHOTS || path.join(process.env.TEMP || '.', 'gibus-shots');
+fs.mkdirSync(OUT, { recursive: true });
+const CHROME = process.env.CHROME || path.join(process.env.LOCALAPPDATA || '', 'ms-playwright/chromium-1255/chrome-win64/chrome.exe');
+const launch = (args = []) => chromium.launch({ executablePath: fs.existsSync(CHROME) ? CHROME : undefined, headless: true, args });
+const VIEW = { width: 360, height: 780 };           // taille en pixels CSS d'un Samsung S21
+let failed = 0;
+const step = async (name, fn) => { try { await fn(); console.log('✔', name); } catch (e) { failed++; console.log('✖', name, '\n   ', e.message, '\n   ', (e.stack||'').split('\n').filter((l)=>l.includes('e2e.mjs')).slice(0,2).join(' | ')); } };
+const S = (page, expr) => page.evaluate((e) => new Function('S', 'return ' + e)(window.__gibus), expr);
+const waitS = (page, expr, ms = 30000) => page.waitForFunction((e) => new Function('S', 'return ' + e)(window.__gibus), expr, { timeout: ms });
+const shot = (page, n) => page.screenshot({ path: path.join(OUT, n + '.png') });
+
+// ---- 1. parcours complet avec joueur simulé (mêmes images que la caméra, sans caméra) ----
+await step('parcours complet : geste, copie, essais, refus, sortie du cadre, validation, mémoire', async () => {
+  const b = await launch(); const ctx = await b.newContext({ viewport: VIEW, deviceScaleFactor: 2 });
+  const page = await ctx.newPage(); const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  page.on('dialog', (d) => d.accept());
+  const reqs = []; page.on('request', (r) => reqs.push(r));
+  await page.goto(BASE + '?sim=wave,wave,sweep,wave:out,wave');
+  await shot(page, '01-accueil');
+  await page.getByRole('button', { name: 'Démarrer la caméra' }).click();
+  await waitS(page, "S.phase==='idle'");
+  await shot(page, '02-pret');
+  // prise 1 : le geste
+  await page.getByRole('button', { name: /Filmer le geste/ }).click();
+  await waitS(page, "S.phase==='countdown'"); await shot(page, '03-compte-a-rebours');
+  await waitS(page, "S.phase==='recording'"); await page.waitForTimeout(2500); await shot(page, '04-prise');
+  await waitS(page, "S.phase==='idle' && S.orig");
+  const moves = await S(page, 'S.orig.moves'); assert.ok(moves >= 6 && moves <= 10, 'mouvements du geste : ' + moves);
+  await shot(page, '05-geste-enregistre');
+  // prise 2 : copie du même geste
+  await page.getByRole('button', { name: /Refaire le geste/ }).click();
+  await waitS(page, "S.phase==='recording'"); await page.waitForTimeout(2500); await shot(page, '06-copie-guidee');
+  await waitS(page, "S.phase==='idle' && S.attempts.length===1");
+  const a1 = await S(page, 'S.attempts[0]'); assert.ok(!a1.refused && a1.percent >= 75, 'même geste : ' + JSON.stringify(a1));
+  await shot(page, '07-resultat');
+  // prise 3 : un autre geste → refusé, le meilleur reste l'essai 1
+  await page.getByRole('button', { name: /Refaire un essai/ }).click();
+  await waitS(page, "S.phase==='idle' && S.attempts.length===2");
+  const a2 = await S(page, 'S.attempts[1]'); assert.equal(a2.refused, 'ressemblance', 'autre geste : ' + JSON.stringify(a2)); assert.ok(a2.percent < 60);
+  assert.equal(await S(page, 'S.best.n'), 1);
+  // prise 4 : le joueur sort du cadre pendant la prise → prise rejetée, pas d'essai ajouté
+  await page.getByRole('button', { name: /Refaire un essai/ }).click();
+  await waitS(page, "S.phase==='idle'&&S.attempts.length===2&&S.hintErr");
+  assert.match(await page.locator('#hint').innerText(), /sorti du cadre/);
+  await shot(page, '08-sorti-du-cadre');
+  // prise 5 : bon essai, le meilleur est gardé
+  await page.getByRole('button', { name: /Refaire un essai/ }).click();
+  await waitS(page, "S.phase==='idle' && S.attempts.length===3");
+  await shot(page, '09-historique');
+  const best = await S(page, 'S.best'); assert.ok(best.power >= 200 && best.power <= 600);
+  // validation : figé, survit au rechargement
+  await page.getByRole('button', { name: 'Valider' }).click();
+  await waitS(page, "S.phase==='frozen'"); await shot(page, '10-fige');
+  await page.reload(); await page.waitForTimeout(500);
+  assert.equal(await S(page, 'S.phase'), 'frozen'); assert.match(await page.locator('#result').innerText(), /Résultat figé/);
+  assert.equal(await page.getByRole('button', { name: /Filmer|Refaire|Démarrer/ }).count(), 0);
+  await page.getByRole('button', { name: /Effacer et recommencer/ }).click();
+  assert.equal(await S(page, 'S.phase'), 'off');
+  assert.deepEqual(errors, []);
+  // confidentialité : en mode simulation, aucune requête ne quitte la machine, et aucune n'envoie de données
+  const bad = reqs.filter((r) => !r.url().startsWith(new URL(BASE).origin) || r.method() !== 'GET' || r.postData());
+  assert.deepEqual(bad.map((r) => r.method() + ' ' + r.url()), []);
+  await b.close();
+});
+
+// ---- 2. vrai détecteur MediaPipe + fausse caméra (aucune personne dans l'image) ----
+await step('MediaPipe se charge, la caméra démarre, le cadre reste rouge sans personne', async () => {
+  const b = await launch(['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream']);
+  const ctx = await b.newContext({ viewport: VIEW, permissions: ['camera'] });
+  const page = await ctx.newPage(); const errors = []; const reqs = [];
+  page.on('pageerror', (e) => errors.push(e.message)); page.on('request', (r) => reqs.push(r));
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Démarrer la caméra' }).click();
+  await waitS(page, "S.phase==='idle' || (S.hintErr && S.phase==='off')", 90000);
+  assert.equal(await S(page, 'S.phase'), 'idle', await page.locator('#hint').innerText());
+  await waitS(page, 'S.nFrames > 20', 30000);
+  assert.equal(await S(page, 'S.live.ok'), false);
+  await shot(page, '20-vrai-detecteur');
+  assert.deepEqual(errors, []);
+  // seuls le détecteur (jsDelivr) et son modèle (Google Storage) sont téléchargés ; rien n'est envoyé
+  const okHost = (u) => u.startsWith(new URL(BASE).origin) || /^(https:\/\/cdn\.jsdelivr\.net|https:\/\/storage\.googleapis\.com|blob:|data:)/.test(u);
+  const bad = reqs.filter((r) => !okHost(r.url()) || (r.method() !== 'GET' && r.method() !== 'HEAD') || r.postData());
+  assert.deepEqual(bad.map((r) => r.method() + ' ' + r.url()), []);
+  await b.close();
+});
+
+// ---- 3. pas de caméra / refus : message clair ----
+await step('caméra absente ou refusée : message en français, pas de plantage', async () => {
+  const b = await launch(); const page = await (await b.newContext({ viewport: VIEW })).newPage();
+  await page.goto(BASE);
+  await page.getByRole('button', { name: 'Démarrer la caméra' }).click();
+  await waitS(page, "S.hintErr", 90000);
+  const t = await page.locator('#hint').innerText();
+  assert.match(t, /caméra|détecteur/);
+  assert.equal(await S(page, 'S.phase'), 'off');
+  await shot(page, '30-erreur-camera');
+  await b.close();
+});
+
+console.log(failed ? `\n${failed} contrôle(s) en échec` : '\nTous les contrôles sont verts');
+console.log('Captures :', OUT);
+process.exit(failed ? 1 : 0);
