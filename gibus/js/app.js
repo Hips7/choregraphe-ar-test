@@ -24,7 +24,7 @@ const S = {
   anchor: null,
   guide: true, facing: 'user',
   hint: '', hintErr: false,
-  voice: true, said: [], score: null, wasGreen: null, lastSay: 0,
+  voice: true, hand: true, handArmed: false, handT: null, handSeen: 0, handBothAt: -1e9, reviewT0: 0, said: [], score: null, wasGreen: null, lastSay: 0,
 };
 window.__gibus = S;       // lecture seule pour les tests automatiques
 const gate = new FrameGate();
@@ -112,6 +112,7 @@ async function startCamera() {
 
 // ---------- prises ----------
 function startCapture(kind) {
+  S.handArmed = false; S.handT = null;
   S.kind = kind; S.phase = 'waiting'; S.greenSince = null; S.redSince = null; S.rec = null; S.score = null; S.wasGreen = null; S.lastSay = 0; render();
 }
 function cancelCapture() { S.phase = 'idle'; S.rec = null; try { speechSynthesis.cancel(); } catch (e) { /* rien */ } render(); }
@@ -130,7 +131,7 @@ function step(now) {      // enchaîne attente → compte à rebours → prise
     if (left <= 0) {
       S.phase = 'recording'; S.rec = { kind: S.kind, t0: now, frames: [] };
       S.src.onCaptureStart && S.src.onCaptureStart(now);
-      if (S.voice) say('Vas-y !'); else beep(990, 250);
+      beep(990, 250);   // top départ : un bip, pas de mot
       buzz(60); render();
     }
   } else if (S.phase === 'recording') {
@@ -264,6 +265,53 @@ function draw(now) {
   }
 }
 
+// ---------- déclenchement par une pose : main levée 2 s = nouvel essai (100 % local, aucun micro) ----------
+const HAND_MS = 2000, HAND_GRACE_MS = 400;
+function handsUp(lm) {                                   // nombre de mains au-dessus de la tête (0, 1, 2)
+  if (!lm) return 0;
+  const nose = lm[0]; if (!nose || (nose.visibility ?? 1) < 0.5) return 0;
+  return [15, 16].filter((i) => lm[i] && (lm[i].visibility ?? 1) >= 0.5 && lm[i].y < nose.y - 0.04).length;
+}
+// 1 main levée 2 s = nouvel essai · 2 mains levées 2 s = revoir son geste. Il faut d'abord être bien placé, mains basses.
+function handStep(now) {
+  const can = S.hand && S.phase === 'idle' && S.live.lm && !S.frozen;
+  if (!can) { S.handT = null; return; }
+  const n = handsUp(S.live.lm);
+  if (n) S.handSeen = now;
+  if (n === 2) S.handBothAt = now;
+  if (!S.handArmed) { if (n === 0 && gate.green) S.handArmed = true; return; }
+  if (n && S.handT === null) S.handT = now;
+  else if (!n && S.handT !== null && now - S.handSeen > HAND_GRACE_MS) S.handT = null;
+  if (S.handT !== null && now - S.handT >= HAND_MS) {
+    const both = S.orig && now - S.handBothAt < HAND_GRACE_MS * 2;
+    S.handT = null; S.score = null;
+    if (both) startReview(); else startCapture(S.orig ? 'copy' : 'orig');
+  }
+}
+
+// ---------- revoir son geste (le squelette du 1er geste rejoué en grand, sans toucher le téléphone) ----------
+function startReview() {
+  if (!S.orig || S.phase !== 'idle') return;
+  S.phase = 'review'; S.reviewT0 = performance.now(); S.score = null; S.handT = null; S.handArmed = false;
+  say('Voici ton geste.'); render();
+}
+function endReview() { S.phase = 'idle'; S.handArmed = false; S.handT = null; render(); }
+function drawReview(now) {
+  const c = $('replay'), g = c.getContext('2d'), dpr = window.devicePixelRatio || 1;
+  const W = Math.round(c.clientWidth * dpr), H = Math.round(c.clientHeight * dpr);
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  g.clearRect(0, 0, W, H);
+  const e = (now - S.reviewT0) / 1000;
+  if (e > DURATION + 0.4) { endReview(); return; }
+  const t = Math.min(DURATION, e), P = poseAt(S.orig.track, t), ref = S.orig.hipRef;
+  const sc = Math.min(H * 0.17, W * 0.3), cx = W / 2, cy = H * 0.5, flip = S.src && S.src.mirror ? -1 : 1;
+  const at = (i) => { const q = P[KP_LIST.indexOf(i)]; return q ? { x: cx + flip * (q.x - ref.x) * sc, y: cy + (q.y - ref.y) * sc } : null; };
+  g.lineCap = 'round'; g.lineJoin = 'round'; g.strokeStyle = '#7df9ff'; g.fillStyle = '#7df9ff'; g.lineWidth = Math.max(6, W / 55);
+  for (const [a, b] of CONN) { const pa = at(a), pb = at(b); if (pa && pb) { g.beginPath(); g.moveTo(pa.x, pa.y); g.lineTo(pb.x, pb.y); g.stroke(); } }
+  const nose = at(0); if (nose) { g.beginPath(); g.arc(nose.x, nose.y, g.lineWidth * 1.6, 0, 7); g.fill(); }
+  g.fillStyle = 'rgba(125,249,255,.9)'; g.fillRect(0, H - 10, W * (t / DURATION), 10);
+}
+
 // ---------- boucle ----------
 function tick(now) {
   try {
@@ -277,8 +325,10 @@ function tick(now) {
         if (S.phase === 'recording') S.rec.frames.push({ t: (now - S.rec.t0) / 1000, lm });
       }
       step(now);
+      handStep(now);
       overlay(now);
     }
+    if (S.phase === 'review') drawReview(now);
     draw(now);
   } catch (e) {          // une erreur ne doit jamais figer l'écran : on annule la prise et on continue
     console.error(e);
@@ -293,16 +343,21 @@ function tick(now) {
 const redWord = () => (S.live.lm ? 'RECULE' : 'JE NE TE VOIS PAS');
 function chrome(now) {
   const cap = ['waiting', 'countdown', 'recording'].includes(S.phase);
-  document.body.classList.toggle('cap', cap);
+  document.body.classList.toggle('cap', cap || S.phase === 'review');
   document.body.classList.toggle('rec', S.phase === 'recording');
-  $('rcancel').hidden = !cap;
-  const R = $('remote'), showR = S.phase === 'waiting' || S.phase === 'countdown';
+  $('rcancel').hidden = !(cap || S.phase === 'review');
+  $('replay').hidden = S.phase !== 'review';
+  $('replayTitle').hidden = S.phase !== 'review';
+  const holding = S.handT !== null && S.phase === 'idle';
+  const bothHeld = holding && S.orig && now - S.handBothAt < HAND_GRACE_MS * 2;
+  const R = $('remote'), showR = S.phase === 'waiting' || S.phase === 'countdown' || holding;
   R.hidden = !showR;
   if (showR) {
-    const green = S.phase === 'countdown' || gate.green;
+    const green = holding || S.phase === 'countdown' || gate.green;
     R.className = green ? 'ok' : 'bad';
     let big, sub = '';
-    if (S.phase === 'countdown') big = String(Math.max(1, COUNT_S - Math.floor((now - S.cd0) / 1000)));
+    if (holding) big = bothHeld ? 'REVOIR TON GESTE' : 'GARDE LA MAIN LEVÉE', sub = Math.max(1, Math.ceil((HAND_MS - (now - S.handT)) / 1000)) + '…';
+    else if (S.phase === 'countdown') big = String(Math.max(1, COUNT_S - Math.floor((now - S.cd0) / 1000)));
     else if (gate.green) { big = 'PARFAIT'; sub = 'Ne bouge plus'; }
     else { big = redWord(); sub = 'Place-toi en entier dans le cadre'; }
     const html = `<div class="rbig${S.phase === 'countdown' ? ' num' : ''}">${big}</div><div class="rsub">${sub}</div>`;
@@ -312,11 +367,11 @@ function chrome(now) {
       else if (!gate.green && now - S.lastSay > 5000) { S.lastSay = now; say(S.live.lm ? 'Recule.' : 'Je ne te vois pas.'); }
     }
   }
-  const sc = $('rscore'), showS = !!S.score && S.phase === 'idle';
+  const sc = $('rscore'), showS = !!S.score && S.phase === 'idle' && !holding;
   sc.hidden = !showS;
   if (showS) {
     sc.className = S.score.kind;
-    const html = `<div class="sbig">${S.score.big}</div><div class="ssub">${S.score.sub}</div><div class="shint">Touche l'écran pour voir le détail</div>`;
+    const html = `<div class="sbig">${S.score.big}</div><div class="ssub">${S.score.sub}</div><div class="shint">${S.hand ? '1 main levée = nouvel essai · 2 mains = revoir ton geste · ' : ''}touche l'écran pour le détail</div>`;
     if (sc.dataset.k !== html) { sc.dataset.k = html; sc.innerHTML = html; }
   }
 }
@@ -365,6 +420,7 @@ function render() {
         stepEl.textContent = 'Étape 2 sur 2 · refais-le pareil';
         A.append(btn(S.attempts.length ? 'Refaire un essai' : 'Refaire le geste (copie)', 'main', () => startCapture('copy')));
         const row = document.createElement('div'); row.className = 'row';
+        row.append(btn('Revoir mon geste', 'ghost', startReview));
         row.append(btn('Nouveau geste', 'ghost', () => { if (!S.attempts.length || window.confirm('Filmer un autre geste ? Les essais actuels seront effacés.')) { S.orig = null; S.attempts = []; S.best = null; S.last = null; setHint(''); render(); } }));
         row.append(btn('Valider', 'ok', validateBest, !S.best));
         A.append(row);
@@ -373,6 +429,7 @@ function render() {
     case 'waiting': case 'countdown': case 'recording':
       stepEl.textContent = S.kind === 'orig' ? 'Étape 1 · ton geste' : 'Étape 2 · la copie';
       A.append(btn('Annuler', 'ghost', cancelCapture)); break;
+    case 'review': stepEl.textContent = 'Ton geste'; break;
     case 'processing': stepEl.textContent = 'Analyse…'; break;
     case 'frozen': stepEl.textContent = 'Résultat figé'; setHint(''); A.append(btn('Effacer et recommencer', 'ghost', resetAll)); break;
   }
@@ -416,9 +473,10 @@ function renderHistory() {
 }
 
 // ---------- démarrage ----------
-$('rcancel').addEventListener('click', cancelCapture);
+$('rcancel').addEventListener('click', () => (S.phase === 'review' ? endReview() : cancelCapture()));
 $('rscore').addEventListener('click', () => { S.score = null; window.scrollTo(0, 0); chrome(performance.now()); });
 $('optVoice').addEventListener('change', (e) => { S.voice = e.target.checked; if (S.voice) say('Voix activée.'); else try { speechSynthesis.cancel(); } catch (err) { /* rien */ } });
+$('optHand').addEventListener('change', (e) => { S.hand = e.target.checked; S.handT = null; });
 $('optGuide').addEventListener('change', (e) => { S.guide = e.target.checked; });
 $('optBack').addEventListener('change', async (e) => {
   S.facing = e.target.checked ? 'environment' : 'user';

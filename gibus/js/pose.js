@@ -69,6 +69,7 @@ export class ReplaySource {
   async start() {}
   stop() {}
   isLive() { return true; }
+  setIdle(name, skip = 0) { this.idle = this.synth.perform(name, { seed: 1, dropout: 0, outliers: 0, jitter: 0.002 }).slice(skip); }   // pose tenue entre deux prises (tests)
   onCaptureStart(now) {
     const spec = this.specs[Math.min(this.takeNo, this.specs.length - 1)] || 'wave';
     this.takeNo++;

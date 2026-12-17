@@ -37,6 +37,7 @@ export const GESTURES = {
   // 2 squats
   squat: (t) => { const u = 0.5 - 0.5 * Math.cos(2 * Math.PI * 0.4 * t); return { drop: 0.14 * u, lTh: 3 + 40 * u, rTh: 3 + 40 * u, lSh: -40 * u, rSh: -40 * u, lUp: 8 + 70 * u, rUp: 8 + 70 * u, lFo: 6 + 80 * u, rFo: 6 + 80 * u }; },
   // les deux bras levés et tenus
+  oneUp: () => ({ rUp: 173, rFo: 176 }),   // une seule main levée, immobile
   holdUp: (t) => { const u = keys([[0, 0], [0.8, 0], [1.6, 1], [5, 1]], t); return { lUp: 8 + 165 * u, lFo: 6 + 170 * u, rUp: 8 + 165 * u, rFo: 6 + 170 * u }; },
   // balayage horizontal des deux bras
   sweep: (t) => ({ lUp: 90, rUp: 90, lFo: 90 + 45 * Math.sin(2 * Math.PI * 0.5 * t), rFo: 90 + 45 * Math.sin(2 * Math.PI * 0.5 * t + Math.PI) }),

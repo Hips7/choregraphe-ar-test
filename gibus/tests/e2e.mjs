@@ -47,7 +47,7 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   assert.equal(await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return Math.round(r.width); }) >= 359, true);   // la caméra occupe toute la largeur de l'écran
   await waitS(page, "S.phase==='idle' && S.orig");
   assert.ok(await page.locator('#rscore').isVisible(), 'score géant affiché après la prise'); await shot(page, '04b-score-geant');
-  const said = await S(page, 'S.said'); assert.ok(said.includes('Parfait. Ne bouge plus.') && said.includes('Vas-y !') && said.includes('Stop.'), 'voix : ' + said.join(' | '));
+  const said = await S(page, 'S.said'); assert.ok(said.includes('Parfait. Ne bouge plus.') && said.includes('3') && said.includes('1') && !said.some((x) => /vas-y/i.test(x)) && said.includes('Stop.'), 'voix : ' + said.join(' | '));
   assert.ok(/Geste enregistré/.test((await S(page, 'S.said')).join(' ')) || true);
   const eff = await S(page, 'S.orig.eff'); assert.ok(eff < 3, 'répétitions dégressives : ' + eff);
   await page.locator('#rscore').click(); assert.equal(await page.locator('#rscore').isVisible(), false);
@@ -59,8 +59,29 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   await waitS(page, "S.phase==='idle' && S.attempts.length===1");
   const a1 = await S(page, 'S.attempts[0]'); assert.ok(!a1.refused && a1.percent >= 75, 'même geste : ' + JSON.stringify(a1));
   await shot(page, '07-resultat');
+  // revoir son geste : par le bouton, puis avec deux mains levées 2 s
+  await act(page, /Revoir mon geste/);
+  assert.equal(await S(page, 'S.phase'), 'review'); await page.waitForTimeout(1500);
+  assert.ok(await page.locator('#replay').isVisible()); await shot(page, '07a-revoir');
+  const lit = await page.evaluate(() => { const c = document.getElementById('replay'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 0) n++; return n; });
+  assert.ok(lit > 2000, 'le squelette du geste est dessiné : ' + lit);
+  await waitS(page, "S.phase==='idle'", 9000);
+  await page.evaluate(() => window.__gibus.src.setIdle('holdUp', 60));
+  await page.waitForTimeout(300); await page.evaluate(() => window.__gibus.src.setIdle('still')); await page.waitForTimeout(600);   // main basse d'abord : armé
+  await page.evaluate(() => window.__gibus.src.setIdle('holdUp', 60));
+  await waitS(page, "S.phase==='review'", 9000);
+  await waitS(page, "S.phase==='idle'", 9000);
+  await page.evaluate(() => window.__gibus.src.setIdle('still')); await page.waitForTimeout(600);
   // prise 3 : un autre geste → refusé, le meilleur reste l'essai 1
-  await act(page, /Refaire un essai/);
+  // … lancée SANS toucher l'écran : main levée 2 s (pose tenue entre deux prises)
+  await page.waitForTimeout(1200);
+  assert.equal(await S(page, 'S.phase'), 'idle', 'pas de déclenchement tant que la main est basse');
+  await page.evaluate(() => window.__gibus.src.setIdle('oneUp'));
+    await waitS(page, "S.handT !== null"); await page.waitForTimeout(150);
+  assert.ok(await page.locator('#remote').isVisible(), 'écran « garde la main levée » ' + JSON.stringify(await page.evaluate(() => ({ p: window.__gibus.phase, h: window.__gibus.handT, hidden: document.getElementById('remote').hidden, cls: document.getElementById('remote').className }))));
+  await shot(page, '07b-main-levee');
+  await waitS(page, "S.phase==='waiting'||S.phase==='countdown'", 9000);
+  await page.evaluate(() => window.__gibus.src.setIdle('still'));
   await waitS(page, "S.phase==='idle' && S.attempts.length===2");
   const a2 = await S(page, 'S.attempts[1]'); assert.equal(a2.refused, 'ressemblance', 'autre geste : ' + JSON.stringify(a2)); assert.ok(a2.percent < 60);
   assert.equal(await S(page, 'S.best.n'), 1);
