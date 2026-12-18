@@ -63,8 +63,8 @@ async function boot() {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); const b = document.createElement('button'); b.className = 'go'; b.textContent = 'Recharger'; b.addEventListener('click', () => location.reload()); say('L\'affichage 3D s\'est arrêté.', 'Cela arrive quand le téléphone manque de mémoire.', [b]); });
   const scene = new THREE.Scene(); A.scene = scene;
-  scene.background = new THREE.Color(0x070b14);
-  scene.fog = new THREE.FogExp2(0x070b14, 0.075);
+  scene.background = new THREE.Color(0x040406);
+  scene.fog = new THREE.FogExp2(0x040406, 0.09);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 60);
   function resize() {
     const w = window.innerWidth, h = window.innerHeight;
@@ -103,7 +103,19 @@ async function boot() {
     const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, side, 6).rotateZ(Math.PI / 2), postMat);
     rail.position.set((p0.x + p1.x) / 2, 1.62, (p0.z + p1.z) / 2); rail.rotation.y = -Math.atan2(p1.z - p0.z, p1.x - p0.x); arena.add(rail);
   }
-  const cageNear = arena.children.filter((c) => c !== floor && c.position.x < -1.2);   // côté caméra en vue de profil : masqué pendant le combat
+  const cageNear = arena.children.filter((c) => c !== floor && c.position.x < -1.2);
+  // décor « studio » sombre et élégant (demande de Philippe : pas de cage ni de ring) : seul le sol reste, presque noir et brillant,
+  // avec une flaque de lumière douce sous les combattants et un halo chaud derrière eux (comme une figurine photographiée)
+
+  floor.geometry.dispose(); floor.geometry = new THREE.CylinderGeometry(9, 9, 0.12, 64, 1); floorMat.color.setHex(0x0b0b0f); floorMat.roughness = 0.32; floorMat.metalness = 0.55;
+  const glowTexS = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
+  const warm = new THREE.Color(0xe0a84a);   // or chaud (pas orange vif)
+  const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexS, color: new THREE.Color(0xfff2dc).multiplyScalar(0.22), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+  pool.position.set(0, 0.004, DIST / 2); pool.scale.set(1, 1, 1.6); scene.add(pool);
+  const halo = (x, z, ry, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: glowTexS, color: warm.clone().multiplyScalar(0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.set(x, h * 0.32, z); m.rotation.y = ry; scene.add(m); return m; };
+  const backHalos = [halo(0, -5.5, 0, 9, 7), halo(7.5, DIST / 2, -Math.PI / 2, 12, 7)];   // derrière, en vue de face puis en vue de profil
+  const rim = new THREE.DirectionalLight(0xffd9a0, 1.4); rim.position.set(2, 3, -4); scene.add(rim);   // côté caméra en vue de profil : masqué pendant le combat
   // projecteurs (cônes de lumière, décor)
   const beamMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7, 24, 1, true), beamMat); const a = (i / 4) * Math.PI * 2 + 0.4; b.position.set(Math.cos(a) * 4.2, 3.5, Math.sin(a) * 4.2); b.lookAt(0, 0, 0); b.rotateX(Math.PI / 2); b.position.y = 3.2; arena.add(b); }
@@ -113,6 +125,7 @@ async function boot() {
   const seats = [], seatQ = [];
   for (let i = 0; i < crowdN; i++) { const row = i % 3, a = (i / crowdN) * Math.PI * 2 + row * 0.07, r = 6.4 + row * 1.0 + Math.sin(i * 12.9) * 0.15; seats.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0.1 + row * 0.45, ph: i * 1.7, a }); seatQ.push(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a - Math.PI / 2, 0))); }
   arena.add(crowd, heads);
+  for (const c of arena.children) if (c !== floor) c.visible = false;   // décor studio : on ne garde que le sol (cage, projecteurs, foule cachés)
   const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1);
   let cheer = 0;
   function updateCrowd(t) {
@@ -158,7 +171,7 @@ async function boot() {
     choc: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 3.4 + 0.3 * inten, aspect: 1.27, color: rc, tint: 0.4 }),
     foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
   };
-  for (const k in pl) scene.add(pl[k].mesh);
+  for (const k in pl) scene.add(pl[k].mesh); A.pl = pl;
   A.fx = fx;
 
   // ----- avatar -----
@@ -280,7 +293,7 @@ async function boot() {
         // lumières et halo (la couleur de la rareté se devine pendant la charge)
         // le fond s'assombrit pendant la montée et le tir (comme sur les illustrations manga), puis revient pour la carte
         const dark = Math.max(charge * charge, t >= T_IMPACT && t < T_FLIP ? 1 : 0, t >= T_FLIP ? Math.max(0, 1 - (t - T_FLIP) * 1.5) : 0);
-        hemi.intensity = 0.55 * (1 - 0.8 * dark); scene.fog.color.setHex(0x070b14).multiplyScalar(1 - 0.85 * dark); scene.background.copy(scene.fog.color);
+        hemi.intensity = 0.55 * (1 - 0.8 * dark); scene.fog.color.setHex(0x040406).multiplyScalar(1 - 0.85 * dark); scene.background.copy(scene.fog.color);
         key.intensity = 60 * Math.min(1, t / 0.8) * (1 - 0.45 * dark); glow.intensity = 0.3 + (charge * 0.45 + (A.phase === 'reveal' || A.phase === 'done' ? 0.25 : 0)) * (0.7 + inten * 0.15);
         vig.style.opacity = String(0.12 * Math.min(1, t / 3) + charge * 0.22 + (A.phase === 'reveal' || A.phase === 'done' ? 0.08 : 0));
         edgeMat.opacity = 0.25 + 0.15 * Math.min(1, t / 3) + charge * 0.4 + (A.phase === 'reveal' || A.phase === 'done' ? 0.3 : 0);
@@ -321,7 +334,8 @@ async function boot() {
         const aIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.3)) / (T_CHARGE + 0.3))), aOut = t > T_FLIP - 0.2 ? Math.max(0, 1 - (t - (T_FLIP - 0.2)) / 0.5) : 1;
         if (live && t < T_FLIP + 0.3) pl.aura.show(t, aIn * aOut * 0.95, camera, hAura.set(0, 1.05, 0), 0.25); else pl.aura.hide();
         const th = t - T_HIT, ap = atk.target, e = t - T_IMPACT;
-        if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }   // reste dans les images les plus vives pendant tout le trajet, grossit en approchant else pl.tir.hide();
+        if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }
+        else pl.tir.hide();   // le tir reste dans les images les plus vives pendant tout le trajet et grossit en approchant
         if (live && th >= 0) { pl.boom.show(th, 0.85, camera, hFx.set(ap.x, ap.y - 0.05, ap.z), 0); pl.choc.show(th, 0.55, camera, hFx2.set(ap.x, ap.y, ap.z), 0); pl.foudre.show(th * 0.8, 0.7, camera, hFx3.set(ap.x, ap.y, ap.z), 0); }
         else { pl.boom.hide(); pl.choc.hide(); pl.foudre.hide(); }
       }
@@ -336,7 +350,7 @@ async function boot() {
       // plans façon anime : par-dessus l'épaule quand le rayon part, puis face à l'adversaire quand il est touché
       // vue de profil, comme les jeux de combat : le joueur à gauche, l'adversaire à droite, la boule traverse l'écran.
       // On y glisse pendant la montée du pouvoir ; la distance s'adapte à la largeur de l'écran (paysage ou portrait).
-      for (const c of cageNear) c.visible = true; crowd.visible = heads.visible = true;
+      
       if (A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done') {
         const s = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.2)) / (T_CHARGE + 0.2))), k = s * s * (3 - 2 * s);
         if (k > 0) {
@@ -345,7 +359,7 @@ async function boot() {
           const sx = -d, sy = 1.25, sz = midZ, lx = 0, ly = 1.0, lz = midZ;
           camera.position.set(camera.position.x + (sx - camera.position.x) * k, camera.position.y + (sy - camera.position.y) * k, camera.position.z + (sz - camera.position.z) * k);
           camera.lookAt(lx * k, 0.95 + (ly - 0.95) * k, lz * k);
-          for (const c of cageNear) c.visible = k < 0.5; crowd.visible = heads.visible = !(k > 0.5 && d > 6);
+          
           camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
         }
       }

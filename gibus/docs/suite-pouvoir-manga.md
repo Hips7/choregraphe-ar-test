@@ -107,3 +107,10 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
   FAIT : avatar.js -> pieds recalés au sol chaque image (test tests/pieds.mjs : 10,6 cm de bonds avant, 0 après), vrm.update (ressorts cheveux/vêtements,
   reset 1re image), clavicules (25 % du bras), mains vers index/auriculaire ; attaque.js option projectile:false ; arene.js planche « tir » (choc.png)
   qui file des mains à l'adversaire (images vives 0,1→0,32 s, grossit). Le geste de Philippe lui-même est raide : pas corrigeable sans inventer du mouvement.
+- 18/12 17 h 10 — Philippe : « on commence à avoir quelque chose qui tient la route » (version de82b2a). Prochaine étape proposée : test S21 (fluidité + son).
+- 18/12 17 h 30 — Philippe : plus de cage/ring, espace sombre et classe (photo figurine : fond noir, halo chaud derrière) ; et une INCARNATION derrière
+  le joueur selon le mot choisi (« l'énergie du tigre »). Coordinateur : décision du 16/12 « l'imagination du joueur fait le pouvoir » (IA -> briques
+  d'un catalogue fermé, voir mémoire jeu-cartes-gestes.md) ; pour le test, UN esprit suffit (tigre).
+  FAIT : décor studio (cage, projecteurs, foule cachés ; sol noir brillant r=9 ; flaque de lumière ; halos or chaud derrière en vue de face et de profil ;
+  contre-jour). CORRIGÉ : le tir restait affiché après l'impact (un commentaire avalait le « else »). A.pl exposé pour les tests.
+  À FAIRE : esprit tigre géant derrière le joueur pendant la montée du pouvoir (modèle 3D libre rendu en énergie, ou silhouette dessinée).

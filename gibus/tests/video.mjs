@@ -52,7 +52,7 @@ const t0 = Date.now();
 for (let f = 0; f / FPS <= END; f++) {
   await page.evaluate((dt) => { window.__arene.step(dt); return new Promise((r) => requestAnimationFrame(() => r())); }, 1 / FPS);
   const t = (f + 1) / FPS;
-  if (snap) { if (nextKey < keys.length && t >= keys[nextKey] - 1e-6) { console.log(keys[nextKey], await page.evaluate(() => JSON.stringify({ t: window.__arene.t, ph: window.__arene.phase, after: window.__arene.fx.after, vnow: window.__arene.vnow }))); await page.screenshot({ path: `${out}/k${String(nextKey).padStart(2, '0')}-${keys[nextKey]}.png` }); nextKey++; } }
+  if (snap) { if (nextKey < keys.length && t >= keys[nextKey] - 1e-6) { console.log(keys[nextKey], await page.evaluate(() => JSON.stringify({ t: window.__arene.t, ph: window.__arene.phase, after: window.__arene.fx.after, vnow: window.__arene.vnow, pl: Object.entries(window.__arene.pl || {}).filter(([k, v]) => v.mesh.visible).map(([k]) => k).join("+") }))); await page.screenshot({ path: `${out}/k${String(nextKey).padStart(2, '0')}-${keys[nextKey]}.png` }); nextKey++; } }
   else { await page.screenshot({ path: `${out}/f${String(n++).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 88 }); }
 }
 console.log('ok', ((Date.now() - t0) / 1000).toFixed(0) + ' s', await page.evaluate(() => JSON.stringify(window.__arene.errors)));
