@@ -7,6 +7,7 @@ import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
 import { makeAttaque, DIST, TRAVEL } from './attaque.js';
 import { makePlanche } from './planche.js';
+import { makeEsprit } from './esprit.js';
 import { makeBus, makeGroup, charge as sonCharge, fire as sonFire, impact as sonImpact, reveal as sonReveal } from './son.js';
 
 const $ = (id) => document.getElementById(id);
@@ -172,6 +173,7 @@ async function boot() {
     foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
   };
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl;
+  const esprit = makeEsprit({ color: rc }); scene.add(esprit.mesh); A.esprit = esprit;   // l'incarnation (tigre) derrière le joueur
   A.fx = fx;
 
   // ----- avatar -----
@@ -272,7 +274,7 @@ async function boot() {
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
-  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hFx4 = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
+  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hFx4 = new THREE.Vector3(), hEs = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
   let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
@@ -334,6 +336,11 @@ async function boot() {
         const aIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.3)) / (T_CHARGE + 0.3))), aOut = t > T_FLIP - 0.2 ? Math.max(0, 1 - (t - (T_FLIP - 0.2)) / 0.5) : 1;
         if (live && t < T_FLIP + 0.3) pl.aura.show(t, aIn * aOut * 0.95, camera, hAura.set(0, 1.05, 0), 0.25); else pl.aura.hide();
         const th = t - T_HIT, ap = atk.target, e = t - T_IMPACT;
+        {                                                // l'esprit du tigre : monte avec le pouvoir, rugit au tir, s'efface avant la carte
+          const sIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.4)) / 0.9)), sOut = t > T_HIT ? Math.max(0, 1 - (t - T_HIT) / 0.7) : 1;
+          const roar = e >= 0 ? Math.exp(-e * 3) : 0;
+          esprit.update(now / 1000, live ? sIn * sIn * (3 - 2 * sIn) * sOut : 0, roar, hEs.set(0, 2.3, -0.7), camera, 2.4);
+        }
         if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }
         else pl.tir.hide();   // le tir reste dans les images les plus vives pendant tout le trajet et grossit en approchant
         if (live && th >= 0) { pl.boom.show(th, 0.85, camera, hFx.set(ap.x, ap.y - 0.05, ap.z), 0); pl.choc.show(th, 0.55, camera, hFx2.set(ap.x, ap.y, ap.z), 0); pl.foudre.show(th * 0.8, 0.7, camera, hFx3.set(ap.x, ap.y, ap.z), 0); }

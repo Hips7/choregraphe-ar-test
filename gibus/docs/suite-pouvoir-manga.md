@@ -114,3 +114,8 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
   FAIT : décor studio (cage, projecteurs, foule cachés ; sol noir brillant r=9 ; flaque de lumière ; halos or chaud derrière en vue de face et de profil ;
   contre-jour). CORRIGÉ : le tir restait affiché après l'impact (un commentaire avalait le « else »). A.pl exposé pour les tests.
   À FAIRE : esprit tigre géant derrière le joueur pendant la montée du pouvoir (modèle 3D libre rendu en énergie, ou silhouette dessinée).
+- 18/12 17 h 40 — ESPRIT DU TIGRE : js/esprit.js (plan face caméra, shader énergie : R forme, G/B halos -> flammes qui montent, couleur de rareté, doux
+  pour ne pas éblouir) ; texture fx/esprit-tigre.png fabriquée depuis « Tiger head » de Delapouite (game-icons.net, CC BY 3.0, source fx/src/) ;
+  crédit affiché en bas de pouvoir.html. arene.js : apparaît pendant la montée (T_INTRO+T_REPLAY-0,4), rugit au tir (grossit), s'efface 0,7 s après l'impact.
+  Mon dessin du tigre fait main était trop mauvais (abandonné). tools/svg-en-png.mjs : SVG -> PNG transparent. Vidéo demo/esprit-tigre.mp4.
+  RESTE : le doré (légendaire) éblouit encore le joueur pendant la charge (aura + colonne + bloom) ; la saisie du mot / description (IA) n'existe pas encore.
