@@ -126,13 +126,14 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const camP = new THREE.Vector3();
   function bolt(from, to, jitter, segs, width, depth = 0) {
+    width *= depth ? 1 : 0.55;                       // éclairs fins et très ramifiés, comme sur les illustrations
     let prev = from.clone();
     for (let i = 1; i <= segs; i++) {
       const u = i / segs, p = from.clone().lerp(to, u), env = Math.sin(Math.PI * u) * jitter + 0.015;
       if (i < segs) p.add(V((Math.random() - 0.5) * 2 * env, (Math.random() - 0.5) * 2 * env, (Math.random() - 0.5) * 2 * env));
       else p.copy(to);
       bolts.seg(prev, p, width, rgbA, camP); bolts.seg(prev, p, width * 0.38, rgbW, camP);       // largeur = demi-épaisseur en mètres : halo coloré + cœur blanc
-      if (depth < 1 && i > 1 && i < segs - 1 && Math.random() < 0.3) {
+      if (depth < 2 && i > 1 && i < segs - 1 && Math.random() < 0.45) {
         const dir = to.clone().sub(from).normalize().add(V(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.5).multiplyScalar(1.3)).normalize();
         bolt(p, p.clone().addScaledVector(dir, from.distanceTo(to) * 0.4), jitter * 0.6, Math.max(3, segs >> 1), width * 0.65, depth + 1);
       }
@@ -191,6 +192,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     let p = on * (0.08 + 0.1 * inten) * (0.35 + 0.65 * s.gestP);
     p += s.charge * (0.45 + 0.12 * inten);
     if (after >= 0) p = (0.3 + 0.07 * inten) + Math.max(0, 1.0 - after * 1.3) * rar * 0.6;
+    p *= 0.6;                                             // plus sobre : un fond sombre et une énergie nette valent mieux qu'un voile lumineux
     if (s.firing) p *= 0.3;                               // pendant le tir la caméra est derrière l'avatar : l'aura ne doit pas boucher la vue
     auras.forEach((a, i) => { a.userData.u.uTime.value = T * (i ? 0.7 : 1); a.userData.u.uPow.value = p * a.userData.pow; a.scale.setScalar(1 + s.charge * 0.18 + (after >= 0 ? Math.max(0, 0.5 - after) * 0.8 : 0)); a.visible = on > 0 && p > 0.01; });
     // boule d'énergie
@@ -198,7 +200,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     orb.visible = oPow > 0.02; orbU.uTime.value = T; orbU.uPow.value = oPow;
     orb.position.set(0, 1.05, 0.35); orb.scale.setScalar(0.06 + 0.18 * s.charge * rar);
     // pilier
-    pilU.uTime.value = T; pilU.uPow.value = (s.firing ? 0.3 : 1) * (after >= 0 ? (0.35 + 0.12 * inten) * Math.max(0.2, 1.1 - after * 1.0) * (inten >= 2 ? 1 : 0.6) : s.charge * 0.25 * rar);
+    pilU.uTime.value = T; pilU.uPow.value = 0.5 * (s.firing ? 0.3 : 1) * (after >= 0 ? (0.35 + 0.12 * inten) * Math.max(0.2, 1.1 - after * 1.0) * (inten >= 2 ? 1 : 0.6) : 0);                       // pas de pilier pendant la montée : il voilait toute l'image
     const pw = 1 + (after >= 0 ? Math.min(1, after * 4) * 0.45 * rar : s.charge * 0.1); pillar.scale.set(pw, 1, pw); pillar.position.x = after >= 0 ? hit.position.x : 0; pillar.position.z = after >= 0 ? hit.position.z : 0;
     // anneaux + fissures
     for (const r of rings) {
@@ -210,7 +212,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     cracks.material.opacity = after >= 0 ? Math.min(1, after * 8) * (0.2 + 0.8 * Math.max(0, 1 - after * 0.9)) * (0.5 + 0.15 * inten) : 0;
     cracks.scale.setScalar(after >= 0 ? 0.6 + Math.min(1, after * 3) * 0.4 : 1);
     // éclat
-    flare.material.opacity = after >= 0 ? Math.max(0, 0.55 - after * 2.0) : 0; flare.scale.setScalar(0.8 + (after >= 0 ? Math.min(0.4, after) * 3 : 0) * rar);
+    flare.material.opacity = after >= 0 ? Math.max(0, 0.3 - after * 1.5) : 0; flare.scale.setScalar(0.8 + (after >= 0 ? Math.min(0.4, after) * 3 : 0) * rar);
     // éclairs : on les refait ~20 fois par seconde
     boltTimer -= dt;
     if (boltTimer <= 0) {

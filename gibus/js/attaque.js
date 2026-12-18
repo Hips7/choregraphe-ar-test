@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import { NOISE } from './effets.js';
 
-export const DIST = 2.4;            // distance avatar -> adversaire (m)
-export const TRAVEL = 0.35;         // durée du trajet du rayon (s)
+export const DIST = 2.6;            // distance avatar -> adversaire (m)
+export const TRAVEL = 0.55;         // durée du trajet de la boule d'énergie (s)
 
 const BEAM_VERT = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
@@ -18,6 +18,18 @@ void main(){
   float tip = smoothstep(0.0, 0.04, uHead - vUv.y) ;                  // bord avant net
   float a = pow(f, 0.7) * (0.55 + 0.7 * n) * tip * smoothstep(0.0, 0.03, vUv.y);
   gl_FragColor = vec4(c * (0.8 + 1.3 * core + 0.5 * n), a * uPow);
+}`;
+
+// boule d'énergie (vue de profil, façon « boule de feu » des jeux de combat) : cœur blanc, bord de la couleur de la rareté, volutes qui tournent
+const BALL_FRAG = `varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform float uTime, uPow; uniform vec3 uCol;
+void main(){
+  float f = abs(dot(normalize(vN), normalize(vV)));
+  vec3 p = normalize(vN) * 2.2;
+  float n = fbm(vec3(p.x + uTime * 3.0, p.y - uTime * 5.0, p.z + uTime * 2.0));
+  float core = smoothstep(0.55, 0.95, f);
+  vec3 c = mix(uCol * (1.4 + 1.2 * n), vec3(1.6), core);
+  float a = (0.35 + 0.65 * f) * (0.6 + 0.6 * n);
+  gl_FragColor = vec4(c, a * uPow);
 }`;
 
 export function makeAttaque({ scene, color, inten }) {
@@ -40,6 +52,16 @@ export function makeAttaque({ scene, color, inten }) {
   const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.75)'); gr.addColorStop(0.6, 'rgba(255,255,255,.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
   const sprite = (k) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(color.r * k, color.g * k, color.b * k), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(s); return s; };
   const muzzle = sprite(1.6), head = sprite(1.8);
+  // la boule + ses volutes (traits en spirale qui tournent) + sa traînée
+  const ballU = { uTime: { value: 0 }, uPow: { value: 0 }, uCol: { value: color.clone() } };
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), new THREE.ShaderMaterial({ uniforms: ballU, vertexShader: BEAM_VERT, fragmentShader: NOISE + BALL_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  ball.frustumCulled = false; group.add(ball);
+  const swirlTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); g.translate(128, 128); g.lineCap = 'round';
+    for (let k = 0; k < 5; k++) { g.rotate(Math.PI * 2 / 5); g.beginPath(); for (let i = 0; i <= 40; i++) { const u = i / 40, a = u * 2.6, r = 30 + u * 88; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); } g.strokeStyle = 'rgba(255,255,255,0.9)'; g.lineWidth = 9 - k; g.stroke(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const swirl = (k) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: swirlTex, color: new THREE.Color(color.r * k, color.g * k, color.b * k), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(s); return s; };
+  const sw1 = swirl(1.5), sw2 = swirl(1.1);
+  const trail = Array.from({ length: 14 }, (_, i) => sprite(1.3 - i * 0.06));
   const light = new THREE.PointLight(color, 0, 7, 1.5); group.add(light);
   // ----- adversaire : un avatar assombri, en garde, face à l'avatar du joueur -----
   let opp = null, oppMats = [];
@@ -63,7 +85,8 @@ export function makeAttaque({ scene, color, inten }) {
   // e = secondes depuis le tir (-1 avant) ; hands = point de départ (milieu des mains) ; T = temps
   function update(e, hands, T) {
     const on = e >= 0 && e < 1.6;
-    beam.visible = on; muzzle.visible = head.visible = on;
+    beam.visible = on; muzzle.visible = on; head.visible = false;
+    ball.visible = sw1.visible = sw2.visible = on && e < TRAVEL + 0.05; trail.forEach((t) => { t.visible = ball.visible; });
     if (opp) {
       const k = e >= TRAVEL ? 1 - Math.exp(-(e - TRAVEL) * 5) : 0;
       opp.root.position.z = DIST + 0.9 * k; opp.root.rotation.x = -0.45 * k * Math.exp(-(e - TRAVEL) * 1.2);
@@ -75,13 +98,19 @@ export function makeAttaque({ scene, color, inten }) {
     beam.position.copy(from); beam.lookAt(target);
     const grow = Math.min(1, e / TRAVEL), fade = e > 1.1 ? Math.max(0, 1 - (e - 1.1) / 0.5) : 1;
     const thick = r * (e < TRAVEL ? 0.7 : 1 + 0.35 * Math.exp(-(e - TRAVEL) * 6)) * (0.4 + 0.6 * fade);
-    for (const m of [core, halo]) { const u = m.userData.u; u.uTime.value = T; u.uLen.value = len; u.uHead.value = grow; u.uPow.value = m.userData.pow * fade; }
+    // traînée de la boule : seulement le halo du rayon, faible, jusqu'à la boule
+    core.userData.u.uPow.value = 0; for (const m of [halo]) { const u = m.userData.u; u.uTime.value = T; u.uLen.value = len; u.uHead.value = grow; u.uPow.value = 0.35 * fade * (e < TRAVEL ? 1 : Math.max(0, 1 - (e - TRAVEL) * 3)); }
+    const bp = from.clone().addScaledVector(dir, grow), br = (0.16 + 0.035 * inten) * (0.6 + 0.4 * Math.min(1, e / 0.12));
+    ball.position.copy(bp); ball.scale.setScalar(br); ballU.uTime.value = T; ballU.uPow.value = 1;
+    sw1.position.copy(bp); sw2.position.copy(bp); sw1.scale.setScalar(br * 3.2); sw2.scale.setScalar(br * 4.2);
+    sw1.material.rotation = T * 14; sw2.material.rotation = -T * 9; sw1.material.opacity = 0.9; sw2.material.opacity = 0.5;
+    trail.forEach((t, i) => { const g2 = Math.max(0, grow - (i + 1) * 0.035); t.position.copy(from).addScaledVector(dir, g2); t.scale.setScalar(br * (2.6 - i * 0.15)); t.material.opacity = 0.5 * (1 - i / trail.length); });
     core.scale.set(thick, thick, len); halo.scale.set(thick * 2.3, thick * 2.3, len);
     rings.forEach((m, i) => { const u = ((T * 2.2 + i / rings.length) % 1); const z = u * len * grow; m.position.set(0, 0, z); const s = thick * (1.5 + 1.6 * u); m.scale.set(s, s, s); });
-    ringMat.opacity = 0.45 * fade * (1 - Math.min(1, Math.max(0, e - TRAVEL) * 2));
+    ringMat.opacity = 0 * fade * (1 - Math.min(1, Math.max(0, e - TRAVEL) * 2));
     muzzle.position.copy(from); muzzle.scale.setScalar((0.35 + 0.08 * inten) * (1 + 0.15 * Math.sin(T * 40)) * fade); muzzle.material.opacity = fade;
     head.position.copy(from).addScaledVector(dir, grow); head.scale.setScalar((e < TRAVEL ? 0.45 + 0.06 * inten : 0.6 + 0.12 * inten) * fade); head.material.opacity = fade;
-    light.position.copy(head.position); light.intensity = 6 * fade;
+    light.position.copy(e < TRAVEL ? from.clone().addScaledVector(dir, grow) : target); light.intensity = 6 * fade;
   }
   return { group, target, update, setOpponent, get opponent() { return opp; } };
 }

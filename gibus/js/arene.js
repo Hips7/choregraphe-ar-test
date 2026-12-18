@@ -1,7 +1,7 @@
 // Arène 3D : l'avatar rejoue le geste capturé (chapeau de magicien, traînées d'énergie), puis le pouvoir se révèle
 // comme l'ouverture d'un pack. Tout est calculé sur le téléphone ; effets 100 % procéduraux (aucune ressource externe).
 import * as THREE from 'three';
-import { loadVRM, makeAvatar } from './avatar.js';
+import { loadVRM, makeAvatar, addOutline } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
 import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
@@ -18,7 +18,7 @@ const AVATARS = [
 // minutage (secondes depuis l'appui) — la prise dure 5 s
 const T_INTRO = 1.2, T_REPLAY = 5, T_CHARGE = 0.9;
 const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
-const T_HIT = T_IMPACT + 0.35;                      // il frappe l'adversaire (= TRAVEL dans attaque.js)
+const T_HIT = T_IMPACT + TRAVEL;                     // la boule frappe l'adversaire
 const T_FLIP = T_HIT + 0.9, T_COUNT = 1.3;
 
 const params = new URLSearchParams(location.search);
@@ -77,7 +77,7 @@ async function boot() {
   window.addEventListener('resize', resize); resize();
 
   // ----- lumières -----
-  scene.add(new THREE.HemisphereLight(0x8fb4ff, 0x10131f, 0.55));
+  const hemi = new THREE.HemisphereLight(0x8fb4ff, 0x10131f, 0.55); scene.add(hemi);
   const key = new THREE.SpotLight(0xffffff, 0, 14, 0.5, 0.6, 1); key.position.set(0, 6, 1.5); key.target.position.set(0, 0.9, 0);
   scene.add(key, key.target);
   const glow = new THREE.PointLight(rc, 0, 6, 1.6); glow.position.set(0, 0.6, 1.2); scene.add(glow);
@@ -102,6 +102,7 @@ async function boot() {
     const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, side, 6).rotateZ(Math.PI / 2), postMat);
     rail.position.set((p0.x + p1.x) / 2, 1.62, (p0.z + p1.z) / 2); rail.rotation.y = -Math.atan2(p1.z - p0.z, p1.x - p0.x); arena.add(rail);
   }
+  const cageNear = arena.children.filter((c) => c !== floor && c.position.x < -1.2);   // côté caméra en vue de profil : masqué pendant le combat
   // projecteurs (cônes de lumière, décor)
   const beamMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7, 24, 1, true), beamMat); const a = (i / 4) * Math.PI * 2 + 0.4; b.position.set(Math.cos(a) * 4.2, 3.5, Math.sin(a) * 4.2); b.lookAt(0, 0, 0); b.rotateX(Math.PI / 2); b.position.y = 3.2; arena.add(b); }
@@ -156,6 +157,7 @@ async function boot() {
     const def = AVATARS.find((a) => a.id === id) || AVATARS[0];
     say('Chargement de ton avatar…', def.label + ' (une seule fois, puis il reste sur le téléphone)');
     const vrm = await loadVRM(def.url, (e) => { if (e.total) $('sub').textContent = `${def.label} : ${Math.round((100 * e.loaded) / e.total)} %`; });
+    addOutline(vrm);                                      // contour noir façon dessin animé
     const next = makeAvatar(vrm, clip);
     if (av) { scene.remove(av.group); av.dispose(); }
     av = next; A.avatarId = def.id; scene.add(av.group);
@@ -202,7 +204,13 @@ async function boot() {
   function start() {
     $('center').hidden = true; $('after').hidden = true; $('stagecard').hidden = true; card.classList.remove('flip');
     $('skip').hidden = false; t0 = clockNow(); played = false; flipped = false; counted = false; cheer = 0; fx.reset(); flipAt = -1; { const inn = card.querySelector('.in'); inn.style.transform = ''; inn.style.transition = ''; }
-    clearTrails(); audioStart(); setPhase('show');
+    clearTrails(); audioStart(); setPhase('show'); toLandscape();
+  }
+  // le combat se regarde téléphone tourné : on essaie de basculer en plein écran paysage (Android) ; sinon on le propose
+  function toLandscape() {
+    if (LOCAL || !matchMedia('(pointer: coarse)').matches || innerWidth > innerHeight) return;
+    try { const el = document.documentElement; if (el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape')).catch(() => {}); } catch (e) { /* pas grave : on garde le portrait */ }
+    setTimeout(() => { if (innerWidth < innerHeight) { const n = document.createElement('div'); n.textContent = '↻ Tourne ton téléphone pour le combat'; n.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:30;background:#0b1428e6;color:#eaf6ff;font-weight:800;padding:12px 18px;border-radius:14px;pointer-events:none'; document.body.appendChild(n); setTimeout(() => n.remove(), 3500); } }, 600);
   }
   function reveal() {       // la carte se retourne, la puissance monte
     flipped = true; $('stagecard').hidden = false; $('skip').hidden = true; title.hidden = true;
@@ -240,7 +248,10 @@ async function boot() {
         // textes
         if (A.phase === 'show') { title.hidden = t >= T_IMPACT; title.textContent = t < T_INTRO + T_REPLAY ? 'TON GESTE' : 'LE POUVOIR MONTE…'; }
         // lumières et halo (la couleur de la rareté se devine pendant la charge)
-        key.intensity = 60 * Math.min(1, t / 0.8); glow.intensity = 0.3 + (charge * 0.45 + (A.phase === 'reveal' || A.phase === 'done' ? 0.25 : 0)) * (0.7 + inten * 0.15);
+        // le fond s'assombrit pendant la montée et le tir (comme sur les illustrations manga), puis revient pour la carte
+        const dark = Math.max(charge * charge, t >= T_IMPACT && t < T_FLIP ? 1 : 0, t >= T_FLIP ? Math.max(0, 1 - (t - T_FLIP) * 1.5) : 0);
+        hemi.intensity = 0.55 * (1 - 0.8 * dark); scene.fog.color.setHex(0x070b14).multiplyScalar(1 - 0.85 * dark); scene.background.copy(scene.fog.color);
+        key.intensity = 60 * Math.min(1, t / 0.8) * (1 - 0.45 * dark); glow.intensity = 0.3 + (charge * 0.45 + (A.phase === 'reveal' || A.phase === 'done' ? 0.25 : 0)) * (0.7 + inten * 0.15);
         vig.style.opacity = String(0.12 * Math.min(1, t / 3) + charge * 0.22 + (A.phase === 'reveal' || A.phase === 'done' ? 0.08 : 0));
         edgeMat.opacity = 0.25 + 0.15 * Math.min(1, t / 3) + charge * 0.4 + (A.phase === 'reveal' || A.phase === 'done' ? 0.3 : 0);
         // impact
@@ -282,10 +293,20 @@ async function boot() {
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
       camera.lookAt(0, 0.95, 0);
       // plans façon anime : par-dessus l'épaule quand le rayon part, puis face à l'adversaire quand il est touché
-      if (atkOn) {
-        if (t < T_HIT) { camera.position.set(1.0, 1.55, -1.7); camera.lookAt(0, 1.1, DIST * 0.7); }
-        else { camera.position.set(1.9, 1.4, 0.1); camera.lookAt(0, 1.0, DIST + 0.2); }
-        camera.position.x += (Math.random() - 0.5) * sh * 1.5; camera.position.y += (Math.random() - 0.5) * sh * 1.5;
+      // vue de profil, comme les jeux de combat : le joueur à gauche, l'adversaire à droite, la boule traverse l'écran.
+      // On y glisse pendant la montée du pouvoir ; la distance s'adapte à la largeur de l'écran (paysage ou portrait).
+      for (const c of cageNear) c.visible = true; crowd.visible = heads.visible = true;
+      if (A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done') {
+        const s = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.2)) / (T_CHARGE + 0.2))), k = s * s * (3 - 2 * s);
+        if (k > 0) {
+          const midZ = DIST / 2 + 0.1, hf = Math.atan(Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect);
+          const d = Math.max(3.6, (DIST + 2.2) / 2 / Math.tan(hf));
+          const sx = -d, sy = 1.25, sz = midZ, lx = 0, ly = 1.0, lz = midZ;
+          camera.position.set(camera.position.x + (sx - camera.position.x) * k, camera.position.y + (sy - camera.position.y) * k, camera.position.z + (sz - camera.position.z) * k);
+          camera.lookAt(lx * k, 0.95 + (ly - 0.95) * k, lz * k);
+          for (const c of cageNear) c.visible = k < 0.5; crowd.visible = heads.visible = !(k > 0.5 && d > 6);
+          camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
+        }
       }
       const e0 = fx.after;
       flash.style.opacity = e0 >= 0 ? String(Math.max(0, (0.08 + inten * 0.015) * (1 - e0 / 0.25))) : '0';
@@ -296,7 +317,7 @@ async function boot() {
 
   // ----- lancement -----
   await loadAvatar(A.avatarId);
-  try { const od = AVATARS[(AVATARS.findIndex((a) => a.id === A.avatarId) + 1) % AVATARS.length]; atk.setOpponent(await loadVRM(od.url)); }   // l'adversaire : un autre avatar, assombri
+  try { const od = AVATARS[(AVATARS.findIndex((a) => a.id === A.avatarId) + 1) % AVATARS.length]; const ov = await loadVRM(od.url); atk.setOpponent(ov); addOutline(ov, 0.008, 0x000000); }   // l'adversaire : un autre avatar, assombri
   catch (e) { console.warn('adversaire', e); }
   A.stats = () => {                    // pour les tests : proportion de pixels « allumés » et nombre de teintes dans l'image 3D
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4 * w * h);
@@ -304,6 +325,23 @@ async function boot() {
     let lit = 0; const seen = new Set();
     for (let i = 0; i < px.length; i += 16) { if (px[i] + px[i + 1] + px[i + 2] > 90) lit++; seen.add((px[i] >> 4) * 256 + (px[i + 1] >> 4) * 16 + (px[i + 2] >> 4)); }
     return { lit: lit / (px.length / 16), colors: seen.size };
+  };
+  // pour les tests : à l'instant sec, les directions des membres demandées par le geste (clip) et celles réellement dessinées par l'avatar
+  A.fidelite = (sec) => {
+    av.group.scale.setScalar(1); poseAt(sec, 1); scene.updateMatrixWorld(true);
+    const h = av.vrm.humanoid, B = (n) => h.getRawBoneNode(n).getWorldPosition(new THREE.Vector3());
+    const f = Math.min(clip.n - 1, Math.max(0, sec * clip.fps)), i = Math.round(f);
+    const C = (k) => new THREE.Vector3(clip.data[i * 99 + k * 3], clip.data[i * 99 + k * 3 + 1], clip.data[i * 99 + k * 3 + 2]);
+    const mid = (a, b) => a.clone().add(b).multiplyScalar(0.5);
+    // le clip est exprimé dans le repère de l'avatar : X vers sa gauche, Y en haut, Z vers la caméra (voir clip.js)
+    const pairs = { 'bras G haut': [C(11), C(13), B('leftUpperArm'), B('leftLowerArm')], 'avant-bras G': [C(13), C(15), B('leftLowerArm'), B('leftHand')],
+      'bras D haut': [C(12), C(14), B('rightUpperArm'), B('rightLowerArm')], 'avant-bras D': [C(14), C(16), B('rightLowerArm'), B('rightHand')],
+      'cuisse G': [C(23), C(25), B('leftUpperLeg'), B('leftLowerLeg')], 'jambe G': [C(25), C(27), B('leftLowerLeg'), B('leftFoot')],
+      'cuisse D': [C(24), C(26), B('rightUpperLeg'), B('rightLowerLeg')], 'jambe D': [C(26), C(28), B('rightLowerLeg'), B('rightFoot')],
+      'tronc': [mid(C(23), C(24)), mid(C(11), C(12)), B('hips'), B('neck')] };
+    const out = {};
+    for (const [k, [a, b, c, d]] of Object.entries(pairs)) out[k] = +(THREE.MathUtils.radToDeg(b.clone().sub(a).normalize().angleTo(d.clone().sub(c).normalize()))).toFixed(0);
+    return out;
   };
   A.probe = (sec = 1) => {            // pour les tests : le sens de l'avatar et la position des mains pendant le geste, au même instant
     av.group.scale.setScalar(1); poseAt(sec, 1);

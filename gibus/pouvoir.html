@@ -46,6 +46,14 @@
   #after { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 16; display: flex; gap: 8px; justify-content: center; padding: 0 10px; }
   #after > * { flex: 1 1 0; min-width: 0; padding: 12px 8px; min-height: 52px; font-size: .95rem; text-align: center; }
   #after[hidden] { display: none; }
+  /* téléphone tourné (paysage, conseillé pour le combat vu de profil) : textes et carte à l'échelle de la hauteur */
+  @media (orientation: landscape) and (max-height: 560px) {
+    #title { top: calc(10px + env(safe-area-inset-top)); font-size: clamp(22px, 10vh, 46px); }
+    #card { width: min(40vw, 80dvh * .72); }
+    #card .rar { font-size: 5.5vh; } #card .pow { font-size: 21vh; } #card .pl { font-size: 3.2vh; } #card .nm { font-size: 7vh; } #card .st { font-size: 3.2vh; margin-top: 4px; }
+    #after { left: auto; right: 10px; width: min(60vw, 480px); }
+    #after > * { min-height: 40px; padding: 8px 6px; }
+  }
   @media (prefers-reduced-motion: reduce) { #card .in { transition: none; } #card .back { animation: none; } }
 </style>
 <script type="importmap">

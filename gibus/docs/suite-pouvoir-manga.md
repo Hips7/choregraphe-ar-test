@@ -57,3 +57,25 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
 - Problème : 14 à 19 Mo chacun → à alléger (textures 2048 → 1024/512) avant mise en ligne. Capture : demo/personnages-anime.png.
 - Piste « contourner » : effets dessinés à la main en planches d'images animées (flipbook, comme les jeux mobiles manga) superposés
   au personnage 3D, + contour noir + fond assombri. Chercher des packs gratuits à licence libre (itch.io / OpenGameArt).
+- (en ligne, commit c7a4074) 3 personnages anime branchés : vita (F, 3,6 Mo), fumiriya (S, 5,7 Mo), shibu (D, 4,4 Mo) ;
+  allégés par `python -I tools/alleger-vrm.py brut.vrm sortie.vrm 1024 --sans-expressions` (textures 1024 px, expressions du visage retirées).
+  Tests : sens-avatar OK sur les 3, 57 tests, e2e local + en ligne verts. Capture : demo/vita-pouvoir.png.
+- Prochaine étape : effets dessinés (vérifier licence des packs govfx), contour noir sur les personnages, fond sombre au pouvoir,
+  visage de l'avatar trop éclairé par la lueur, adversaire délavé.
+- 18/12 15 h 06 — Philippe a testé : « beaucoup mieux, il est de face, on voit bien les gestes, les effets spéciaux restent moyens ».
+  Bug « de dos » réglé. Prochaine étape validée par l'ordre du plan : effets dessinés + contour noir + fond sombre.
+- (LOCAL, pas en ligne) 18/12 15 h 30 : packs govfx introuvables (pages 404) -> abandonnés. Ajouts : contour noir (avatar.js addOutline,
+  coque inversée sur les maillages à squelette ; adversaire aussi), fond qui s'assombrit (hemi, brouillard, projecteur) pendant la montée
+  et le tir, aura -40 %, plus de pilier pendant la montée, éclat réduit, éclairs 2x plus fins et plus ramifiés.
+  Vidéo : demo/pouvoir-anime-v1.mp4 (Fumiriya, légendaire). Défauts restants : teinte jaune générale, adversaire délavé, rayon encore épais.
+- 18/12 15 h 45 — Philippe : « le geste est pourri » (même bug qu'avec la banane). Test tests/fidelite.mjs (geste propre, profondeur nulle) :
+  l'avatar suit les membres à ≤ 12° => l'avatar est fidèle ; le défaut vient des DONNÉES (profondeur z de MediaPipe bruitée ; ma vidéo de démo
+  ajoute aussi un z factice -> corps plié). Besoin : son vrai geste -> page gibus/partager.html (en ligne) qui enregistre mon-geste.json.
+  Piste de correction (à faire quand on a le fichier) : profondeur déduite du raccourci 2D + longueurs d'os, signe lissé ; ou atténuer z.
+- 18/12 15 h 20 — Vrai geste de Philippe reçu : tests/geste-philippe.json. tests/fidelite.mjs sur ce geste : écart ≤ 12° sur tous les membres
+  => l'avatar reproduit fidèlement le vrai geste. Le corps « plié » venait de MA vidéo de démo (geste synthétique + profondeur factice).
+  tests/video.mjs utilise désormais par défaut le vrai geste (--clip= pour un autre). Vidéo : demo/ton-geste-pouvoir.mp4 ;
+  comparaison squelette brut / avatar : demo/ton-geste-compare.png. Limites réelles : mains sans rotation du poignet, profondeur bruitée (jambes).
+- 18/12 15 h 29 — Philippe propose la vue DE PROFIL type Street Fighter (6 images de réf. SF2/SFV/SF6 : boule d'énergie bleue
+  « hadouken », flamme orange, fond décor). Mon avis : oui, caméra de côté pendant l'attaque (le rayon/la boule traverse l'écran,
+  pousser les mains vers le téléphone = vers l'adversaire). Question posée : écran en paysage pour le combat ?

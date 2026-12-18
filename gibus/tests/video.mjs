@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 // Outil de contrôle visuel (pas un test) : déroule la révélation image par image avec une horloge simulée (rendu identique à 30 images/s,
 // même si l'ordinateur est lent) et enregistre soit quelques images clés (--snap), soit toutes les images pour en faire une vidéo.
 // Prérequis : python -m http.server 8123 depuis le dossier parent de gibus/.
@@ -10,20 +11,23 @@ const snap = process.argv.includes('--snap');
 fs.mkdirSync(out, { recursive: true });
 const exe = process.env.LOCALAPPDATA + '/ms-playwright/chromium-1255/chrome-win64/chrome.exe';
 const b = await chromium.launch({ executablePath: exe, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
-const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: Number(flag('dsf', 2)) });
+const land = process.argv.includes('--paysage');
+const ctx = await b.newContext({ viewport: land ? { width: 780, height: 360 } : { width: 360, height: 780 }, deviceScaleFactor: Number(flag('dsf', 2)) });
 const page = await ctx.newPage();
 page.on('pageerror', (e) => console.log('ERR', e.message));
 page.on('console', (m) => { if (m.type() === 'error') console.log('CONSOLE', m.text()); });
 const base = 'http://localhost:8123/gibus/';
 await page.goto(base + 'index.html');
-await page.evaluate(async () => {
+const clipFile = flag('clip', fileURLToPath(new URL('./geste-philippe.json', import.meta.url)));   // par défaut : le vrai geste de Philippe (le geste synthétique déformait le corps)
+const realClip = clipFile ? fs.readFileSync(clipFile, 'utf8') : null;
+await page.evaluate(async (realClip) => {
   const { perform } = await import('/gibus/tests/synth.mjs');
   const { buildClip, packClip } = await import('/gibus/js/clip.js');
   const fr = perform('combo', { seed: 3, dropout: 0, outliers: 0 });
   const frames = fr.map((f) => { const lm = f.lm; if (!lm) return { t: f.t, w: null }; const hx = (lm[23].x + lm[24].x) / 2, hy = (lm[23].y + lm[24].y) / 2; return { t: f.t, w: lm.map((q, i) => ({ x: (q.x - hx) * 1.9, y: (q.y - hy) * 1.9, z: i > 24 ? 0 : -0.15 * Math.sin(f.t * 2 + i) })) }; });
-  localStorage.setItem('gibus.geste-3d.v1', JSON.stringify(packClip(buildClip(frames))));
+  localStorage.setItem('gibus.geste-3d.v1', realClip || JSON.stringify(packClip(buildClip(frames))));   // --clip=fichier : un vrai geste enregistré sur téléphone
   localStorage.setItem('gibus.resultat-fige.v1', JSON.stringify({ power: 600, percent: 95, moves: 9.4, tries: 5, at: new Date().toISOString(), seed: 12345 }));
-});
+}, realClip);
 await page.goto(base + `pouvoir.html?puissance=${power}&avatar=${flag('avatar', 'vita')}`);
 await page.waitForFunction(() => window.__arene && window.__arene.ready, null, { timeout: 90000 });
 await page.evaluate(() => { window.__arene.virtual = true; window.__arene.muted = true; });

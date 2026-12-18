@@ -132,3 +132,21 @@ export function makeAvatar(vrm, clip) {
   return { group, update, vrm, dispose() { VRMUtils.deepDispose(vrm.scene); } };
 }
 
+
+// Contour noir façon dessin animé (« coque inversée ») : une copie de chaque maillage, gonflée de quelques millimètres le long
+// des normales et dessinée par l'intérieur en noir. Elle suit le squelette (même os), donc elle bouge avec l'avatar.
+export function addOutline(vrm, width = 0.006, color = 0x05060a) {
+  const mat = new THREE.MeshBasicMaterial({ color, side: THREE.BackSide, fog: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\n  #ifdef USE_SKINNING\n  transformed += normalize(objectNormal) * ${width.toFixed(4)};\n  #endif`);
+  };
+  const list = [];
+  vrm.scene.traverse((o) => { if (o.isSkinnedMesh && o.visible) list.push(o); });
+  for (const o of list) {
+    const m = new THREE.SkinnedMesh(o.geometry, mat);
+    m.bind(o.skeleton, o.bindMatrix); m.frustumCulled = false; m.renderOrder = -1; m.userData.outline = true;
+    m.position.copy(o.position); m.quaternion.copy(o.quaternion); m.scale.copy(o.scale);
+    o.parent.add(m);
+  }
+  return mat;
+}
