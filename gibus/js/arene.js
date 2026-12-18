@@ -10,9 +10,10 @@ import { makeBus, makeGroup, charge as sonCharge, fire as sonFire, impact as son
 
 const $ = (id) => document.getElementById(id);
 const AVATARS = [
-  { id: 'banane', url: '../avatars/banane.vrm', label: 'Banane' },
-  { id: 'grenouille', url: '../avatars/grenouille.vrm', label: 'Grenouille' },
-  { id: 'vache', url: '../avatars/vache.vrm', label: 'Vache' },
+  // personnages de style anime du projet VRoid (licence lue dans les fichiers : tout usage autorisé, crédit non obligatoire), allégés par tools/alleger-vrm.py
+  { id: 'vita', url: '../avatars/anime-F.vrm', label: 'Vita' },
+  { id: 'fumiriya', url: '../avatars/anime-S.vrm', label: 'Fumiriya' },
+  { id: 'shibu', url: '../avatars/anime-D.vrm', label: 'Shibu' },
 ];
 // minutage (secondes depuis l'appui) — la prise dure 5 s
 const T_INTRO = 1.2, T_REPLAY = 5, T_CHARGE = 0.9;

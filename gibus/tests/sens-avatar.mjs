@@ -24,7 +24,7 @@ await page.evaluate(async (zs) => {
   localStorage.setItem('gibus.resultat-fige.v1', JSON.stringify({ power: 343, percent: 92, moves: 4, tries: 3, at: new Date().toISOString(), seed: 1 }));
 }, zSign);
 let bad = 0;
-for (const id of ['banane', 'grenouille', 'vache']) {
+for (const id of ['vita', 'fumiriya', 'shibu']) {
   await page.goto(base + `pouvoir.html?avatar=${id}`);
   await page.waitForFunction(() => window.__arene && (window.__arene.ready || window.__arene.phase === 'error'), null, { timeout: 90000 });
   const r = await page.evaluate(() => window.__arene.probe(2));

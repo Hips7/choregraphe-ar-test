@@ -32,7 +32,7 @@ for (const [name, p] of (only === 'avatars' ? [] : [['commune', 220], ['rare', 3
   console.log(name, 'ok');
 }
 if (!only || only === 'avatars') {
-  for (const id of ['banane', 'grenouille', 'vache']) {
+  for (const id of ['vita', 'fumiriya', 'shibu']) {
     await page.goto(base + `pouvoir.html?puissance=343&avatar=${id}`);
     await page.waitForFunction(() => window.__arene && window.__arene.ready, null, { timeout: 90000 });
     await page.getByRole('button', { name: /Révéler/ }).click();

@@ -34,3 +34,26 @@
   1) face à l'avatar pendant le geste et la charge ; 2) par-dessus l'épaule quand le rayon part (rayon qui s'enfonce dans la profondeur, idéal en portrait) ;
   3) face à l'adversaire quand le rayon le frappe (explosion, recul) ; 4) retour face à l'avatar pour la carte.
   Rayon : cylindre à shader (cœur blanc, bord couleur rareté, bruit qui file), anneaux de choc le long du rayon, tête lumineuse ; légendaire = + météores.
+
+## Images de référence de Philippe (18/12, 14 h 45), 11 images (dans ~/.claude/uploads/…, copie de planche : %TEMP%/refs.png)
+Styles : Dragon Ball (Kamehameha, boule dans les mains), Demon Slayer (dragon de flammes dorées autour du sabre),
+Jujutsu Kaisen (énergie violette sombre), sphère-spirale + cercle magique, éclats de cristal, éclairs bleus fins en réseau.
+Traits communs à reproduire :
+1. Fond SOMBRE et contrasté, effet très saturé (bleu cyan, violet, doré) avec cœur blanc : jamais une image délavée toute jaune.
+2. Personnage anime : aplats de couleur (cel-shading) + contour noir épais.
+3. Énergie DANS la main tendue vers la caméra (raccourci, main grosse au premier plan), boule cœur blanc + bord coloré + spirale.
+4. Éclairs fins, nets, très ramifiés (réseau), pas de gros traits flous.
+5. Lignes de vitesse radiales, éclats/cristaux qui volent, cercle magique au sol ou derrière la main.
+6. Rubans d'énergie qui s'enroulent (flamme-dragon) autour du personnage.
+7. Image « clé » : un arrêt sur image stylisé au moment fort.
+Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharger) + contour noir + cel-shading ;
+(b) fond assombri au moment du pouvoir ; (c) boule-spirale + cercle magique dans la main ; (d) éclairs fins ramifiés ;
+(e) rubans enroulés ; (f) cristaux + lignes radiales ; (g) arrêt sur image à l'impact avec filtre encre.
+
+## 18/12 14 h 50 — Philippe : OUI pour télécharger les personnages anime. « Il faut être sous le charme de la qualité des pouvoirs », réfléchir à contourner.
+- Téléchargés (OpenGameArt, VRoid) dans avatars/anime-brut/ : D (Shibu), E (Bibi), F (Vita), G (Victoria), M (Base_Male, CC0), S (Sakurada), H (Shino).
+- Licence lue DANS chaque fichier : auteur « VRoidプロジェクト », tout le monde, usage commercial autorisé, violence autorisée,
+  redistribution et modification autorisées, crédit non obligatoire (Base_Male : CC0 ; autres : licence VRoid Hub équivalente).
+- Problème : 14 à 19 Mo chacun → à alléger (textures 2048 → 1024/512) avant mise en ligne. Capture : demo/personnages-anime.png.
+- Piste « contourner » : effets dessinés à la main en planches d'images animées (flipbook, comme les jeux mobiles manga) superposés
+  au personnage 3D, + contour noir + fond assombri. Chercher des packs gratuits à licence libre (itch.io / OpenGameArt).
