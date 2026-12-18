@@ -5,7 +5,8 @@ import { loadVRM, makeAvatar } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
 import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
-import { makeBus, makeGroup, charge as sonCharge, impact as sonImpact, reveal as sonReveal } from './son.js';
+import { makeAttaque, DIST, TRAVEL } from './attaque.js';
+import { makeBus, makeGroup, charge as sonCharge, fire as sonFire, impact as sonImpact, reveal as sonReveal } from './son.js';
 
 const $ = (id) => document.getElementById(id);
 const AVATARS = [
@@ -15,8 +16,9 @@ const AVATARS = [
 ];
 // minutage (secondes depuis l'appui) — la prise dure 5 s
 const T_INTRO = 1.2, T_REPLAY = 5, T_CHARGE = 0.9;
-const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s
-const T_FLIP = T_IMPACT + 0.7, T_COUNT = 1.3;
+const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
+const T_HIT = T_IMPACT + 0.35;                      // il frappe l'adversaire (= TRAVEL dans attaque.js)
+const T_FLIP = T_HIT + 0.9, T_COUNT = 1.3;
 
 const params = new URLSearchParams(location.search);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);      // les réglages de test n'existent qu'en local : en ligne, la rareté ne se choisit pas
@@ -143,10 +145,11 @@ async function boot() {
   const sparkSeed = Array.from({ length: SP }, (_, i) => ({ a: i * 2.399, r: 0.35 + (i % 7) * 0.07, sp: 0.4 + (i % 5) * 0.18, ph: (i * 0.37) % 1 }));
   // aura, éclairs, boule d'énergie, pilier, onde de choc, débris, lignes de vitesse, halo : voir effets.js
   const fx = makeEffets({ scene, camera, renderer, color: rc, inten });
+  const atk = makeAttaque({ scene, color: rc, inten }); A.atk = atk;
   A.fx = fx;
 
   // ----- avatar -----
-  let av = null, hat = null, handNodes = [null, null], rest = null;
+  let av = null, handNodes = [null, null], rest = null;
   A.avatarId = AVATARS.find((a) => a.id === ((LOCAL && params.get('avatar')) || localStorage.getItem(AVATAR_KEY)))?.id || AVATARS[(frozen.seed >>> 0) % AVATARS.length].id;
   async function loadAvatar(id) {
     const def = AVATARS.find((a) => a.id === id) || AVATARS[0];
@@ -155,20 +158,6 @@ async function boot() {
     const next = makeAvatar(vrm, clip);
     if (av) { scene.remove(av.group); av.dispose(); }
     av = next; A.avatarId = def.id; scene.add(av.group);
-    // chapeau de magicien sur la tête (posé d'après la taille réelle de l'avatar)
-    const head = vrm.humanoid.getNormalizedBoneNode('head');
-    vrm.scene.updateMatrixWorld(true);
-    const box = new THREE.Box3().setFromObject(vrm.scene), hp = head.getWorldPosition(new THREE.Vector3());
-    const hh = Math.min(0.32, Math.max(0.16, (box.max.y - hp.y) * 0.9)), hr = hh * 0.42;
-    if (hat) hat.removeFromParent();
-    hat = new THREE.Group();
-    const prof = [[hr * 1.9, 0], [hr * 1.9, hh * 0.04], [hr * 1.0, hh * 0.08], [hr * 0.98, hh * 0.1], [hr * 0.7, hh * 0.5], [hr * 0.4, hh * 0.8], [hr * 0.08, hh * 1.0]].map(([x, y]) => new THREE.Vector2(x, y));
-    const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), new THREE.MeshStandardMaterial({ color: 0x2a1f6b, roughness: 0.6, side: THREE.DoubleSide }));
-    const band = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.02, hr * 1.02, hh * 0.1, 28, 1, true), new THREE.MeshStandardMaterial({ color: rc, emissive: rc, emissiveIntensity: 0.9, side: THREE.DoubleSide })); band.position.y = hh * 0.15;
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(hr * 0.22), new THREE.MeshBasicMaterial({ color: 0xffe27a })); const fz = vrm.meta && vrm.meta.metaVersion === '0' ? -1 : 1;           // VRM 0.x : l'avant de la tête est vers -Z
-    star.position.set(0, hh * 0.45, fz * hr * 0.78);
-    hat.add(body, band, star); hat.position.set(0, (box.max.y - hp.y) - hh * 0.06, 0.0); hat.rotation.x = -0.12 * fz;      // posé sur le haut du crâne, sans cacher les yeux
-    head.add(hat);
     handNodes = [vrm.humanoid.getNormalizedBoneNode('leftHand'), vrm.humanoid.getNormalizedBoneNode('rightHand')];
     try { localStorage.setItem(AVATAR_KEY, def.id); } catch (e) { /* mémoire pleine : l'avatar ne sera juste pas retenu */ }
     poseAt(0); clearTrails();
@@ -190,14 +179,14 @@ async function boot() {
       bus = bus || makeBus(ac); applyMute();
       const t = ac.currentTime + 0.03, D = T_IMPACT / speed;
       showG = makeGroup(bus, 0.55);
-      sonCharge(bus, showG, t, inten, D); sonImpact(bus, showG, t + D, inten); sonReveal(bus, showG, t + D + 0.7 / speed, inten, T_COUNT / speed);
+      sonCharge(bus, showG, t, inten, D); sonFire(bus, showG, t + D, inten); sonImpact(bus, showG, t + T_HIT / speed, inten); sonReveal(bus, showG, t + T_FLIP / speed, inten, T_COUNT / speed);
     } catch (e) { /* le son est un bonus */ }
   }
   function audioSkip() {                 // « Passer » : on coupe la montée et on joue le choc tout de suite
     try {
       if (!ac || !bus) return;
       const t = ac.currentTime + 0.02; if (showG) showG.kill(t);
-      const g = makeGroup(bus, 0.55); sonImpact(bus, g, t, inten); sonReveal(bus, g, t + 0.6 / speed, inten, T_COUNT / speed);
+      const g = makeGroup(bus, 0.55); sonFire(bus, g, t, inten); sonImpact(bus, g, t + (T_HIT - T_IMPACT - 0.1) / speed, inten); sonReveal(bus, g, t + (T_FLIP - T_IMPACT - 0.1) / speed, inten, T_COUNT / speed);
     } catch (e) { /* idem */ }
   }
   let voiceOn = true;
@@ -231,7 +220,7 @@ async function boot() {
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
-  const clock = new THREE.Clock(), hp0 = new THREE.Vector3();
+  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3();
   let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
@@ -248,13 +237,13 @@ async function boot() {
         gest = Math.min(T_REPLAY, Math.max(0, t - T_INTRO));
         const charge = Math.min(1, Math.max(0, (t - T_INTRO - T_REPLAY) / T_CHARGE));
         // textes
-        if (A.phase === 'show') { title.hidden = false; title.textContent = t < T_INTRO + T_REPLAY ? 'TON GESTE' : 'LE POUVOIR MONTE…'; }
+        if (A.phase === 'show') { title.hidden = t >= T_IMPACT; title.textContent = t < T_INTRO + T_REPLAY ? 'TON GESTE' : 'LE POUVOIR MONTE…'; }
         // lumières et halo (la couleur de la rareté se devine pendant la charge)
         key.intensity = 60 * Math.min(1, t / 0.8); glow.intensity = 0.3 + (charge * 0.45 + (A.phase === 'reveal' || A.phase === 'done' ? 0.25 : 0)) * (0.7 + inten * 0.15);
         vig.style.opacity = String(0.12 * Math.min(1, t / 3) + charge * 0.22 + (A.phase === 'reveal' || A.phase === 'done' ? 0.08 : 0));
         edgeMat.opacity = 0.25 + 0.15 * Math.min(1, t / 3) + charge * 0.4 + (A.phase === 'reveal' || A.phase === 'done' ? 0.3 : 0);
         // impact
-        if (!played && t >= T_IMPACT) { played = true; cheer = 1; fx.impact(); }
+        if (!played && t >= T_HIT) { played = true; cheer = 1; fx.impact(atk.target); }
         if (!flipped && t >= T_FLIP) reveal();
         if (A.phase === 'reveal' && !counted) { const k = Math.min(1, (now - cheerT) / (T_COUNT * 1000 / speed)); $('cPow').textContent = String(Math.round(A.power.power * (1 - Math.pow(1 - k, 3)))); if (k >= 1) { counted = true; $('after').hidden = false; setPhase('done'); } }
       } else if (A.phase === 'done') {
@@ -277,17 +266,28 @@ async function boot() {
       if (A.virtual && flipAt >= 0 && A.phase !== 'show') { const k = Math.min(1, (now - flipAt) / 1050); card.querySelector('.in').style.transform = `rotateY(${(1 - Math.pow(1 - k, 3)) * 180}deg)`; }
       // effets d'énergie (le flash blanc suit le temps des effets, pas une transition CSS : même rendu en capture vidéo)
       const chargeNow = A.phase === 'show' ? Math.min(1, Math.max(0, (t - T_INTRO - T_REPLAY) / T_CHARGE)) : 0;
-      fx.update({ charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)) }, A.hold != null ? 0 : dt);
+      fx.update({ charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)), firing: (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP }, A.hold != null ? 0 : dt);
+      // l'attaque : le rayon part des mains vers l'adversaire (qui n'est là que pendant l'attaque)
+      const atkOn = (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP;
+      if (atk.opponent) atk.opponent.root.visible = atkOn;
+      if (av && handNodes[0] && handNodes[1]) { handNodes[0].getWorldPosition(hp0); handNodes[1].getWorldPosition(hp1); hp0.add(hp1).multiplyScalar(0.5); hp0.z += 0.12; }
+      atk.update(atkOn ? t - T_IMPACT : -1, hp0, now / 1000);
       cheer = Math.max(0, cheer - dt * 0.35); updateCrowd(now / 1000);
       // caméra : petit tour autour de l'octogone, un peu plus près à l'impact
       const orb = A.orbit != null ? A.orbit : Math.sin(t * 0.35) * 0.3;               // reste entre les deux poteaux de face (à ±22°)
       const dist = A.camDist * (A.phase === 'loading' || A.phase === 'ready' ? 1.15 : 1 - Math.min(0.12, Math.max(0, (t - T_IMPACT)) * 0.2));
       camera.position.set(Math.sin(orb) * dist, 1.15, Math.cos(orb) * dist);
-      const sh = played && t - T_IMPACT < 0.35 ? (0.35 - (t - T_IMPACT)) * 0.08 : 0;      // tremblement à l'impact
+      const sh = played && t - T_HIT < 0.45 ? (0.45 - (t - T_HIT)) * 0.12 : 0;      // tremblement à l'impact
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
       camera.lookAt(0, 0.95, 0);
+      // plans façon anime : par-dessus l'épaule quand le rayon part, puis face à l'adversaire quand il est touché
+      if (atkOn) {
+        if (t < T_HIT) { camera.position.set(1.0, 1.55, -1.7); camera.lookAt(0, 1.1, DIST * 0.7); }
+        else { camera.position.set(1.9, 1.4, 0.1); camera.lookAt(0, 1.0, DIST + 0.2); }
+        camera.position.x += (Math.random() - 0.5) * sh * 1.5; camera.position.y += (Math.random() - 0.5) * sh * 1.5;
+      }
       const e0 = fx.after;
-      flash.style.opacity = e0 >= 0 ? String(Math.max(0, (0.16 + inten * 0.03) * (1 - e0 / 0.25))) : '0';
+      flash.style.opacity = e0 >= 0 ? String(Math.max(0, (0.08 + inten * 0.015) * (1 - e0 / 0.25))) : '0';
       camera.fov = A.fovBase * (e0 >= 0 ? 1 - 0.16 * Math.exp(-e0 * 7) : 1); camera.updateProjectionMatrix();
       fx.render();
     } catch (e) { if (A.errors.length < 20) { console.error(e); A.errors.push(String(e && e.message || e)); } }
@@ -295,6 +295,8 @@ async function boot() {
 
   // ----- lancement -----
   await loadAvatar(A.avatarId);
+  try { const od = AVATARS[(AVATARS.findIndex((a) => a.id === A.avatarId) + 1) % AVATARS.length]; atk.setOpponent(await loadVRM(od.url)); }   // l'adversaire : un autre avatar, assombri
+  catch (e) { console.warn('adversaire', e); }
   A.stats = () => {                    // pour les tests : proportion de pixels « allumés » et nombre de teintes dans l'image 3D
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4 * w * h);
     fx.render(); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);

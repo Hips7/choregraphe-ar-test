@@ -1,0 +1,87 @@
+// L'attaque projetée : un rayon d'énergie part des mains de l'avatar et frappe l'adversaire (style « rayon d'énergie » des mangas de combat).
+// Tout est fabriqué par le code. Repères : avatar au centre (regard vers +Z), adversaire en face à z = +DIST.
+import * as THREE from 'three';
+import { NOISE } from './effets.js';
+
+export const DIST = 2.4;            // distance avatar -> adversaire (m)
+export const TRAVEL = 0.35;         // durée du trajet du rayon (s)
+
+const BEAM_VERT = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
+const BEAM_FRAG = `varying vec2 vUv; varying vec3 vN; varying vec3 vV; uniform float uTime, uPow, uLen, uCore, uHead; uniform vec3 uCol;
+void main(){
+  if (vUv.y > uHead) discard;                                       // le rayon n'est pas encore arrivé là
+  float f = abs(dot(normalize(vN), normalize(vV)));                 // 1 au centre du rayon vu de face, 0 sur les bords
+  float n = fbm(vec3(vUv.x * 7.0, vUv.y * uLen * 2.2 - uTime * 16.0, uTime * 0.7));
+  float core = smoothstep(0.45, 0.95, f) * uCore;
+  vec3 c = mix(uCol * 1.35, vec3(1.0), core);
+  float tip = smoothstep(0.0, 0.04, uHead - vUv.y) ;                  // bord avant net
+  float a = pow(f, 0.7) * (0.55 + 0.7 * n) * tip * smoothstep(0.0, 0.03, vUv.y);
+  gl_FragColor = vec4(c * (0.8 + 1.3 * core + 0.5 * n), a * uPow);
+}`;
+
+export function makeAttaque({ scene, color, inten }) {
+  const group = new THREE.Group(); scene.add(group);
+  const r = 0.05 + 0.02 * inten;                     // rayon du faisceau (plus large si plus rare)
+  const target = new THREE.Vector3(0, 1.05, DIST);
+  // ----- faisceau : cœur + halo, cylindres orientés de l'origine vers la cible -----
+  const geo = new THREE.CylinderGeometry(1, 1, 1, 28, 24, true).translate(0, 0.5, 0).rotateX(Math.PI / 2);   // de z=0 à z=1, uv.y le long du rayon
+  const mk = (core, pow) => {
+    const u = { uTime: { value: 0 }, uPow: { value: 0 }, uLen: { value: 3 }, uCore: { value: core }, uHead: { value: 0 }, uCol: { value: color.clone() } };
+    const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: BEAM_VERT, fragmentShader: NOISE + BEAM_FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false }));
+    m.frustumCulled = false; m.userData = { u, pow }; return m;
+  };
+  const beam = new THREE.Group(); group.add(beam);
+  const core = mk(1, 1), halo = mk(0, 0.55); beam.add(core, halo);
+  // anneaux de choc qui filent le long du rayon
+  const ringMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(color.r * 1.3, color.g * 1.3, color.b * 1.3), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+  const rings = Array.from({ length: 5 }, () => { const m = new THREE.Mesh(new THREE.TorusGeometry(1, 0.05, 8, 40), ringMat); beam.add(m); return m; });
+  // lueurs : bouche du canon (mains) et tête du rayon
+  const glowTex = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d'); const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.75)'); gr.addColorStop(0.6, 'rgba(255,255,255,.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const sprite = (k) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: new THREE.Color(color.r * k, color.g * k, color.b * k), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); group.add(s); return s; };
+  const muzzle = sprite(1.6), head = sprite(1.8);
+  const light = new THREE.PointLight(color, 0, 7, 1.5); group.add(light);
+  // ----- adversaire : un avatar assombri, en garde, face à l'avatar du joueur -----
+  let opp = null, oppMats = [];
+  function setOpponent(vrm) {
+    if (opp) { group.remove(opp.root); }
+    const root = new THREE.Group(); root.add(vrm.scene); root.position.set(0, 0, DIST);
+    // VRM 0.x regarde vers -Z : il fait déjà face au joueur ; VRM 1.0 regarde vers +Z : on le retourne
+    if (!(vrm.meta && vrm.meta.metaVersion === '0')) root.rotation.y = Math.PI;
+    oppMats = [];
+    vrm.scene.traverse((o) => { if (o.isMesh) { const m = new THREE.MeshStandardMaterial({ color: 0x241a3c, roughness: 0.45, metalness: 0.35, emissive: new THREE.Color(0x0c0618) }); o.material = m; oppMats.push(m); o.frustumCulled = false; } });
+    const h = vrm.humanoid, side = vrm.meta && vrm.meta.metaVersion === '0' ? 1 : -1;
+    const rot = (n, x, y, z) => { const b = h.getNormalizedBoneNode(n); if (b) b.rotation.set(x, y, z); };
+    rot('leftUpperArm', 0, 0, 1.15 * side); rot('rightUpperArm', 0, 0, -1.15 * side);       // bras le long du corps, en garde
+    rot('leftLowerArm', 0, -0.9 * side, 0); rot('rightLowerArm', 0, 0.9 * side, 0);
+    rot('leftUpperLeg', 0, 0, -0.08 * side); rot('rightUpperLeg', 0, 0, 0.08 * side);
+    h.update(); vrm.scene.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(vrm.scene); target.y = (box.min.y + box.max.y) / 2 + 0.1;
+    opp = { root, vrm }; group.add(root);
+  }
+  const from = new THREE.Vector3(), dir = new THREE.Vector3();
+  // e = secondes depuis le tir (-1 avant) ; hands = point de départ (milieu des mains) ; T = temps
+  function update(e, hands, T) {
+    const on = e >= 0 && e < 1.6;
+    beam.visible = on; muzzle.visible = head.visible = on;
+    if (opp) {
+      const k = e >= TRAVEL ? 1 - Math.exp(-(e - TRAVEL) * 5) : 0;
+      opp.root.position.z = DIST + 0.9 * k; opp.root.rotation.x = -0.45 * k * Math.exp(-(e - TRAVEL) * 1.2);
+      const flash = e >= TRAVEL ? Math.max(0, 1 - (e - TRAVEL) * 1.5) : 0;
+      for (const m of oppMats) m.emissive.setRGB(0.05 + color.r * 0.7 * flash, 0.02 + color.g * 0.7 * flash, 0.09 + color.b * 0.7 * flash);
+    }
+    if (!on) { light.intensity = 0; return; }
+    from.copy(hands); dir.subVectors(target, from); const len = dir.length();
+    beam.position.copy(from); beam.lookAt(target);
+    const grow = Math.min(1, e / TRAVEL), fade = e > 1.1 ? Math.max(0, 1 - (e - 1.1) / 0.5) : 1;
+    const thick = r * (e < TRAVEL ? 0.7 : 1 + 0.35 * Math.exp(-(e - TRAVEL) * 6)) * (0.4 + 0.6 * fade);
+    for (const m of [core, halo]) { const u = m.userData.u; u.uTime.value = T; u.uLen.value = len; u.uHead.value = grow; u.uPow.value = m.userData.pow * fade; }
+    core.scale.set(thick, thick, len); halo.scale.set(thick * 2.3, thick * 2.3, len);
+    rings.forEach((m, i) => { const u = ((T * 2.2 + i / rings.length) % 1); const z = u * len * grow; m.position.set(0, 0, z); const s = thick * (1.5 + 1.6 * u); m.scale.set(s, s, s); });
+    ringMat.opacity = 0.45 * fade * (1 - Math.min(1, Math.max(0, e - TRAVEL) * 2));
+    muzzle.position.copy(from); muzzle.scale.setScalar((0.35 + 0.08 * inten) * (1 + 0.15 * Math.sin(T * 40)) * fade); muzzle.material.opacity = fade;
+    head.position.copy(from).addScaledVector(dir, grow); head.scale.setScalar((e < TRAVEL ? 0.45 + 0.06 * inten : 0.6 + 0.12 * inten) * fade); head.material.opacity = fade;
+    light.position.copy(head.position); light.intensity = 6 * fade;
+  }
+  return { group, target, update, setOpponent, get opponent() { return opp; } };
+}

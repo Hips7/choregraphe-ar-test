@@ -30,11 +30,14 @@ await page.evaluate(() => { window.__arene.virtual = true; window.__arene.muted 
 await page.getByRole('button', { name: /Révéler/ }).click();
 const dbg = process.argv.includes('--dbg');
 if (dbg) {
-  await page.evaluate(() => { for (let i = 0; i < 222; i++) window.__arene.step(1 / 30); });       // t = 7,3 s
-  const names = await page.evaluate(() => window.__arene.fx.group.children.map((c, i) => i + ':' + c.type));
+  await page.evaluate((n) => { for (let i = 0; i < n; i++) window.__arene.step(1 / 30); }, Math.round(Number(flag('dbgt', '7.4')) * 30));
+  const L = () => [...window.__arene.fx.group.children, ...(window.__arene.atk ? window.__arene.atk.group.children : [])];
+  await page.exposeFunction('noop', () => 0);
+  await page.evaluate(`window.__L = ${L.toString()}`);
+  const names = await page.evaluate(() => window.__L().map((c, i) => i + ':' + c.type));
   console.log(names.join(' '));
   for (const i of [-1, ...names.keys()]) {
-    await page.evaluate((k) => { const A = window.__arene; A.fx.group.children.forEach((c, j) => { c.visible = k < 0 || j === k; }); for (const id of ['flash', 'manga', 'vignette', 'title', 'skip', 'mute']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; } A.fx.render(); return new Promise((r) => requestAnimationFrame(() => r())); }, i);
+    await page.evaluate((k) => { const A = window.__arene; window.__L().forEach((c, j) => { c.visible = k < 0 || j === k; }); for (const id of ['flash', 'manga', 'vignette', 'title', 'skip', 'mute']) { const e = document.getElementById(id); if (e) e.style.display = 'none'; } A.fx.render(); return new Promise((r) => requestAnimationFrame(() => r())); }, i);
     await page.screenshot({ path: `${out}/k${String(i + 1).padStart(2, '0')}-solo${i}.png` });
   }
   await b.close(); process.exit(0);

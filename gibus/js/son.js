@@ -84,6 +84,13 @@ export function charge(bus, g, t0, inten = 1, D = 7.1) {
 }
 
 // ---------- le choc, la foule, le carillon de la rareté ----------
+// le tir : souffle qui part (de l'aigu vers le grave, comme un rayon qui s'éloigne) + bourdon électrique du rayon pendant ~1 s
+export function fire(bus, g, t, inten = 1) {
+  const L = 0.5 + 0.12 * inten;
+  { const s = noiseSrc(bus, g, t, 0.6), f = filt(bus, 'bandpass', 3500, 1.2), v = gain(bus, 0); f.frequency.exponentialRampToValueAtTime(500, t + 0.45); adsr(v.gain, t, [[0, 0.0001], [0.02, 0.9 * L, 'l'], [0.5, 0.0001, 'e']]); s.connect(f); f.connect(v); plug(bus, g, v, 0.35); }
+  [0, 7].forEach((d) => { const o = osc(bus, 'sawtooth', 110, t, 1.4), f = filt(bus, 'lowpass', 2400, 2), v = gain(bus, 0); o.detune.value = d * 10; o.frequency.linearRampToValueAtTime(140, t + 1.2); f.frequency.exponentialRampToValueAtTime(700, t + 1.2); adsr(v.gain, t, [[0, 0.0001], [0.04, 0.22 * L, 'l'], [0.9, 0.18 * L, 'l'], [1.3, 0.0001, 'e']]); o.connect(softClip(bus, 2)).connect(f); f.connect(v); plug(bus, g, v, 0.3); });
+  { const o = osc(bus, 'square', 1800, t, 0.25), v = gain(bus, 0); o.frequency.exponentialRampToValueAtTime(300, t + 0.2); adsr(v.gain, t, [[0, 0.0001], [0.005, 0.12 * L, 'l'], [0.22, 0.0001, 'e']]); o.connect(v); plug(bus, g, v, 0.3); }
+}
 export function impact(bus, g, t, inten = 1) {
   const L = 0.55 + 0.15 * inten;                          // plus c'est rare, plus c'est fort
   // 1. coup grave : sinus qui plonge, saturé (pour qu'on l'entende aussi sur un petit haut-parleur) + « claque » dans le médium
@@ -121,8 +128,8 @@ export function reveal(bus, g, t, inten = 1, count = 1.3) {
 }
 
 // tout le spectacle d'un coup (pour le rendu hors-ligne de contrôle) ; sur le téléphone, charge / impact / reveal sont appelés séparément
-export function scheduleShow(bus, t0, inten = 1, { D = 7.1, flip = 0.7, count = 1.3 } = {}) {
+export function scheduleShow(bus, t0, inten = 1, { D = 7.1, hit = 0.35, flip = 1.25, count = 1.3 } = {}) {
   const g = makeGroup(bus, 0.55);
-  charge(bus, g, t0, inten, D); impact(bus, g, t0 + D, inten); reveal(bus, g, t0 + D + flip, inten, count);
+  charge(bus, g, t0, inten, D); fire(bus, g, t0 + D, inten); impact(bus, g, t0 + D + hit, inten); reveal(bus, g, t0 + D + flip, inten, count);
   return g;
 }

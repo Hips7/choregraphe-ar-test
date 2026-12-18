@@ -7,7 +7,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
-const NOISE = `
+export const NOISE = `
 float h31(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
 float vn(vec3 x){ vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(mix(h31(i), h31(i + vec3(1,0,0)), f.x), mix(h31(i + vec3(0,1,0)), h31(i + vec3(1,1,0)), f.x), f.y),
@@ -81,6 +81,7 @@ function makeRibbons(max) {
 
 export function makeEffets({ scene, camera, renderer, color, inten }) {
   const group = new THREE.Group(); scene.add(group);
+  const hit = new THREE.Group(); group.add(hit);          // tout ce qui explose au point d'impact (sur l'adversaire)
   const rgbA = [color.r * 1.2, color.g * 1.2, color.b * 1.2];                         // couleur de la rareté, très lumineuse
   const rgbW = [1.5, 1.5, 1.5];                                                       // cœur blanc
   const rar = 0.55 + 0.15 * inten;                                                    // plus c'est rare, plus tout est grand et brillant
@@ -103,7 +104,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
   // ----- anneaux d'onde de choc + fissures -----
   const ringTex = canvasTex(256, (g, n) => { const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.62, 'rgba(255,255,255,0)'); gr.addColorStop(0.86, 'rgba(255,255,255,1)'); gr.addColorStop(0.93, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, n, n); });
   const ringMat = () => new THREE.MeshBasicMaterial({ map: ringTex, color: new THREE.Color(rgbA[0], rgbA[1], rgbA[2]), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-  const rings = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), ringMat()); m.position.y = 0.02; m.visible = false; group.add(m); return m; });
+  const rings = [0, 1].map(() => { const m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), ringMat()); m.position.y = 0.02; m.visible = false; hit.add(m); return m; });
   const crackTex = canvasTex(512, (g, n) => {
     g.translate(n / 2, n / 2); g.lineCap = 'round'; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const branch = (x, y, a, len, w, depth) => {
@@ -116,10 +117,10 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     for (let i = 0; i < 16; i++) branch(0, 0, (i / 16) * Math.PI * 2 + rnd() * 0.3, n * (0.3 + rnd() * 0.18), 4.5, 0);
   });
   const cracks = new THREE.Mesh(new THREE.PlaneGeometry(6, 6).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: crackTex, color: new THREE.Color(rgbA[0], rgbA[1], rgbA[2]), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  cracks.position.y = 0.016; group.add(cracks);
+  cracks.position.y = 0.016; hit.add(cracks);
   // ----- éclat blanc au moment du choc -----
   const flareTex = canvasTex(128, (g, n) => { const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.2, 'rgba(255,255,255,.7)'); gr.addColorStop(0.5, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, n, n); });
-  const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex, color: new THREE.Color(rgbA[0], rgbA[1], rgbA[2]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false })); flare.position.set(0, 1.0, 0.2); group.add(flare);
+  const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex, color: new THREE.Color(rgbA[0], rgbA[1], rgbA[2]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false })); flare.position.set(0, 1.0, 0); hit.add(flare);
   // ----- éclairs -----
   const bolts = makeRibbons(900); group.add(bolts.mesh);
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -141,7 +142,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
   // ----- débris -----
   const DN = 40 + inten * 12;
   const debris = new THREE.InstancedMesh(new THREE.TetrahedronGeometry(0.06), new THREE.MeshStandardMaterial({ color: 0x3a4660, roughness: 0.7, emissive: color, emissiveIntensity: 0.25 }), DN);
-  debris.frustumCulled = false; debris.count = 0; group.add(debris);
+  debris.frustumCulled = false; debris.count = 0; hit.add(debris);
   const dp = Array.from({ length: DN }, () => ({ p: V(), v: V(), r: V(), s: 1 }));
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), SC = new THREE.Vector3();
   // ----- lignes de vitesse (manga) : image 2D par-dessus la scène, à l'impact -----
@@ -174,7 +175,8 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
 
   // ----- boucle -----
   function reset() { S.impactT = -1; S.flare = 0; bolts.clear(); bolts.flush(); debris.count = 0; for (const r of rings) r.visible = false; cracks.material.opacity = 0; lines.style.opacity = '0'; }
-  function impact() {
+  function impact(at) {
+    if (at) hit.position.set(at.x, 0, at.z);
     S.impactT = S.time; drawLines();
     rings.forEach((r, i) => { r.visible = true; r.userData.t0 = S.time + i * 0.16; });
     debris.count = DN;
@@ -189,14 +191,15 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     let p = on * (0.08 + 0.1 * inten) * (0.35 + 0.65 * s.gestP);
     p += s.charge * (0.45 + 0.12 * inten);
     if (after >= 0) p = (0.3 + 0.07 * inten) + Math.max(0, 1.0 - after * 1.3) * rar * 0.6;
+    if (s.firing) p *= 0.3;                               // pendant le tir la caméra est derrière l'avatar : l'aura ne doit pas boucher la vue
     auras.forEach((a, i) => { a.userData.u.uTime.value = T * (i ? 0.7 : 1); a.userData.u.uPow.value = p * a.userData.pow; a.scale.setScalar(1 + s.charge * 0.18 + (after >= 0 ? Math.max(0, 0.5 - after) * 0.8 : 0)); a.visible = on > 0 && p > 0.01; });
     // boule d'énergie
-    const oPow = after >= 0 ? Math.max(0, 1 - after * 10) : s.charge * 0.8;
+    const oPow = s.firing ? 0 : after >= 0 ? Math.max(0, 1 - after * 10) : s.charge * 0.8;
     orb.visible = oPow > 0.02; orbU.uTime.value = T; orbU.uPow.value = oPow;
     orb.position.set(0, 1.05, 0.35); orb.scale.setScalar(0.06 + 0.18 * s.charge * rar);
     // pilier
-    pilU.uTime.value = T; pilU.uPow.value = after >= 0 ? (0.35 + 0.12 * inten) * Math.max(0.2, 1.1 - after * 1.0) * (inten >= 2 ? 1 : 0.6) : s.charge * 0.25 * rar;
-    const pw = 1 + (after >= 0 ? Math.min(1, after * 4) * 0.45 * rar : s.charge * 0.1); pillar.scale.set(pw, 1, pw);
+    pilU.uTime.value = T; pilU.uPow.value = (s.firing ? 0.3 : 1) * (after >= 0 ? (0.35 + 0.12 * inten) * Math.max(0.2, 1.1 - after * 1.0) * (inten >= 2 ? 1 : 0.6) : s.charge * 0.25 * rar);
+    const pw = 1 + (after >= 0 ? Math.min(1, after * 4) * 0.45 * rar : s.charge * 0.1); pillar.scale.set(pw, 1, pw); pillar.position.x = after >= 0 ? hit.position.x : 0; pillar.position.z = after >= 0 ? hit.position.z : 0;
     // anneaux + fissures
     for (const r of rings) {
       if (!r.visible) continue;
@@ -212,16 +215,17 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     boltTimer -= dt;
     if (boltTimer <= 0) {
       boltTimer = 0.05; bolts.clear();
-      const calm = on && after < 0 ? s.charge : 0;
-      const n = after >= 0 && after < 0.9 ? 3 + inten : Math.round((calm * (1 + inten)) + (on && after < 0 ? s.gestP * 0.8 * (inten - 1) : 0) * (Math.random() < 0.5 ? 1 : 0));
+      const calm = on && after < 0 && !s.firing ? s.charge : 0;
+      const n = after >= 0 && after < 0.9 ? Math.ceil((3 + inten) * (s.firing ? 0.5 : 1)) : Math.round((calm * (1 + inten)) + (on && after < 0 ? s.gestP * 0.8 * (inten - 1) : 0) * (Math.random() < 0.5 ? 1 : 0));
       for (let i = 0; i < n; i++) {
         const big = after >= 0 && after < 0.9, a = Math.random() * Math.PI * 2;
         if (big && i % 2 === 0) {            // du sol vers le ciel
-          const from = V(Math.cos(a) * 0.4, 0.02, Math.sin(a) * 0.4), to = V(Math.cos(a) * (0.5 + Math.random() * 1.8), 2.2 + Math.random() * 3.2, Math.sin(a) * (0.5 + Math.random() * 1.8));
+          const hx = hit.position.x, hz = hit.position.z, from = V(hx + Math.cos(a) * 0.4, 0.02, hz + Math.sin(a) * 0.4), to = V(hx + Math.cos(a) * (0.5 + Math.random() * 1.8), 2.2 + Math.random() * 3.2, hz + Math.sin(a) * (0.5 + Math.random() * 1.8));
           bolt(from, to, 0.45, 12, 0.016 + 0.003 * inten);
         } else {
           const r0 = 0.18 + Math.random() * 0.2, y0 = 0.3 + Math.random() * 1.4, len = (big ? 1.6 : 0.5 + calm * 0.9) * (0.7 + Math.random() * 0.8) * rar * 1.2;
-          const from = V(Math.cos(a) * r0, y0, Math.sin(a) * r0), to = V(Math.cos(a) * (r0 + len), y0 + (Math.random() - 0.35) * len, Math.sin(a) * (r0 + len));
+          const ox = big ? hit.position.x : 0, oz = big ? hit.position.z : 0;          // pendant le choc, les éclairs jaillissent de l'adversaire
+          const from = V(ox + Math.cos(a) * r0, y0, oz + Math.sin(a) * r0), to = V(ox + Math.cos(a) * (r0 + len), y0 + (Math.random() - 0.35) * len, oz + Math.sin(a) * (r0 + len));
           bolt(from, to, 0.16 + len * 0.1, 8, 0.007 + (big ? 0.006 : calm * 0.004) + 0.001 * inten);
         }
       }
@@ -239,9 +243,9 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
       debris.instanceMatrix.needsUpdate = true;
       if (after > 2.7) debris.count = 0;
     }
-    lines.style.opacity = after >= 0 ? String(Math.max(0, 0.95 * (1 - after / 0.55))) : '0'; lines.style.transform = `scale(${1 + 0.18 * Math.min(1, Math.max(0, after) / 0.55)})`;
+    lines.style.opacity = after >= 0 ? String(Math.max(0, (s.firing ? 0.45 : 0.95) * (1 - after / 0.55))) : '0'; lines.style.transform = `scale(${1 + 0.18 * Math.min(1, Math.max(0, after) / 0.55)})`;
     // halo : discret dans l'arène, de plus en plus fort pendant la charge, énorme à l'impact
-    bloom.strength = 0.2 + Math.min(1, s.charge) * (0.15 + 0.05 * inten) + (after >= 0 ? Math.max(0, 1.0 - after * 2.5) * (0.18 + 0.06 * inten) : 0);
+    bloom.strength = (s.firing ? 0.7 : 1) * (0.2 + Math.min(1, s.charge) * (0.15 + 0.05 * inten) + (after >= 0 ? Math.max(0, 1.0 - after * 2.5) * (0.18 + 0.06 * inten) : 0));
   }
   function resize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   function render() { if (level >= 2) composer.render(); else renderer.render(scene, camera); }
