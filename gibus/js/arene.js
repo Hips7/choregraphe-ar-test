@@ -231,11 +231,14 @@ async function boot() {
 
   // ----- boucle -----
   const clock = new THREE.Clock(), hp0 = new THREE.Vector3();
+  let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
   function frame() {
     try {
-      const dt = A.virtual ? A.vdt : Math.min(clock.getDelta(), 0.1), now = clockNow();
+      const rawDt = A.virtual ? A.vdt : clock.getDelta(), dt = Math.min(rawDt, 0.1), now = clockNow();
+      // téléphone qui peine (moins de ~26 images/s sur 40 images pendant le spectacle) : on coupe le halo et on baisse la définition
+      if (!LOCAL && !A.virtual && A.phase === 'show' && fx.level >= 2) { perfAcc += rawDt; if (++perfN >= 40) { if (perfAcc / perfN > 0.038) { fx.setLevel(1); renderer.setPixelRatio(1); resize(); A.degraded = true; } perfAcc = 0; perfN = 0; } }
       const t = A.hold != null ? A.hold : A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done' ? ((now - t0) / 1000) * speed : 0;   // A.hold : image figée (contrôle visuel)
       A.t = t;
       // avancement du déroulé
