@@ -6,6 +6,7 @@ import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
 import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
 import { makeAttaque, DIST, TRAVEL } from './attaque.js';
+import { makePlanche } from './planche.js';
 import { makeBus, makeGroup, charge as sonCharge, fire as sonFire, impact as sonImpact, reveal as sonReveal } from './son.js';
 
 const $ = (id) => document.getElementById(id);
@@ -148,6 +149,15 @@ async function boot() {
   // aura, éclairs, boule d'énergie, pilier, onde de choc, débris, lignes de vitesse, halo : voir effets.js
   const fx = makeEffets({ scene, camera, renderer, color: rc, inten });
   const atk = makeAttaque({ scene, color: rc, inten }); A.atk = atk;
+  // effets dessinés (planches d'images animées) : aura derrière le joueur, puis explosion / onde de choc / foudre sur l'adversaire
+  const gold = inten >= 3, FX = new URL('./fx/', location.href).href;
+  const pl = {
+    aura: makePlanche({ url: FX + (gold ? 'aura-or.png' : 'aura-bleue.png'), cols: gold ? 6 : 7, rows: gold ? 6 : 7, frames: gold ? 36 : 48, fps: 24, size: 2.5 + 0.1 * inten, aspect: gold ? 0.92 : 0.886, color: rc, tint: gold ? 0 : (inten >= 2 ? 0.7 : 0.35), gain: 1.15, loop: true }),
+    boom: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 30, size: 2.8 + 0.25 * inten, aspect: 0.97, color: rc, tint: 0.55 }),
+    choc: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 3.4 + 0.3 * inten, aspect: 1.27, color: rc, tint: 0.4 }),
+    foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
+  };
+  for (const k in pl) scene.add(pl[k].mesh);
   A.fx = fx;
 
   // ----- avatar -----
@@ -248,7 +258,7 @@ async function boot() {
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
-  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
+  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
   let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
@@ -305,6 +315,14 @@ async function boot() {
       if (atk.opponent) atk.opponent.root.visible = atkOn;
       if (av && handNodes[0] && handNodes[1]) { handNodes[0].getWorldPosition(hp0); handNodes[1].getWorldPosition(hp1); hp0.add(hp1).multiplyScalar(0.5); hp0.z += 0.12; }
       atk.update(atkOn ? t - T_IMPACT : -1, hp0, now / 1000);
+      {                                                  // effets dessinés
+        const live = A.phase === 'show' || A.phase === 'reveal';
+        const aIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.3)) / (T_CHARGE + 0.3))), aOut = t > T_FLIP - 0.2 ? Math.max(0, 1 - (t - (T_FLIP - 0.2)) / 0.5) : 1;
+        if (live && t < T_FLIP + 0.3) pl.aura.show(t, aIn * aOut * 0.95, camera, hAura.set(0, 1.05, 0), 0.25); else pl.aura.hide();
+        const th = t - T_HIT, ap = atk.target;
+        if (live && th >= 0) { pl.boom.show(th, 0.85, camera, hFx.set(ap.x, ap.y - 0.05, ap.z), 0); pl.choc.show(th, 0.55, camera, hFx2.set(ap.x, ap.y, ap.z), 0); pl.foudre.show(th * 0.8, 0.7, camera, hFx3.set(ap.x, ap.y, ap.z), 0); }
+        else { pl.boom.hide(); pl.choc.hide(); pl.foudre.hide(); }
+      }
       cheer = Math.max(0, cheer - dt * 0.35); updateCrowd(now / 1000);
       // caméra : petit tour autour de l'octogone, un peu plus près à l'impact
       const orb = A.orbit != null ? A.orbit : Math.sin(t * 0.35) * 0.3;               // reste entre les deux poteaux de face (à ±22°)

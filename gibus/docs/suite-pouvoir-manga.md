@@ -79,3 +79,22 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
 - 18/12 15 h 29 — Philippe propose la vue DE PROFIL type Street Fighter (6 images de réf. SF2/SFV/SF6 : boule d'énergie bleue
   « hadouken », flamme orange, fond décor). Mon avis : oui, caméra de côté pendant l'attaque (le rayon/la boule traverse l'écran,
   pousser les mains vers le téléphone = vers l'adversaire). Question posée : écran en paysage pour le combat ?
+- 18/12 15 h 31 — Philippe : OK paysage ; « trouver comment faire beau sans être trop complexe ».
+- (en ligne, commit 88f41e8) combat de PROFIL : caméra glisse de face -> côté (x négatif) pendant la montée, distance adaptée à la largeur ;
+  boule d'énergie (attaque.js : sphère à shader + 2 volutes en spirale + traînée de 14 lueurs, TRAVEL 0,55 s, DIST 2,6 m) ;
+  grillage côté caméra masqué ; paysage : plein écran + verrouillage (Android) sinon message « Tourne ton téléphone » ; CSS paysage.
+  Vidéo : demo/combat-profil.mp4 (`node tests/video.mjs 600 <dossier> --paysage --avatar=fumiriya`). Tests + e2e en ligne verts.
+  Idées suivantes : décor derrière (rue/temple au lieu de l'octogone), pose de lancer à 2 mains, recul plus fort, arrêt sur image à l'impact.
+- 18/12 16 h 10 — Philippe : « le vrai travail = effets spéciaux ; personnage et mouvements OK ; ajouter un mouvement final qui fait apparaître
+  l'énergie des mains ; existe-t-il des catalogues libres ? ».
+  Recherche : ParticleFX Studio (particlefx.studio/effects/toon-anime, 68 effets anime, planche PNG alpha 48 images 30 fps, « usage commercial, pas de crédit »,
+  MAIS compte Google gratuit requis, 30 téléchargements/mois, redistribution dans une appli NON confirmée, /terms illisible).
+  Effets à prendre : anime-finisher-blast, anime-energy-blast, anime-charge-up, anime-power-up-aura, anime-lightning-strike, anime-hit-flash.
+  Autres (OpenGameArt CC0, itch cs5475 pixel) : pixel art, hors style. kenney.nl bloqué (403), packs govfx 404.
+  Question posée : Philippe crée le compte et joint les PNG ? Sinon continuer en effets codés.
+  À FAIRE de mon côté en attendant : geste final scripté (poussée des deux mains vers l'adversaire, énergie dans les mains) pendant T_CHARGE.
+- 18/12 16 h 30 — Navigateur intégré inaccessible à Philippe (fenêtre de l'appli non disponible) : il télécharge lui-même 8 effets ParticleFX
+  (liste envoyée) et les joint au fil. (en ligne, commit d1e9b17) GESTE FINAL automatique : arene.js poseFinal(u) = mains en arrière puis poussée
+  vers l'adversaire pendant T_CHARGE ; la boule d'énergie (fx.orb) suit le milieu des mains (s.orbAt). Vérifié en images (paysage).
+  À FAIRE à réception des PNG : lire taille/nb d'images, faire un composant « flipbook » (Sprite + texture atlas, additif, bloom) et le brancher :
+  charge-up / energy-blast dans les mains, finisher-blast = boule, hit-flash + impact-frame + hit-sparks à l'impact, power-up-aura autour du joueur, lightning-strike.
