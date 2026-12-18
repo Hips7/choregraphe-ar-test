@@ -171,6 +171,25 @@ async function boot() {
     for (let m = 0; m < 99; m++) tmp[m] = clip.data[i * 99 + m] * (1 - k) + clip.data[j * 99 + m] * k;
     av.update(tmp, dt);
   }
+  // geste final ajouté automatiquement après les mouvements enregistrés : les mains reculent vers la taille (l'énergie s'y rassemble),
+  // puis poussent d'un coup vers l'adversaire (+Z). u : 0 = dernier mouvement enregistré, 0,6 = mains en arrière, 1 = bras tendus.
+  function poseFinal(u, dt) {
+    const L = (clip.n - 1) * 99; for (let m = 0; m < 99; m++) tmp[m] = clip.data[L + m];
+    const P = (k) => [tmp[k * 3], tmp[k * 3 + 1], tmp[k * 3 + 2]], sy = (P(11)[1] + P(12)[1]) / 2, mix = (a, b, k) => a + (b - a) * k;
+    const wind = Math.min(1, u / 0.6), push = Math.min(1, Math.max(0, (u - 0.6) / 0.4)), pe = push * push * (3 - 2 * push), we = wind * wind * (3 - 2 * wind);
+    const target = (side, j) => {            // side : +1 gauche du joueur (x > 0), -1 droite ; j : 'elbow' | 'wrist'
+      const back = j === 'wrist' ? [side * 0.10, sy - 0.42, 0.02] : [side * 0.24, sy - 0.30, -0.10];
+      const fwd = j === 'wrist' ? [side * 0.07, sy - 0.12, 0.62] : [side * 0.15, sy - 0.20, 0.30];
+      return [0, 1, 2].map((a) => mix(back[a], fwd[a], pe));
+    };
+    for (const [side, el, wr, ix, pk, th] of [[1, 13, 15, 19, 17, 21], [-1, 14, 16, 20, 18, 22]]) {
+      for (const [k, j] of [[el, 'elbow'], [wr, 'wrist']]) { const t3 = target(side, j), c = P(k); for (let a = 0; a < 3; a++) tmp[k * 3 + a] = mix(c[a], t3[a], we); }
+      const w = P(wr); tmp[ix * 3] = w[0]; tmp[ix * 3 + 1] = w[1]; tmp[ix * 3 + 2] = w[2] + 0.09;          // la main prolonge l'avant-bras
+      tmp[pk * 3] = w[0]; tmp[pk * 3 + 1] = w[1] - 0.02; tmp[pk * 3 + 2] = w[2] + 0.07;
+      tmp[th * 3] = w[0] - side * 0.03; tmp[th * 3 + 1] = w[1] + 0.03; tmp[th * 3 + 2] = w[2] + 0.06;
+    }
+    av.update(tmp, dt);
+  }
 
   // ----- son : tout est programmé d'avance sur l'horloge audio (précis), voir son.js -----
   let ac = null, bus = null, showG = null;
@@ -229,7 +248,7 @@ async function boot() {
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
-  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3();
+  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
   let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
@@ -265,7 +284,8 @@ async function boot() {
       if (av) {
         const intro = Math.min(1, Math.max(0, t / T_INTRO));
         av.group.scale.setScalar(0.001 + 0.999 * (1 - Math.pow(1 - intro, 3)));
-        if (A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done') poseAt(A.phase === 'show' ? gest : T_REPLAY, dt);
+        if (A.phase === 'show' && t >= T_INTRO + T_REPLAY) poseFinal(Math.min(1, (t - T_INTRO - T_REPLAY) / T_CHARGE), dt);        // geste final : on pousse les mains vers l'adversaire
+        else if (A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done') poseAt(A.phase === 'show' ? gest : T_REPLAY, dt);
         // mains → traînées (seulement pendant le geste)
         if (A.phase === 'show' && t >= T_INTRO && t < T_INTRO + T_REPLAY + 0.2) {
           for (let i = 0; i < 2; i++) { const n = handNodes[i]; if (n) { n.getWorldPosition(hp0); pushTrail(i, hp0); } }
@@ -278,7 +298,8 @@ async function boot() {
       if (A.virtual && flipAt >= 0 && A.phase !== 'show') { const k = Math.min(1, (now - flipAt) / 1050); card.querySelector('.in').style.transform = `rotateY(${(1 - Math.pow(1 - k, 3)) * 180}deg)`; }
       // effets d'énergie (le flash blanc suit le temps des effets, pas une transition CSS : même rendu en capture vidéo)
       const chargeNow = A.phase === 'show' ? Math.min(1, Math.max(0, (t - T_INTRO - T_REPLAY) / T_CHARGE)) : 0;
-      fx.update({ charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)), firing: (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP }, A.hold != null ? 0 : dt);
+      if (av && handNodes[0] && handNodes[1]) { handNodes[0].getWorldPosition(hm); handNodes[1].getWorldPosition(hm2); hm.add(hm2).multiplyScalar(0.5); }
+      fx.update({ orbAt: hm, charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)), firing: (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP }, A.hold != null ? 0 : dt);
       // l'attaque : le rayon part des mains vers l'adversaire (qui n'est là que pendant l'attaque)
       const atkOn = (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP;
       if (atk.opponent) atk.opponent.root.visible = atkOn;

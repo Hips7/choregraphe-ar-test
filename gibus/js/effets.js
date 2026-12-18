@@ -198,7 +198,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     // boule d'énergie
     const oPow = s.firing ? 0 : after >= 0 ? Math.max(0, 1 - after * 10) : s.charge * 0.8;
     orb.visible = oPow > 0.02; orbU.uTime.value = T; orbU.uPow.value = oPow;
-    orb.position.set(0, 1.05, 0.35); orb.scale.setScalar(0.06 + 0.18 * s.charge * rar);
+    if (s.orbAt) orb.position.copy(s.orbAt); else orb.position.set(0, 1.05, 0.35); orb.scale.setScalar(0.06 + 0.18 * s.charge * rar);
     // pilier
     pilU.uTime.value = T; pilU.uPow.value = 0.5 * (s.firing ? 0.3 : 1) * (after >= 0 ? (0.35 + 0.12 * inten) * Math.max(0.2, 1.1 - after * 1.0) * (inten >= 2 ? 1 : 0.6) : 0);                       // pas de pilier pendant la montée : il voilait toute l'image
     const pw = 1 + (after >= 0 ? Math.min(1, after * 4) * 0.45 * rar : s.charge * 0.1); pillar.scale.set(pw, 1, pw); pillar.position.x = after >= 0 ? hit.position.x : 0; pillar.position.z = after >= 0 ? hit.position.z : 0;
