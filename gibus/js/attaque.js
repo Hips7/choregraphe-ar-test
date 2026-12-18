@@ -32,7 +32,7 @@ void main(){
   gl_FragColor = vec4(c, a * uPow);
 }`;
 
-export function makeAttaque({ scene, color, inten }) {
+export function makeAttaque({ scene, color, inten, projectile = true }) {
   const group = new THREE.Group(); scene.add(group);
   const r = 0.05 + 0.02 * inten;                     // rayon du faisceau (plus large si plus rare)
   const target = new THREE.Vector3(0, 1.05, DIST);
@@ -111,6 +111,7 @@ export function makeAttaque({ scene, color, inten }) {
     muzzle.position.copy(from); muzzle.scale.setScalar((0.35 + 0.08 * inten) * (1 + 0.15 * Math.sin(T * 40)) * fade); muzzle.material.opacity = fade;
     head.position.copy(from).addScaledVector(dir, grow); head.scale.setScalar((e < TRAVEL ? 0.45 + 0.06 * inten : 0.6 + 0.12 * inten) * fade); head.material.opacity = fade;
     light.position.copy(e < TRAVEL ? from.clone().addScaledVector(dir, grow) : target); light.intensity = 6 * fade;
+    if (!projectile) { beam.visible = muzzle.visible = ball.visible = sw1.visible = sw2.visible = false; trail.forEach((t) => { t.visible = false; }); }   // projectile dessiné ailleurs (planche d'images)
   }
   return { group, target, update, setOpponent, get opponent() { return opp; } };
 }

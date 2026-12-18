@@ -148,12 +148,13 @@ async function boot() {
   const sparkSeed = Array.from({ length: SP }, (_, i) => ({ a: i * 2.399, r: 0.35 + (i % 7) * 0.07, sp: 0.4 + (i % 5) * 0.18, ph: (i * 0.37) % 1 }));
   // aura, éclairs, boule d'énergie, pilier, onde de choc, débris, lignes de vitesse, halo : voir effets.js
   const fx = makeEffets({ scene, camera, renderer, color: rc, inten });
-  const atk = makeAttaque({ scene, color: rc, inten }); A.atk = atk;
+  const atk = makeAttaque({ scene, color: rc, inten, projectile: false }); A.atk = atk;
   // effets dessinés (planches d'images animées) : aura derrière le joueur, puis explosion / onde de choc / foudre sur l'adversaire
   const gold = inten >= 3, FX = new URL('./fx/', location.href).href;
   const pl = {
     aura: makePlanche({ url: FX + (gold ? 'aura-or.png' : 'aura-bleue.png'), cols: gold ? 6 : 7, rows: gold ? 6 : 7, frames: gold ? 36 : 48, fps: 24, size: 2.5 + 0.1 * inten, aspect: gold ? 0.92 : 0.886, color: rc, tint: gold ? 0 : (inten >= 2 ? 0.7 : 0.35), gain: 1.15, loop: true }),
     boom: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 30, size: 2.8 + 0.25 * inten, aspect: 0.97, color: rc, tint: 0.55 }),
+    tir: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 1.5 + 0.15 * inten, aspect: 1.27, color: rc, tint: 0.4, gain: 1.6 }),   // l'onde qui part des mains et file vers l'adversaire
     choc: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 3.4 + 0.3 * inten, aspect: 1.27, color: rc, tint: 0.4 }),
     foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
   };
@@ -258,7 +259,7 @@ async function boot() {
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
-  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
+  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hFx4 = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
   let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
@@ -319,7 +320,8 @@ async function boot() {
         const live = A.phase === 'show' || A.phase === 'reveal';
         const aIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.3)) / (T_CHARGE + 0.3))), aOut = t > T_FLIP - 0.2 ? Math.max(0, 1 - (t - (T_FLIP - 0.2)) / 0.5) : 1;
         if (live && t < T_FLIP + 0.3) pl.aura.show(t, aIn * aOut * 0.95, camera, hAura.set(0, 1.05, 0), 0.25); else pl.aura.hide();
-        const th = t - T_HIT, ap = atk.target;
+        const th = t - T_HIT, ap = atk.target, e = t - T_IMPACT;
+        if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }   // reste dans les images les plus vives pendant tout le trajet, grossit en approchant else pl.tir.hide();
         if (live && th >= 0) { pl.boom.show(th, 0.85, camera, hFx.set(ap.x, ap.y - 0.05, ap.z), 0); pl.choc.show(th, 0.55, camera, hFx2.set(ap.x, ap.y, ap.z), 0); pl.foudre.show(th * 0.8, 0.7, camera, hFx3.set(ap.x, ap.y, ap.z), 0); }
         else { pl.boom.hide(); pl.choc.hide(); pl.foudre.hide(); }
       }
@@ -366,6 +368,13 @@ async function boot() {
     return { lit: lit / (px.length / 16), colors: seen.size };
   };
   // pour les tests : à l'instant sec, les directions des membres demandées par le geste (clip) et celles réellement dessinées par l'avatar
+  // hauteur (cm) du pied le plus bas à chaque instant du geste, avec la vraie cadence (60 images/s) : doit rester ~constante (pas de petits bonds)
+  A.pieds = (dur = T_REPLAY) => {
+    av.group.scale.setScalar(1); const h = av.vrm.humanoid, out = [], P = new THREE.Vector3();
+    for (let s = 0; s <= dur; s += 1 / 60) { poseAt(s, 1 / 60); scene.updateMatrixWorld(true);
+      out.push(Math.min(...['leftFoot', 'rightFoot', 'leftToes', 'rightToes'].filter((n) => h.getRawBoneNode(n)).map((n) => h.getRawBoneNode(n).getWorldPosition(P).y)) * 100); }
+    return out;
+  };
   A.fidelite = (sec) => {
     av.group.scale.setScalar(1); poseAt(sec, 1); scene.updateMatrixWorld(true);
     const h = av.vrm.humanoid, B = (n) => h.getRawBoneNode(n).getWorldPosition(new THREE.Vector3());

@@ -10,7 +10,8 @@ const gltfLoader = new GLTFLoader();
 gltfLoader.register((parser) => new VRMLoaderPlugin(parser));
 const BONE_NAMES = ['hips', 'spine', 'chest', 'upperChest', 'neck', 'head',
   'leftUpperArm', 'leftLowerArm', 'leftHand', 'rightUpperArm', 'rightLowerArm', 'rightHand',
-  'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes'];
+  'leftUpperLeg', 'leftLowerLeg', 'leftFoot', 'leftToes', 'rightUpperLeg', 'rightLowerLeg', 'rightFoot', 'rightToes',
+  'leftShoulder', 'rightShoulder', 'leftMiddleProximal', 'rightMiddleProximal'];
 
 export async function loadVRM(url, onProgress) {
   const gltf = await gltfLoader.loadAsync(url, onProgress);
@@ -31,6 +32,7 @@ export function makeAvatar(vrm, clip) {
   for (const n of BONE_NAMES) { node[n] = hum.getNormalizedBoneNode(n); if (node[n]) restPos[n] = node[n].getWorldPosition(new THREE.Vector3()); }
   const restDir = (a, b) => restPos[b].clone().sub(restPos[a]).normalize();
   const hipsRestY = restPos.hips.y;
+  const soles = ['leftFoot', 'rightFoot', 'leftToes', 'rightToes'].filter((n) => node[n]), restSole = soles.length ? Math.min(...soles.map((n) => restPos[n].y)) : 0;
   const mids = ['spine', 'chest', 'upperChest'].filter(n => node[n]);
 
   const pivot = new THREE.Group(); pivot.add(vrm.scene);
@@ -52,6 +54,7 @@ export function makeAvatar(vrm, clip) {
   const X = new THREE.Vector3(), Y = new THREE.Vector3(), Z = new THREE.Vector3(), T = new THREE.Vector3();
   const M = new THREE.Matrix4(), I = new THREE.Quaternion();
   const Qh = new THREE.Quaternion(), Qc = new THREE.Quaternion(), Qhead = new THREE.Quaternion();
+  const Sq = new THREE.Quaternion(), H = new THREE.Vector3(), F = new THREE.Vector3();
   const Dq = new THREE.Quaternion(), Tq = new THREE.Quaternion(), Wq = new THREE.Quaternion(), Rq = new THREE.Quaternion();
   let first = true;
   let refHipY = 0.9;   // hauteur moyenne des hanches dans le geste = hauteur de repos de l'avatar
@@ -101,12 +104,18 @@ export function makeAvatar(vrm, clip) {
     Dq.copy(Qc).invert().multiply(Qhead);
     if (node.neck) { Tq.copy(I.identity()).slerp(Dq, 0.5); setQ('neck', Tq); setQ('head', Tq); } else setQ('head', Dq);
     // bras
-    for (const [s, sh, el, wr] of [['left', 11, 13, 15], ['right', 12, 14, 16]]) {
+    for (const [s, sh, el, wr, ix, pk] of [['left', 11, 13, 15, 19, 17], ['right', 12, 14, 16, 20, 18]]) {
       T.subVectors(L[el], L[sh]).normalize();
-      aim(s + 'UpperArm', s + 'LowerArm', T, Qc, Wq);
+      // clavicule : suit un quart du mouvement du bras (épaules qui montent quand on lève les bras : moins « bout de bois »)
+      let parW = Qc;
+      if (node[s + 'Shoulder']) { const d0 = restDir(s + 'Shoulder', s + 'UpperArm').applyQuaternion(Qc); d0.lerp(T, 0.25).normalize(); aim(s + 'Shoulder', s + 'UpperArm', d0, Qc, Sq); parW = Sq.clone(); }
+      aim(s + 'UpperArm', s + 'LowerArm', T, parW, Wq);
       const upW = Wq.clone();
       T.subVectors(L[wr], L[el]).normalize();
       aim(s + 'LowerArm', s + 'Hand', T, upW, Rq);
+      // main : prolonge l'avant-bras, pliée vers le milieu index/auriculaire (à 60 % : ces points sont bruités)
+      const mid = s + 'MiddleProximal';
+      if (node[mid]) { const lo = Rq.clone(); H.addVectors(L[ix], L[pk]).multiplyScalar(0.5).sub(L[wr]).normalize(); H.lerp(T, 0.4).normalize(); aim(s + 'Hand', mid, H, lo, Wq); }
     }
     // jambes
     for (const [s, hp, kn, an, toe] of [['left', 23, 25, 27, 31], ['right', 24, 26, 28, 32]]) {
@@ -126,8 +135,16 @@ export function makeAvatar(vrm, clip) {
     // position du bassin : montée / descente proportionnelles à la taille de l'avatar
     const k = hipsRestY / refHipY;
     node.hips.position.set(hipMid.x * k, Math.max(hipMid.y * k, 0.05), hipMid.z * k);
-    first = false;
-    hum.update();
+    // pieds au sol : la hauteur du bassin estimée par la caméra varie d'une image à l'autre (petits bonds parasites) ;
+    // on recale le corps pour que le pied le plus bas touche toujours le sol, comme au repos
+    if (soles.length) {
+      vrm.scene.updateMatrixWorld(true);
+      let lo = Infinity; for (const n of soles) { node[n].getWorldPosition(F); vrm.scene.worldToLocal(F); lo = Math.min(lo, F.y); }
+      node.hips.position.y += restSole - lo;
+    }
+    const wasFirst = first; first = false;
+    vrm.update(Math.min(Math.max(dt, 1 / 120), 1 / 20));   // os + cheveux / vêtements souples (ressorts du modèle)
+    if (wasFirst && vrm.springBoneManager) { vrm.springBoneManager.reset(); }
   }
   return { group, update, vrm, dispose() { VRMUtils.deepDispose(vrm.scene); } };
 }

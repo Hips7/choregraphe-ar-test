@@ -98,3 +98,12 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
   vers l'adversaire pendant T_CHARGE ; la boule d'énergie (fx.orb) suit le milieu des mains (s.orbAt). Vérifié en images (paysage).
   À FAIRE à réception des PNG : lire taille/nb d'images, faire un composant « flipbook » (Sprite + texture atlas, additif, bloom) et le brancher :
   charge-up / energy-blast dans les mains, finisher-blast = boule, hit-flash + impact-frame + hit-sparks à l'impact, power-up-aura autour du joueur, lightning-strike.
+- 18/12 17 h — (en ligne, commit ab5ee8d) EFFETS DESSINÉS ParticleFX (9 planches dans Bureau/pouvoir, 5 retenues, allégées par tools/fabriquer-atlas.py -> gibus/fx/*.png, 4,5 Mo) :
+  js/planche.js (plan face caméra, shader grille d'images, fondu entre images, recoloration par rareté) ; arene.js : aura (or si rareté>=3, sinon bleue) derrière le joueur
+  pendant la montée et le tir, explosion-dôme + onde de choc + foudre sur l'adversaire à T_HIT. Vidéo : demo/combat-effets-dessines.mp4.
+  RISQUE À SIGNALER : fichiers publics sur GitHub Pages ; la page ParticleFX dit « usage commercial, pas de crédit » mais la redistribution des fichiers bruts n'est pas confirmée.
+  Pas de projectile dans les 9 planches : la boule reste codée. Idées : abonnement 7 $ (300 effets) si Philippe veut plus ; flash d'impact inversé, lignes de vitesse.
+- 18/12 17 h 15 — Retours Philippe : corps raide « bout de bois », petits bonds, rayon moche -> remplacer par son effet one-inch-punch.
+  FAIT : avatar.js -> pieds recalés au sol chaque image (test tests/pieds.mjs : 10,6 cm de bonds avant, 0 après), vrm.update (ressorts cheveux/vêtements,
+  reset 1re image), clavicules (25 % du bras), mains vers index/auriculaire ; attaque.js option projectile:false ; arene.js planche « tir » (choc.png)
+  qui file des mains à l'adversaire (images vives 0,1→0,32 s, grossit). Le geste de Philippe lui-même est raide : pas corrigeable sans inventer du mouvement.
