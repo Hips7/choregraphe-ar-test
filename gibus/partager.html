@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Partager mon geste</title>
+<style>body{font:17px/1.4 system-ui,sans-serif;background:#0b1020;color:#eaf0ff;margin:0;padding:24px}button{font:inherit;font-weight:700;padding:16px 22px;border-radius:14px;border:0;background:#2fd4ff;color:#04121a;width:100%;margin:14px 0}p{opacity:.85}</style></head>
+<body><h1>Partager mon geste</h1>
+<p>Cette page enregistre dans un fichier le squelette de ton dernier geste (des points, jamais ton image ni ta voix). Rien n'est envoyé : tu choisis toi-même où le mettre.</p>
+<button id="b">Enregistrer le fichier « mon-geste.json »</button><p id="m"></p>
+<script>
+document.getElementById('b').onclick = () => {
+  const raw = localStorage.getItem('gibus.geste-3d.v1'), m = document.getElementById('m');
+  if (!raw) { m.textContent = 'Aucun geste enregistré sur ce téléphone : filme d\u2019abord ton geste.'; return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([raw], { type: 'application/json' })); a.download = 'mon-geste.json'; a.click();
+  m.textContent = 'Fichier enregistré (' + Math.round(raw.length / 1024) + ' Ko) : il est dans « Téléchargements ». Joins-le au message dans le fil.';
+};
+</script></body></html>
