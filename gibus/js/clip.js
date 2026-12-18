@@ -11,14 +11,15 @@ const SMOOTH = [1, 2, 3, 2, 1];
 // Sens des axes des points « monde » : on ne le suppose pas, on le lit sur le corps du joueur, qui fait face à la caméra.
 //  - profondeur : le nez est devant les oreilles et les pointes de pied devant les talons. Convention MediaPipe : petit Z = proche de la caméra.
 //    Si la mesure dit l'inverse (nettement), on inverse Z. Sans indice clair (< 3 cm), on garde la convention MediaPipe.
-//  - gauche/droite : l'épaule gauche du joueur est à droite de l'image (flux non miroir) ; on compare avec les points « image » (lm) s'ils sont fournis.
+//  - gauche/droite : dans le repère three.js (Y en haut, Z vers la caméra), une personne qui fait face à la caméra a forcément
+//    l'épaule gauche (point 11) du côté +X. On l'impose, quel que soit le sens de X des points monde (et même si l'image est en miroir).
 function axisSigns(ok) {
   let dz = 0, nz = 0, dx = 0, nx = 0;
   for (const f of ok) {
     const w = f.w;
     const face = w[0].z - (w[7].z + w[8].z) / 2, foot = (w[31].z + w[32].z) / 2 - (w[29].z + w[30].z) / 2;
     if (Number.isFinite(face + foot)) { dz += face + foot; nz++; }
-    if (f.lm && f.lm.length >= NL) { const a = (w[11].x - w[12].x) * (f.lm[11].x - f.lm[12].x); if (Number.isFinite(a)) { dx += a; nx++; } }
+    const a = w[11].x - w[12].x; if (Number.isFinite(a)) { dx += a; nx++; }
   }
   return { fz: nz && dz / nz > 0.03 ? -1 : 1, fx: nx && dx / nx < 0 ? -1 : 1 };
 }

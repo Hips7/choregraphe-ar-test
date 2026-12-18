@@ -105,7 +105,7 @@ test('clip : sans indice de profondeur (tout à plat), on garde la convention Me
   assert.ok(zOf(c, 10, 15) > 0.3, 'main vers la caméra = +Z');
 });
 
-test('clip : gauche / droite lus sur l\'image : l\'épaule gauche du joueur (à droite de l\'image) finit à +X', () => {
+test('clip : gauche / droite : l\'épaule gauche du joueur finit toujours à +X (il fait face à la caméra)', () => {
   const lm = Array.from({ length: 33 }, () => ({ x: 0.5, y: 0.5, z: 0 })); lm[11] = { x: 0.6, y: 0.4, z: 0 }; lm[12] = { x: 0.4, y: 0.4, z: 0 };
   for (const flipX of [1, -1]) {
     const frames = seq(() => { const w = facing(-1); w.forEach((p) => { p.x *= flipX; }); return w; }).map((f) => ({ ...f, lm }));

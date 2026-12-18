@@ -39,7 +39,7 @@ if (dbg) {
   }
   await b.close(); process.exit(0);
 }
-const FPS = 30, END = 10.6, keys = [3.0, 6.6, 7.1, 7.2, 7.3, 7.45, 7.7, 8.1, 8.6, 10.4];
+const FPS = 30, END = 10.6, keys = (flag('keys', '') ? flag('keys', '').split(',').map(Number) : [3.0, 6.6, 7.1, 7.2, 7.3, 7.45, 7.7, 8.1, 8.6, 10.4]);
 let n = 0, nextKey = 0;
 const t0 = Date.now();
 for (let f = 0; f / FPS <= END; f++) {

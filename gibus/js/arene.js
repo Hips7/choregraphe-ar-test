@@ -165,8 +165,9 @@ async function boot() {
     const prof = [[hr * 1.9, 0], [hr * 1.9, hh * 0.04], [hr * 1.0, hh * 0.08], [hr * 0.98, hh * 0.1], [hr * 0.7, hh * 0.5], [hr * 0.4, hh * 0.8], [hr * 0.08, hh * 1.0]].map(([x, y]) => new THREE.Vector2(x, y));
     const body = new THREE.Mesh(new THREE.LatheGeometry(prof, 28), new THREE.MeshStandardMaterial({ color: 0x2a1f6b, roughness: 0.6, side: THREE.DoubleSide }));
     const band = new THREE.Mesh(new THREE.CylinderGeometry(hr * 1.02, hr * 1.02, hh * 0.1, 28, 1, true), new THREE.MeshStandardMaterial({ color: rc, emissive: rc, emissiveIntensity: 0.9, side: THREE.DoubleSide })); band.position.y = hh * 0.15;
-    const star = new THREE.Mesh(new THREE.OctahedronGeometry(hr * 0.22), new THREE.MeshBasicMaterial({ color: 0xffe27a })); star.position.set(0, hh * 0.45, hr * 0.78);
-    hat.add(body, band, star); hat.position.set(0, (box.max.y - hp.y) - hh * 0.22, 0.0); hat.rotation.x = -0.12;
+    const star = new THREE.Mesh(new THREE.OctahedronGeometry(hr * 0.22), new THREE.MeshBasicMaterial({ color: 0xffe27a })); const fz = vrm.meta && vrm.meta.metaVersion === '0' ? -1 : 1;           // VRM 0.x : l'avant de la tête est vers -Z
+    star.position.set(0, hh * 0.45, fz * hr * 0.78);
+    hat.add(body, band, star); hat.position.set(0, (box.max.y - hp.y) - hh * 0.06, 0.0); hat.rotation.x = -0.12 * fz;      // posé sur le haut du crâne, sans cacher les yeux
     head.add(hat);
     handNodes = [vrm.humanoid.getNormalizedBoneNode('leftHand'), vrm.humanoid.getNormalizedBoneNode('rightHand')];
     try { localStorage.setItem(AVATAR_KEY, def.id); } catch (e) { /* mémoire pleine : l'avatar ne sera juste pas retenu */ }
