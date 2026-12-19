@@ -122,7 +122,7 @@ export function makeEffets({ scene, camera, renderer, color, inten, sobre = fals
   const flareTex = canvasTex(128, (g, n) => { const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.2, 'rgba(255,255,255,.7)'); gr.addColorStop(0.5, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, n, n); });
   const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: flareTex, color: new THREE.Color(rgbA[0], rgbA[1], rgbA[2]), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false })); flare.position.set(0, 1.0, 0); hit.add(flare);
   // ----- éclairs -----
-  const bolts = makeRibbons(900); group.add(bolts.mesh);
+  const bolts = makeRibbons(900); group.add(bolts.mesh); bolts.mesh.material.depthTest = false; bolts.mesh.renderOrder = 7;   // les éclairs ne sont jamais cachés par le corps qu'ils frappent
   const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
   const camP = new THREE.Vector3();
   function bolt(from, to, jitter, segs, width, depth = 0) {
@@ -230,6 +230,12 @@ export function makeEffets({ scene, camera, renderer, color, inten, sobre = fals
           const ox = big ? hit.position.x : 0, oz = big ? hit.position.z : 0;          // pendant le choc, les éclairs jaillissent de l'adversaire
           const from = V(ox + Math.cos(a) * r0, y0, oz + Math.sin(a) * r0), to = V(ox + Math.cos(a) * (r0 + len), y0 + (Math.random() - 0.35) * len, oz + Math.sin(a) * (r0 + len));
           bolt(from, to, 0.16 + len * 0.1, 8, 0.007 + (big ? 0.006 : calm * 0.004) + 0.001 * inten);
+        }
+      }
+      if (s.zap) {                                            // éclairs qui courent sur le corps touché : du ciel jusqu'aux pieds, et jusqu'aux mains
+        for (const ch of s.zap) {
+          if (ch.length < 2) continue;
+          for (let i = 0; i < ch.length - 1; i++) bolt(ch[i], ch[i + 1], 0.06 + 0.02 * inten, 5, 0.012 + 0.002 * inten, 1);
         }
       }
       bolts.flush();

@@ -105,6 +105,14 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     opp.vrm.humanoid.update();                                          // recopie la pose sur les vrais os (sinon seul le corps entier bouge)
   }
   const side0 = (s) => s;
+  // points du corps de l'adversaire (en monde) pour les éclairs qui courent dessus : tronc et jambes depuis le ciel, puis chaque bras
+  const bp = (n) => { const b = opp && opp.vrm.humanoid.getNormalizedBoneNode(n); return b ? b.getWorldPosition(new THREE.Vector3()) : null; };
+  function bodyChains() {
+    if (!opp) return [];
+    const head = bp('head'), chest = bp('chest') || bp('spine'), hips = bp('hips'), kl = bp('leftLowerLeg'), kr = bp('rightLowerLeg'), fl = bp('leftFoot'), fr = bp('rightFoot'), hl = bp('leftHand'), hr = bp('rightHand'), el = bp('leftLowerArm'), er = bp('rightLowerArm');
+    const sky = head ? head.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 2.2, (Math.random() - 0.5) * 0.4)) : null;
+    return [[sky, head, chest, hips, kl, fl], [chest, el, hl], [chest, er, hr], [hips, kr, fr]].map((c) => c.filter(Boolean));
+  }
   const from = new THREE.Vector3(), dir = new THREE.Vector3();
   // e = secondes depuis le tir (-1 avant) ; hands = point de départ (milieu des mains) ; T = temps
   function update(e, hands, T, force = 0.5) {
@@ -113,7 +121,7 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     ball.visible = sw1.visible = sw2.visible = on && e < TRAVEL + 0.05; trail.forEach((t) => { t.visible = ball.visible; });
     if (opp) {
       react(e - TRAVEL, force);
-      const flash = e >= TRAVEL ? Math.max(0, 1 - (e - TRAVEL) * 1.5) : 0;
+      const flash = e >= TRAVEL ? 1.6 * Math.exp(-(e - TRAVEL) * 2.4) + 0.25 * Math.max(0, Math.sin((e - TRAVEL) * 40)) * Math.exp(-(e - TRAVEL) * 1.5) : 0;   // le corps s'illumine de la couleur du pouvoir et crépite
       for (const m of oppMats) m.emissive.setRGB(0.05 + color.r * 0.7 * flash, 0.02 + color.g * 0.7 * flash, 0.09 + color.b * 0.7 * flash);
     }
     if (!on) { light.intensity = 0; return; }
@@ -136,5 +144,5 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     light.position.copy(e < TRAVEL ? from.clone().addScaledVector(dir, grow) : target); light.intensity = 6 * fade;
     if (!projectile) { beam.visible = muzzle.visible = ball.visible = sw1.visible = sw2.visible = false; }   // projectile dessiné ailleurs (planche) : on garde seulement la traînée lumineuse derrière lui   // projectile dessiné ailleurs (planche d'images)
   }
-  return { group, target, update, setOpponent, get opponent() { return opp; } };
+  return { group, target, update, setOpponent, bodyChains, get opponent() { return opp; } };
 }

@@ -370,7 +370,7 @@ async function boot() {
       // effets d'énergie (le flash blanc suit le temps des effets, pas une transition CSS : même rendu en capture vidéo)
       const chargeNow = A.phase === 'show' ? Math.min(1, Math.max(0, (t - T_INTRO - T_REPLAY) / T_CHARGE)) : 0;
       if (av && handNodes[0] && handNodes[1]) { handNodes[0].getWorldPosition(hm); handNodes[1].getWorldPosition(hm2); hm.add(hm2).multiplyScalar(0.5); }
-      fx.update({ orbAt: hm, charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)), firing: (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP }, A.hold != null ? 0 : dt);
+      fx.update({ orbAt: hm, charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)), firing: (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP, zap: ST.zap && fx.after >= 0 && fx.after < 0.65 && Math.random() < 1 - fx.after / 0.8 ? atk.bodyChains() : null }, A.hold != null ? 0 : dt);
       // l'attaque : le rayon part des mains vers l'adversaire (qui n'est là que pendant l'attaque)
       const atkOn = (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP;
       if (atk.opponent) atk.opponent.root.visible = atkOn;
