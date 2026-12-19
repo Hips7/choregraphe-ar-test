@@ -71,7 +71,11 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     // VRM 0.x regarde vers -Z : il fait déjà face au joueur ; VRM 1.0 regarde vers +Z : on le retourne
     if (!(vrm.meta && vrm.meta.metaVersion === '0')) root.rotation.y = Math.PI;
     oppMats = [];
-    vrm.scene.traverse((o) => { if (o.isMesh) { const m = new THREE.MeshStandardMaterial({ color: 0x241a3c, roughness: 0.45, metalness: 0.35, emissive: new THREE.Color(0x0c0618) }); o.material = m; oppMats.push(m); o.frustumCulled = false; } });
+    vrm.scene.traverse((o) => { if (o.isMesh) { const m = new THREE.MeshStandardMaterial({ color: 0x241a3c, roughness: 0.45, metalness: 0.35, emissive: new THREE.Color(0x0c0618) }); m.onBeforeCompile = (sh) => {   // liseré lumineux sur les contours : le corps a du volume au lieu d'une silhouette plate
+        sh.uniforms.uRim = rimU; sh.uniforms.uRimK = rimK;
+        sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uRim * uRimK * pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.2);');
+      };
+      o.material = m; oppMats.push(m); o.frustumCulled = false; } });
     const h = vrm.humanoid, side = vrm.meta && vrm.meta.metaVersion === '0' ? 1 : -1;
     const rot = (n, x, y, z) => { const b = h.getNormalizedBoneNode(n); if (b) b.rotation.set(x, y, z); };
     rot('leftUpperArm', 0, 0, 1.15 * side); rot('rightUpperArm', 0, 0, -1.15 * side);       // bras le long du corps, en garde
@@ -113,6 +117,7 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     const sky = head ? head.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 2.2, (Math.random() - 0.5) * 0.4)) : null;
     return [[sky, head, chest, hips, kl, fl], [chest, el, hl], [chest, er, hr], [hips, kr, fr]].map((c) => c.filter(Boolean));
   }
+  const rimU = { value: new THREE.Color(0x8866ff) }, rimK = { value: 0.8 };
   const from = new THREE.Vector3(), dir = new THREE.Vector3();
   // e = secondes depuis le tir (-1 avant) ; hands = point de départ (milieu des mains) ; T = temps
   function update(e, hands, T, force = 0.5) {
@@ -122,6 +127,7 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     if (opp) {
       react(e - TRAVEL, force);
       const flash = e >= TRAVEL ? 1.6 * Math.exp(-(e - TRAVEL) * 2.4) + 0.25 * Math.max(0, Math.sin((e - TRAVEL) * 40)) * Math.exp(-(e - TRAVEL) * 1.5) : 0;   // le corps s'illumine de la couleur du pouvoir et crépite
+      rimU.value.copy(color); rimK.value = 0.9 + 1.2 * flash;
       for (const m of oppMats) m.emissive.setRGB(0.05 + color.r * 0.7 * flash, 0.02 + color.g * 0.7 * flash, 0.09 + color.b * 0.7 * flash);
     }
     if (!on) { light.intensity = 0; return; }

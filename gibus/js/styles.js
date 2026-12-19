@@ -24,10 +24,10 @@ export const STYLES = {
     dome: { ...P.explosion, ...BULLE, size: 2.7, tint: 0.55, gain: 1.15, loop: true, loopFrom: 8, loopTo: 24, fps: 24, dy: -0.2 },
     tir: { ...P.choc, size: 1.5, grand: 0.15, tint: 0.4, gain: 1.6, t0: 0.1, v: 0.4 },
     impact: [
-      { devant: true, ...P.explosion, ...BULLE, size: 2.3, grand: 0.2, tint: 0.55, alpha: 0.45, fade: 0.5, dy: -0.05 },
-      { devant: true, ...P.choc, size: 3.4, grand: 0.3, tint: 0.4, alpha: 0.55, fade: 0.9 },
+      { devant: true, ...P.explosion, ...BULLE, size: 2.3, grand: 0.2, tint: 0.7, alpha: 0.25, fade: 0.35, dy: -0.05 },
+      { devant: true, ...P.choc, size: 3.0, grand: 0.2, tint: 0.5, alpha: 0.4, fade: 0.6 },
       { devant: true, ...P.foudre, size: 2.4, grand: 0.2, tint: 0.5, alpha: 0.7, v: 0.8, fade: 0.9 },
-      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.3, fade: 0.55, dy: -0.05 },
+      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.22, fade: 0.3, dy: -0.05 },
     ],
   },
   // rose poudré et blanc : une tempête de pétales tourne derrière la carte, le tir est un éclair de vent rose, les pétales explosent sur l'adversaire
@@ -39,7 +39,7 @@ export const STYLES = {
       { devant: true, ...P.petales, size: 3.6, grand: 0.3, tint: 0.2, gain: 1.6, alpha: 1, fade: 1.6, fps: 36 },
       { devant: true, ...P.choc, size: 3.0, grand: 0.3, tint: 0.7, alpha: 0.5, couleur: 0xffffff, fade: 0.9 },
       { devant: true, ...P.explosion, ...BULLE, size: 2.2, tint: 0.6, alpha: 0.35, fade: 0.5 },
-      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.3, fade: 0.55, dy: -0.05 },
+      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.22, fade: 0.3, dy: -0.05 },
     ],
   },
   // jade : un dôme vert derrière la carte, une onde de choc jade, puis des pics de cristal jaillissent du sol sous l'adversaire
@@ -51,7 +51,7 @@ export const STYLES = {
       { devant: true, ...P.rochers, size: 1.4, grand: 0.15, tint: 0.7, gain: 1.7, alpha: 1, sol: true, v: 0.8, fade: 0.9 },
       { devant: true, ...P.choc, size: 3.2, grand: 0.3, tint: 0.6, alpha: 0.5, fade: 0.9 },
       { devant: true, ...P.explosion, ...BULLE, size: 2.4, tint: 0.7, alpha: 0.4, fade: 0.5, dy: -0.05 },
-      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.3, fade: 0.55, dy: -0.05 },
+      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.22, fade: 0.3, dy: -0.05 },
     ],
   },
   // violet électrique et cyan : une aura de chakra violette derrière la carte, une boule de foudre, puis un pilier de lumière cyan tombe sur l'adversaire
@@ -63,7 +63,7 @@ export const STYLES = {
       { devant: true, ...P.saut, size: 3.0, grand: 0.2, tint: 0.8, gain: 1.4, alpha: 0.3, sol: true, couleur: 0x5fe6ff, v: 1.1, fade: 0.4 },
       { devant: true, ...P.foudre, size: 2.5, grand: 0.2, tint: 0.5, alpha: 0.65, v: 0.8, fade: 0.55 },
       { devant: true, ...P.explosion, ...BULLE, size: 2.3, grand: 0.2, tint: 0.7, alpha: 0.25, fade: 0.35, dy: -0.05 },
-      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.3, fade: 0.55, dy: -0.05 },
+      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.22, fade: 0.3, dy: -0.05 },
     ],
   },
   // turquoise et blanc : un tremplin de lumière sous la carte, un élan de vent comme tir, l'adversaire soulevé dans une colonne d'air
@@ -75,7 +75,7 @@ export const STYLES = {
       { devant: true, ...P.saut, size: 3.0, grand: 0.2, tint: 0.55, gain: 1.5, alpha: 1, sol: true, v: 1.0, fade: 0.5 },
       { devant: true, ...P.elan, size: 3.0, tint: 0.5, alpha: 0.7, fade: 0.8, v: 1.2, dy: 0.3 },
       { devant: true, ...P.choc, size: 3.0, grand: 0.3, tint: 0.6, alpha: 0.5, couleur: 0xffffff, fade: 0.9 },
-      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.3, fade: 0.55, dy: -0.05 },
+      { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.22, fade: 0.3, dy: -0.05 },
     ],
   },
 };
