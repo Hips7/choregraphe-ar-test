@@ -22,7 +22,7 @@ export const STYLES = {
   tigre: {
     label: 'Tigre', zap: true, nom: null, image: 'esprit-tigre-photo.png', couleur: null, debut: 0xe0a84a,
     dome: { ...P.explosion, ...BULLE, size: 2.7, tint: 0.55, gain: 1.15, loop: true, loopFrom: 8, loopTo: 24, fps: 24, dy: -0.2 },
-    tir: { ...P.choc, size: 1.5, grand: 0.15, tint: 0.4, gain: 1.6, t0: 0.1, v: 0.4 },
+    tir: { ...P.choc, stop: 0.78, size: 1.5, grand: 0.15, tint: 0.4, gain: 1.6, t0: 0.1, v: 0.4 },
     impact: [
       { devant: true, ...P.explosion, ...BULLE, size: 2.3, grand: 0.2, tint: 0.7, alpha: 0.25, fade: 0.35, dy: -0.05 },
       { devant: true, ...P.choc, size: 3.0, grand: 0.2, tint: 0.5, alpha: 0.4, fade: 0.6 },
@@ -46,7 +46,7 @@ export const STYLES = {
   montagne: {
     label: 'Montagne', nom: 'Colère de la Montagne', image: 'esprit-montagne.png', couleur: 0x3fdc9c, debut: 0xb6f5d8,
     dome: { ...P.explosion, ...BULLE, size: 2.7, tint: 0.75, gain: 1.1, loop: true, loopFrom: 8, loopTo: 24, fps: 20, dy: -0.2 },
-    tir: { ...P.choc, size: 1.4, grand: 0.15, tint: 0.6, gain: 1.6, t0: 0.1, v: 0.4 },
+    tir: { ...P.choc, stop: 0.78, size: 1.4, grand: 0.15, tint: 0.6, gain: 1.6, t0: 0.1, v: 0.4 },
     impact: [
       { devant: true, ...P.rochers, size: 1.4, grand: 0.15, tint: 0.7, gain: 1.7, alpha: 1, sol: true, v: 0.8, fade: 0.9 },
       { devant: true, ...P.choc, size: 3.2, grand: 0.3, tint: 0.6, alpha: 0.5, fade: 0.9 },

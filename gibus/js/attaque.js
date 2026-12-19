@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { NOISE } from './effets.js';
 
 export const DIST = 2.6;            // distance avatar -> adversaire (m)
-export const TRAVEL = 0.69;         // durée du trajet de la boule d'énergie (s)
+export const TRAVEL = 0.69, S2 = TRAVEL + 0.2, H2 = S2 + TRAVEL / 2;   // 2e salve : part 0,2 s après le 1er choc, 2× plus vite (arrive en TRAVEL/2)
+export const _x = 0;         // durée du trajet de la boule d'énergie (s)
 
 const BEAM_VERT = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
@@ -91,11 +92,12 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
   }
   // Réaction de l'adversaire au coup. tt = secondes depuis l'arrivée du tir, f = force reçue (0..1 = puissance / 600).
   // faible : il se balance ; moyenne : il recule d'un pas et plie les genoux ; forte : il est soulevé et projeté.
-  function react(tt, f) {
+  function react(tt, f, t2 = -1) {
     const s = oppSide, A = 0.3 + 0.7 * f;                              // amplitude
-    const env = tt < 0 ? 0 : tt < 0.07 ? tt / 0.07 : Math.exp(-(tt - 0.07) * 2.3);   // coup sec, puis retour lent
-    const wob = tt < 0 ? 0 : Math.sin(tt * 13) * Math.exp(-tt * 2.6) * (0.35 + f);   // il vacille
-    const slide = tt < 0 ? 0 : (1 - Math.exp(-tt * 6.5)) * (0.12 + 1.15 * f * f);   // recul en mètres
+    const envF = (x) => x < 0 ? 0 : x < 0.07 ? x / 0.07 : Math.exp(-(x - 0.07) * 2.3);
+    const env = Math.max(envF(tt), 0.85 * envF(t2));   // coup sec, puis retour lent ; le 2e choc le relance
+    const wob = (tt < 0 ? 0 : Math.sin(tt * 13) * Math.exp(-tt * 2.6) * (0.35 + f)) + (t2 < 0 ? 0 : 0.8 * Math.sin(t2 * 17) * Math.exp(-t2 * 3) * (0.35 + f));   // il vacille
+    const slide = (tt < 0 ? 0 : (1 - Math.exp(-tt * 6.5)) * (0.12 + 1.15 * f * f)) + (t2 < 0 ? 0 : (1 - Math.exp(-t2 * 8)) * (0.1 + 0.5 * f * f));   // recul en mètres
     const lift = f > 0.66 && tt > 0 ? Math.sin(Math.PI * Math.min(1, tt / 0.75)) * 0.5 * (f - 0.66) / 0.34 : 0;   // soulevé
     const set = (n, dx, dy = 0, dz = 0) => { const o = oppBones[n]; if (o) o.b.rotation.set(o.x + dx, o.y + dy, o.z + dz); };
     set('spine', s * 0.34 * A * env + 0.05 * wob); set('chest', s * 0.3 * A * env); set('neck', s * 0.2 * A * env); set('head', s * 0.5 * A * env * (tt < 0.35 ? 1 : 0.6) - s * 0.08 * wob, 0.2 * wob);
@@ -121,16 +123,18 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
   const from = new THREE.Vector3(), dir = new THREE.Vector3();
   // e = secondes depuis le tir (-1 avant) ; hands = point de départ (milieu des mains) ; T = temps
   function update(e, hands, T, force = 0.5) {
-    const on = e >= 0 && e < 1.6;
+    const er = e, on = e >= 0 && e < 2.3;
     beam.visible = on; muzzle.visible = on; head.visible = false;
-    ball.visible = sw1.visible = sw2.visible = on && e < TRAVEL + 0.05; trail.forEach((t) => { t.visible = ball.visible; });
+    { const ev = e >= S2 ? (e - S2) * 2 : e; ball.visible = sw1.visible = sw2.visible = on && ev < TRAVEL + 0.05; } trail.forEach((t) => { t.visible = ball.visible; });
     if (opp) {
-      react(e - TRAVEL, force);
-      const flash = e >= TRAVEL ? 1.6 * Math.exp(-(e - TRAVEL) * 2.4) + 0.25 * Math.max(0, Math.sin((e - TRAVEL) * 40)) * Math.exp(-(e - TRAVEL) * 1.5) : 0;   // le corps s'illumine de la couleur du pouvoir et crépite
+      react(e - TRAVEL, force, e - H2);
+      const fl = (x) => x >= 0 ? 1.6 * Math.exp(-x * 2.4) + 0.25 * Math.max(0, Math.sin(x * 40)) * Math.exp(-x * 1.5) : 0;
+      const flash = Math.max(fl(e - TRAVEL), 0.9 * fl(e - H2));   // le corps s'illumine de la couleur du pouvoir et crépite
       rimU.value.copy(color); rimK.value = 0.9 + 1.2 * flash;
       for (const m of oppMats) m.emissive.setRGB(0.05 + color.r * 0.7 * flash, 0.02 + color.g * 0.7 * flash, 0.09 + color.b * 0.7 * flash);
     }
     if (!on) { light.intensity = 0; return; }
+    e = er >= S2 ? (er - S2) * 2 : er;   // 2e salve : le projectile repart, deux fois plus vite
     from.copy(hands); dir.subVectors(target, from); const len = dir.length();
     beam.position.copy(from); beam.lookAt(target);
     const grow = Math.min(1, e / TRAVEL), fade = e > 1.1 ? Math.max(0, 1 - (e - 1.1) / 0.5) : 1;
