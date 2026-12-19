@@ -407,9 +407,9 @@ async function boot() {
         ST.impact.forEach((c, i) => {                     // couches de l'impact, sur l'adversaire (ou au sol sous lui)
           const tt = th - (c.retard ?? 0), rp = atk.opponent && atk.opponent.root.position, ox = rp ? rp.x : 0, oy = rp ? Math.max(0, rp.y) : 0, oz = rp ? rp.z - ap.z : 0;   // l'effet suit le corps qui recule
           const kH = SAL.findLastIndex((s) => e >= s.H), rep = kH > 0, last = kH === SAL.length - 1, tu = rep ? (e - SAL[kH].H) * (1.5 + 0.12 * kH) * (last ? 0.8 : 1) : tt;   // chaque choc rejoue l'impact ; le dernier est plus gros et plus long
-          if (live && tu >= 0) imp[i].show(tu * (c.v ?? 1), c.alpha * (last ? 1.15 : rep ? 0.85 : 1) * (c.fade ? Math.max(0, 1 - tu / c.fade) : 1), camera, hFx.set(ap.x + ox, c.sol ? 0.01 : ap.y + (c.dy ?? 0) + oy, ap.z + oz), c.devant ? (last ? 0 : -0.3) : c.derriere ? 0.6 : 0);   // devant = vers la caméra, derrière = plus loin : le corps est pris DANS l'effet
+          if (live && tu >= 0) imp[i].show(tu * (c.v ?? 1), c.alpha * (last ? 1.3 : rep ? 0.85 : 1) * (c.fade ? Math.max(0, 1 - tu / c.fade) : 1), camera, hFx.set(ap.x + ox, c.sol ? 0.01 : ap.y + (c.dy ?? 0) + oy, ap.z + oz), c.devant ? (last ? 0 : -0.3) : c.derriere ? 0.6 : 0);   // devant = vers la caméra, derrière = plus loin : le corps est pris DANS l'effet
           else imp[i].hide();
-          imp[i].mesh.scale.setScalar(last ? 1.7 : 1);   // grosse explosion finale
+          imp[i].mesh.scale.setScalar(last ? 2.0 : 1);   // grosse explosion finale
         });
       }
       cheer = Math.max(0, cheer - dt * 0.35); updateCrowd(now / 1000);
@@ -417,7 +417,7 @@ async function boot() {
       const orb = A.orbit != null ? A.orbit : Math.sin(t * 0.35) * 0.3;               // reste entre les deux poteaux de face (à ±22°)
       const cz = A.czoom || 0, dist = A.camDist * (A.phase === 'loading' || A.phase === 'ready' ? 1.15 : (1 - Math.min(0.12, Math.max(0, (t - T_IMPACT)) * 0.2)) * (1 + 0.35 * cz));
       camera.position.set(Math.sin(orb) * dist, 1.15, Math.cos(orb) * dist);
-      const tl = t - T_IMPACT - H_LAST, sh = played && t - T_HIT < 0.45 ? (0.45 - (t - T_HIT)) * 0.12 : tl >= 0 && tl < 0.6 ? (0.6 - tl) * 0.3 : 0;   // secousse plus forte au dernier coup      // tremblement à l'impact
+      const tl = t - T_IMPACT - H_LAST, sh = played && t - T_HIT < 0.45 ? (0.45 - (t - T_HIT)) * 0.12 : tl >= 0 && tl < 0.7 ? (0.7 - tl) * 0.4 : (() => { const k = SAL.findLastIndex((s) => t - T_IMPACT >= s.H); return k > 0 && t - T_IMPACT - SAL[k].H < 0.08 ? 0.05 : 0; })();   // petite secousse à chaque coup, grosse au dernier   // secousse plus forte au dernier coup      // tremblement à l'impact
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
       camera.lookAt(0, 0.95 + 0.3 * cz, 0);
       // plans façon anime : par-dessus l'épaule quand le rayon part, puis face à l'adversaire quand il est touché

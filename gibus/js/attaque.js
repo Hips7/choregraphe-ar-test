@@ -5,8 +5,8 @@ import { NOISE } from './effets.js';
 
 export const DIST = 2.6;            // distance avatar -> adversaire (m)
 export const TRAVEL = 0.69;
-// 5 salves de plus en plus rapides : S = départ, v = vitesse, H = instant du choc (secondes depuis le tir)
-export const SAL = (() => { const v = [1, 2, 2.6, 3.4, 4.4], gap = [0, 0.2, 0.1, 0.06, 0.04]; let prev = 0; return v.map((x, i) => { const S = i ? prev + gap[i] : 0, H = S + TRAVEL / x; prev = H; return { S, v: x, H }; }); })();
+// 10 coups en rafale de plus en plus rapides : S = départ, v = vitesse, H = instant du choc (secondes depuis le tir)
+export const SAL = (() => { const v = [1, 2, 2.6, 3.4, 4.4, 5.4, 6.4, 7.4, 8.4, 9.4], gap = [0, 0.2, 0.1, 0.06, 0.04, 0.035, 0.03, 0.03, 0.025, 0.025]; let prev = 0; return v.map((x, i) => { const S = i ? prev + gap[i] : 0, H = S + TRAVEL / x; prev = H; return { S, v: x, H }; }); })();
 export const H_LAST = SAL[SAL.length - 1].H;
 export const remap = (e) => { let k = 0; while (k + 1 < SAL.length && e >= SAL[k + 1].S) k++; return (e - SAL[k].S) * SAL[k].v; };   // temps de vol de la salve en cours
 export const _x = 0;         // durée du trajet de la boule d'énergie (s)
@@ -101,7 +101,7 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     const envF = (x) => x < 0 ? 0 : x < 0.07 ? x / 0.07 : Math.exp(-(x - 0.07) * 2.3);
     const env = Math.max(envF(tt), ...extra.map((x, k) => (k === extra.length - 1 ? 1 : 0.85) * envF(x)));   // coup sec, puis retour lent ; le 2e choc le relance
     const wob = (tt < 0 ? 0 : Math.sin(tt * 13) * Math.exp(-tt * 2.6) * (0.35 + f)) + extra.reduce((s, x, k) => s + (x < 0 ? 0 : 0.5 * Math.sin(x * (17 + 4 * k)) * Math.exp(-x * 3.2) * (0.35 + f)), 0);   // il vacille
-    const slide = (tt < 0 ? 0 : (1 - Math.exp(-tt * 6.5)) * (0.12 + 1.15 * f * f)) + extra.reduce((s, x, k) => s + (x < 0 ? 0 : (1 - Math.exp(-x * 8)) * (k === extra.length - 1 ? 0.06 + 0.2 * f * f : 0.02 + 0.06 * f * f)), 0);   // recul en mètres
+    const slide = (tt < 0 ? 0 : (1 - Math.exp(-tt * 6.5)) * (0.12 + 1.15 * f * f)) + extra.reduce((s, x, k) => s + (x < 0 ? 0 : (1 - Math.exp(-x * 8)) * (k === extra.length - 1 ? 0.06 + 0.2 * f * f : 0.008 + 0.025 * f * f)), 0);   // recul en mètres
     const lift = f > 0.66 && tt > 0 ? Math.sin(Math.PI * Math.min(1, tt / 0.75)) * 0.5 * (f - 0.66) / 0.34 : 0;   // soulevé
     const set = (n, dx, dy = 0, dz = 0) => { const o = oppBones[n]; if (o) o.b.rotation.set(o.x + dx, o.y + dy, o.z + dz); };
     set('spine', s * 0.34 * A * env + 0.05 * wob); set('chest', s * 0.3 * A * env); set('neck', s * 0.2 * A * env); set('head', s * 0.5 * A * env * (tt < 0.35 ? 1 : 0.6) - s * 0.08 * wob, 0.2 * wob);
