@@ -60,9 +60,9 @@ export const STYLES = {
     dome: { ...P.chakra, size: 2.6, tint: 0.7, gain: 1.25, loop: true, fps: 24, dy: 0 },
     tir: { ...P.foudre, size: 2.2, grand: 0.15, tint: 0.55, gain: 1.8, t0: 0.15, v: 0.6 },
     impact: [
-      { devant: true, ...P.saut, size: 3.0, grand: 0.2, tint: 0.8, gain: 1.5, alpha: 0.95, sol: true, couleur: 0x5fe6ff, v: 1.1, fade: 0.5 },
-      { devant: true, ...P.foudre, size: 2.8, grand: 0.25, tint: 0.55, alpha: 0.8, v: 0.8, fade: 0.6 },
-      { devant: true, ...P.explosion, ...BULLE, size: 2.6, grand: 0.2, tint: 0.65, alpha: 0.4, fade: 0.45, dy: -0.05 },
+      { devant: true, ...P.saut, size: 3.0, grand: 0.2, tint: 0.8, gain: 1.4, alpha: 0.3, sol: true, couleur: 0x5fe6ff, v: 1.1, fade: 0.4 },
+      { devant: true, ...P.foudre, size: 2.5, grand: 0.2, tint: 0.5, alpha: 0.65, v: 0.8, fade: 0.55 },
+      { devant: true, ...P.explosion, ...BULLE, size: 2.3, grand: 0.2, tint: 0.7, alpha: 0.25, fade: 0.35, dy: -0.05 },
       { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.3, fade: 0.55, dy: -0.05 },
     ],
   },

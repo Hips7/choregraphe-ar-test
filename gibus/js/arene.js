@@ -282,6 +282,7 @@ async function boot() {
 
   // ----- déroulé -----
   const speed = FAST ? 4 : 1;
+  const STOP_MS = 110; let stopFrom = -1, stopDone = false;
   let flipAt = -1, t0 = 0, played = false, flipped = false, counted = false, cheerT = 0;
   for (const [id, s] of Object.entries(STYLES)) {      // choisir un autre pouvoir : la page se relance avec ?style=<id> (même geste)
     const b = document.createElement('button'); b.textContent = s.label; if (s === ST) b.className = 'on';
@@ -292,7 +293,7 @@ async function boot() {
   function setPhase(p) { A.phase = p; document.body.dataset.phase = p; }
   function start() {
     $('center').hidden = true; $('after').hidden = true; $('styles').hidden = true; $('stagecard').hidden = true; $('zones').hidden = true; card.classList.remove('flip');
-    $('skip').hidden = false; t0 = clockNow(); played = false; flipped = false; counted = false; cheer = 0; fx.reset(); flipAt = -1; { const inn = card.querySelector('.in'); inn.style.transform = ''; inn.style.transition = ''; }
+    $('skip').hidden = false; t0 = clockNow(); stopFrom = -1; stopDone = false; played = false; flipped = false; counted = false; cheer = 0; fx.reset(); flipAt = -1; { const inn = card.querySelector('.in'); inn.style.transform = ''; inn.style.transition = ''; }
     clearTrails(); audioStart(); setPhase('show'); toLandscape();
   }
   // le combat se regarde téléphone tourné : on essaie de basculer en plein écran paysage (Android) ; sinon on le propose
@@ -328,7 +329,12 @@ async function boot() {
       const rawDt = A.virtual ? A.vdt : clock.getDelta(), dt = Math.min(rawDt, 0.1), now = clockNow();
       // téléphone qui peine (moins de ~26 images/s sur 40 images pendant le spectacle) : on coupe le halo et on baisse la définition
       if (!LOCAL && !A.virtual && A.phase === 'show' && fx.level >= 2) { perfAcc += rawDt; if (++perfN >= 40) { if (perfAcc / perfN > 0.038) { fx.setLevel(1); renderer.setPixelRatio(1); resize(); A.degraded = true; } perfAcc = 0; perfN = 0; } }
-      const t = A.hold != null ? A.hold : A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done' ? ((now - t0) / 1000) * speed : 0;   // A.hold : image figée (contrôle visuel)
+      let t = A.hold != null ? A.hold : A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done' ? ((now - t0) / 1000) * speed : 0;   // A.hold : image figée (contrôle visuel)
+      // arrêt sur image au contact (codes anime) : tout se fige ~0,11 s quand la boule touche, puis repart d'un coup
+      if (A.hold == null && A.phase === 'show') {
+        if (stopFrom < 0 && !stopDone && t >= T_HIT) stopFrom = now;
+        if (stopFrom >= 0) { if (now - stopFrom < STOP_MS) t = T_HIT; else { t0 += STOP_MS; t -= (STOP_MS / 1000) * speed; stopFrom = -1; stopDone = true; } }
+      }
       A.t = t;
       // avancement du déroulé
       let gest = 0;                     // temps dans le geste (s)
