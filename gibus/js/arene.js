@@ -5,7 +5,7 @@ import { loadVRM, makeAvatar, addOutline } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
 import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
-import { makeAttaque, DIST, TRAVEL, SAL, H_LAST } from './attaque.js';
+import { makeAttaque, DIST, TRAVEL, SAL, H_FIRST, H_LAST } from './attaque.js';
 import { makePlanche } from './planche.js';
 import { makeCarte } from './carte.js';
 import { STYLES, styleDe } from './styles.js';
@@ -23,7 +23,7 @@ const RECUL = 1.12;      // le dôme est posé 12 % plus loin que la carte, sur 
 const T_INTRO = 1.2, T_CLIP = 5, T_CHARGE = 0.9;      // T_CLIP : durée du geste enregistré (secondes de geste)
 const REPLAY_SPEED = 1.2, T_REPLAY = T_CLIP / REPLAY_SPEED;   // le geste est rejoué 20 % plus vite : T_REPLAY = sa durée à l'écran
 const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
-const T_HIT = T_IMPACT + TRAVEL;                     // la boule frappe l'adversaire
+const T_HIT = T_IMPACT + H_FIRST;                     // la boule frappe l'adversaire
 const T_FLIP = T_IMPACT + H_LAST + 0.9, T_COUNT = 1.3;
 
 const params = new URLSearchParams(location.search);
@@ -401,7 +401,7 @@ async function boot() {
           A.czoom = live ? pIn * pIn * (3 - 2 * pIn) * cOut : 0;      // la caméra recule et monte un peu pour que la carte reste dans le cadre
         }
         let kS = -1;
-        if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL), sp = ST.tir.stop ?? 1, fin = sp < 1 ? 1 - ez(Math.min(1, Math.max(0, (g - 0.7) / 0.25))) : 1; pl.tir.show(ST.tir.t0 + e * ST.tir.v, fin, camera, hFx4.copy(hp0).lerp(ap, g * sp), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g * sp); }   // stop < 1 : les cercles s'arrêtent et s'éteignent avant le corps
+        if (live && e >= 0 && e < H_FIRST + 0.06) { const g = Math.min(1, e / H_FIRST), sp = ST.tir.stop ?? 1, fin = sp < 1 ? 1 - ez(Math.min(1, Math.max(0, (g - 0.7) / 0.25))) : 1; pl.tir.show(ST.tir.t0 + e * SAL[0].v * ST.tir.v, fin, camera, hFx4.copy(hp0).lerp(ap, g * sp), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g * sp); }   // stop < 1 : les cercles s'arrêtent et s'éteignent avant le corps
         else if (live && (kS = SAL.findLastIndex((s, k) => k > 0 && e >= s.S && e < s.H + 0.06)) > 0) { const s = SAL[kS], g = Math.min(1, (e - s.S) / (s.H - s.S)), sp = ST.tir.stop ?? 1, fin = sp < 1 ? 1 - ez(Math.min(1, Math.max(0, (g - 0.7) / 0.25))) : 1; pl.tir.show(ST.tir.t0 + (e - s.S) * s.v * ST.tir.v, fin, camera, hFx4.copy(hp0).lerp(ap, g * sp), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g * sp); }   // salves 2 à 5 : de plus en plus vite
         else pl.tir.hide();   // le tir reste dans les images les plus vives pendant tout le trajet et grossit en approchant
         ST.impact.forEach((c, i) => {                     // couches de l'impact, sur l'adversaire (ou au sol sous lui)

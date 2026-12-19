@@ -5,8 +5,9 @@ import { NOISE } from './effets.js';
 
 export const DIST = 2.6;            // distance avatar -> adversaire (m)
 export const TRAVEL = 0.69;
-// 10 coups en rafale de plus en plus rapides : S = départ, v = vitesse, H = instant du choc (secondes depuis le tir)
-export const SAL = (() => { const v = [1, 2, 2.6, 3.4, 4.4, 5.4, 6.4, 7.4, 8.4, 9.4], gap = [0, 0.2, 0.1, 0.06, 0.04, 0.035, 0.03, 0.03, 0.025, 0.025]; let prev = 0; return v.map((x, i) => { const S = i ? prev + gap[i] : 0, H = S + TRAVEL / x; prev = H; return { S, v: x, H }; }); })();
+// 10 coups tous à la même vitesse (×9) ; le dernier fait l'explosion : S = départ, v = vitesse, H = instant du choc (secondes depuis le tir)
+export const SAL = (() => { const v = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9], gap = [0, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05]; let prev = 0; return v.map((x, i) => { const S = i ? prev + gap[i] : 0, H = S + TRAVEL / x; prev = H; return { S, v: x, H }; }); })();
+export const H_FIRST = SAL[0].H;
 export const H_LAST = SAL[SAL.length - 1].H;
 export const remap = (e) => { let k = 0; while (k + 1 < SAL.length && e >= SAL[k + 1].S) k++; return (e - SAL[k].S) * SAL[k].v; };   // temps de vol de la salve en cours
 export const _x = 0;         // durée du trajet de la boule d'énergie (s)
@@ -132,9 +133,9 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     beam.visible = on; muzzle.visible = on; head.visible = false;
     { const ev = remap(e); ball.visible = sw1.visible = sw2.visible = on && ev < TRAVEL + 0.05; } trail.forEach((t) => { t.visible = ball.visible; });
     if (opp) {
-      react(e - TRAVEL, force, SAL.slice(1).map((s) => e - s.H));
+      react(e - H_FIRST, force, SAL.slice(1).map((s) => e - s.H));
       const fl = (x) => x >= 0 ? 1.6 * Math.exp(-x * 2.4) + 0.25 * Math.max(0, Math.sin(x * 40)) * Math.exp(-x * 1.5) : 0;
-      const flash = Math.max(fl(e - TRAVEL), ...SAL.slice(1).map((s, k) => (k === SAL.length - 2 ? 1.3 : 0.9) * fl(e - s.H)));   // le corps s'illumine de la couleur du pouvoir et crépite
+      const flash = Math.max(fl(e - H_FIRST), ...SAL.slice(1).map((s, k) => (k === SAL.length - 2 ? 1.3 : 0.9) * fl(e - s.H)));   // le corps s'illumine de la couleur du pouvoir et crépite
       rimU.value.copy(color); rimK.value = 0.9 + 1.2 * flash;
       for (const m of oppMats) m.emissive.setRGB(0.05 + color.r * 0.7 * flash, 0.02 + color.g * 0.7 * flash, 0.09 + color.b * 0.7 * flash);
     }

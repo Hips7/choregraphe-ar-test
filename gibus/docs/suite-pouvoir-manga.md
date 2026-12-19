@@ -148,3 +148,4 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
 - 19/12 — 3 SALVES rapides (2e ×2, 3e ×2,5, attaque.js S2/S3/H2/H3/remap) ; traînée du 1er tir arrêtée avant le corps (setStop) ; bruit de laser (sonFire) supprimé, explosion gardée (+ 2 explosions plus légères pour les salves).
 - 19/12 — 5 SALVES de plus en plus rapides (SAL dans attaque.js : v 1/2/2,6/3,4/4,4), grosse explosion finale (impact ×1,7, secousse, son ×1,5), recul cumulé réduit. Limite : à puissance 600 l'adversaire finit au bord droit de l'écran.
 - 20/12 — 10 COUPS en rafale (SAL 10 entrées, vitesses 1→9,4), secousse à chaque coup, dernier ×2 avec alpha 1,3 ; recul cumulé très réduit.
+- 20/12 — 10 COUPS TOUS À ×9 (SAL : v=9 pour les 10, premier coup compris, écart 0,05 s ; H_FIRST remplace TRAVEL pour le 1er choc) ; dernier = explosion ×2.
