@@ -119,3 +119,8 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
   crédit affiché en bas de pouvoir.html. arene.js : apparaît pendant la montée (T_INTRO+T_REPLAY-0,4), rugit au tir (grossit), s'efface 0,7 s après l'impact.
   Mon dessin du tigre fait main était trop mauvais (abandonné). tools/svg-en-png.mjs : SVG -> PNG transparent. Vidéo demo/esprit-tigre.mp4.
   RESTE : le doré (légendaire) éblouit encore le joueur pendant la charge (aura + colonne + bloom) ; la saisie du mot / description (IA) n'existe pas encore.
+- 19/12 — Philippe : le tigre Delapouite « pas beau » ; veut une ILLUSTRATION un peu transparente au fond (réf. tigre rugissant, flammes bleues).
+  FAIT : esprit.js mode image (FRAG_IMG : noir de l'image = transparent par mélange additif, fondu ovale, respiration, éclaire au rugissement) ;
+  arene.js ?esprit=<url> (test) ; aura dorée réduite 0,95 -> 0,7. Testé avec SON image (fx/prive/tigre-reference.png, NON publiée : licence inconnue,
+  sans doute générée par IA). tests/video.mjs --esprit=. (Git Bash : MSYS_NO_PATHCONV=1 devant la commande sinon /gibus/ est réécrit).
+  À DÉCIDER : source de l'image en production (image à lui générée par son propre compte, ou banque libre). Défaut en ligne = tigre Delapouite.

@@ -173,7 +173,8 @@ async function boot() {
     foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
   };
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl;
-  const esprit = makeEsprit({ color: rc }); scene.add(esprit.mesh); A.esprit = esprit;   // l'incarnation (tigre) derrière le joueur
+  const imgEsprit = new URLSearchParams(location.search).get('esprit');   // test : ?esprit=<adresse d'une illustration> (hors production)
+  const esprit = makeEsprit(imgEsprit ? { color: rc, image: imgEsprit, size: 3.7, aspect: 0.684 } : { color: rc }); scene.add(esprit.mesh); A.esprit = esprit;   // l'incarnation (tigre) derrière le joueur
   A.fx = fx;
 
   // ----- avatar -----
@@ -334,12 +335,12 @@ async function boot() {
       {                                                  // effets dessinés
         const live = A.phase === 'show' || A.phase === 'reveal';
         const aIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.3)) / (T_CHARGE + 0.3))), aOut = t > T_FLIP - 0.2 ? Math.max(0, 1 - (t - (T_FLIP - 0.2)) / 0.5) : 1;
-        if (live && t < T_FLIP + 0.3) pl.aura.show(t, aIn * aOut * 0.95, camera, hAura.set(0, 1.05, 0), 0.25); else pl.aura.hide();
+        if (live && t < T_FLIP + 0.3) pl.aura.show(t, aIn * aOut * 0.7, camera, hAura.set(0, 1.05, 0), 0.25); else pl.aura.hide();
         const th = t - T_HIT, ap = atk.target, e = t - T_IMPACT;
         {                                                // l'esprit du tigre : monte avec le pouvoir, rugit au tir, s'efface avant la carte
           const sIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.4)) / 0.9)), sOut = t > T_HIT ? Math.max(0, 1 - (t - T_HIT) / 0.7) : 1;
           const roar = e >= 0 ? Math.exp(-e * 3) : 0;
-          esprit.update(now / 1000, live ? sIn * sIn * (3 - 2 * sIn) * sOut : 0, roar, hEs.set(0, 2.3, -0.7), camera, 2.4);
+          esprit.update(now / 1000, live ? sIn * sIn * (3 - 2 * sIn) * sOut : 0, roar, hEs.set(0, imgEsprit ? 1.55 : 2.3, -0.7), camera, 2.4);
         }
         if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }
         else pl.tir.hide();   // le tir reste dans les images les plus vives pendant tout le trajet et grossit en approchant

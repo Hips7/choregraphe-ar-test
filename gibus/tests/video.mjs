@@ -28,7 +28,7 @@ await page.evaluate(async (realClip) => {
   localStorage.setItem('gibus.geste-3d.v1', realClip || JSON.stringify(packClip(buildClip(frames))));   // --clip=fichier : un vrai geste enregistré sur téléphone
   localStorage.setItem('gibus.resultat-fige.v1', JSON.stringify({ power: 600, percent: 95, moves: 9.4, tries: 5, at: new Date().toISOString(), seed: 12345 }));
 }, realClip);
-await page.goto(base + `pouvoir.html?puissance=${power}&avatar=${flag('avatar', 'vita')}`);
+await page.goto(base + `pouvoir.html?puissance=${power}&avatar=${flag('avatar', 'vita')}${flag('esprit', '') ? '&esprit=' + encodeURIComponent(flag('esprit', '')) : ''}`);
 await page.waitForFunction(() => window.__arene && window.__arene.ready, null, { timeout: 90000 });
 await page.evaluate(() => { window.__arene.virtual = true; window.__arene.muted = true; });
 await page.getByRole('button', { name: /Révéler/ }).click();
@@ -52,7 +52,7 @@ const t0 = Date.now();
 for (let f = 0; f / FPS <= END; f++) {
   await page.evaluate((dt) => { window.__arene.step(dt); return new Promise((r) => requestAnimationFrame(() => r())); }, 1 / FPS);
   const t = (f + 1) / FPS;
-  if (snap) { if (nextKey < keys.length && t >= keys[nextKey] - 1e-6) { console.log(keys[nextKey], await page.evaluate(() => JSON.stringify({ t: window.__arene.t, ph: window.__arene.phase, after: window.__arene.fx.after, vnow: window.__arene.vnow, pl: Object.entries(window.__arene.pl || {}).filter(([k, v]) => v.mesh.visible).map(([k]) => k).join("+") }))); await page.screenshot({ path: `${out}/k${String(nextKey).padStart(2, '0')}-${keys[nextKey]}.png` }); nextKey++; } }
+  if (snap) { if (nextKey < keys.length && t >= keys[nextKey] - 1e-6) { console.log(keys[nextKey], await page.evaluate(() => JSON.stringify({ t: window.__arene.t, ph: window.__arene.phase, after: window.__arene.fx.after, vnow: window.__arene.vnow, es: window.__arene.esprit ? +window.__arene.esprit.mesh.material.uniforms.uOn.value.toFixed(2) : null, pl: Object.entries(window.__arene.pl || {}).filter(([k, v]) => v.mesh.visible).map(([k]) => k).join("+") }))); await page.screenshot({ path: `${out}/k${String(nextKey).padStart(2, '0')}-${keys[nextKey]}.png` }); nextKey++; } }
   else { await page.screenshot({ path: `${out}/f${String(n++).padStart(4, '0')}.jpg`, type: 'jpeg', quality: 88 }); }
 }
 console.log('ok', ((Date.now() - t0) / 1000).toFixed(0) + ' s', await page.evaluate(() => JSON.stringify(window.__arene.errors)));
