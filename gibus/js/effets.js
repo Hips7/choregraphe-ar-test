@@ -79,7 +79,7 @@ function makeRibbons(max) {
   };
 }
 
-export function makeEffets({ scene, camera, renderer, color, inten }) {
+export function makeEffets({ scene, camera, renderer, color, inten, sobre = false }) {   // sobre : sans aura en tube, sans éclairs, sans pilier
   const group = new THREE.Group(); scene.add(group);
   const hit = new THREE.Group(); group.add(hit);          // tout ce qui explose au point d'impact (sur l'adversaire)
   const rgbA = [color.r * 1.2, color.g * 1.2, color.b * 1.2];                         // couleur de la rareté, très lumineuse
@@ -194,13 +194,14 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     if (after >= 0) p = (0.3 + 0.07 * inten) + Math.max(0, 1.0 - after * 1.3) * rar * 0.6;
     p *= 0.6;                                             // plus sobre : un fond sombre et une énergie nette valent mieux qu'un voile lumineux
     if (s.firing) p *= 0.3;                               // pendant le tir la caméra est derrière l'avatar : l'aura ne doit pas boucher la vue
-    auras.forEach((a, i) => { a.userData.u.uTime.value = T * (i ? 0.7 : 1); a.userData.u.uPow.value = p * a.userData.pow; a.scale.setScalar(1 + s.charge * 0.18 + (after >= 0 ? Math.max(0, 0.5 - after) * 0.8 : 0)); a.visible = on > 0 && p > 0.01; });
+    auras.forEach((a, i) => { a.userData.u.uTime.value = T * (i ? 0.7 : 1); a.userData.u.uPow.value = p * a.userData.pow; a.scale.setScalar(1 + s.charge * 0.18 + (after >= 0 ? Math.max(0, 0.5 - after) * 0.8 : 0)); a.visible = !sobre && on > 0 && p > 0.01; });
     // boule d'énergie
     const oPow = s.firing ? 0 : after >= 0 ? Math.max(0, 1 - after * 10) : s.charge * 0.8;
     orb.visible = oPow > 0.02; orbU.uTime.value = T; orbU.uPow.value = oPow;
     if (s.orbAt) orb.position.copy(s.orbAt); else orb.position.set(0, 1.05, 0.35); orb.scale.setScalar(0.06 + 0.18 * s.charge * rar);
     // pilier
     pilU.uTime.value = T; pilU.uPow.value = 0.5 * (s.firing ? 0.3 : 1) * (after >= 0 ? (0.35 + 0.12 * inten) * Math.max(0.2, 1.1 - after * 1.0) * (inten >= 2 ? 1 : 0.6) : 0);                       // pas de pilier pendant la montée : il voilait toute l'image
+    if (sobre) pilU.uPow.value = 0;
     const pw = 1 + (after >= 0 ? Math.min(1, after * 4) * 0.45 * rar : s.charge * 0.1); pillar.scale.set(pw, 1, pw); pillar.position.x = after >= 0 ? hit.position.x : 0; pillar.position.z = after >= 0 ? hit.position.z : 0;
     // anneaux + fissures
     for (const r of rings) {
@@ -218,7 +219,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     if (boltTimer <= 0) {
       boltTimer = 0.05; bolts.clear();
       const calm = on && after < 0 && !s.firing ? s.charge : 0;
-      const n = after >= 0 && after < 0.9 ? Math.ceil((3 + inten) * (s.firing ? 0.5 : 1)) : Math.round((calm * (1 + inten)) + (on && after < 0 ? s.gestP * 0.8 * (inten - 1) : 0) * (Math.random() < 0.5 ? 1 : 0));
+      const n = sobre ? 0 : after >= 0 && after < 0.9 ? Math.ceil((3 + inten) * (s.firing ? 0.5 : 1)) : Math.round((calm * (1 + inten)) + (on && after < 0 ? s.gestP * 0.8 * (inten - 1) : 0) * (Math.random() < 0.5 ? 1 : 0));
       for (let i = 0; i < n; i++) {
         const big = after >= 0 && after < 0.9, a = Math.random() * Math.PI * 2;
         if (big && i % 2 === 0) {            // du sol vers le ciel
@@ -247,7 +248,7 @@ export function makeEffets({ scene, camera, renderer, color, inten }) {
     }
     lines.style.opacity = after >= 0 ? String(Math.max(0, (s.firing ? 0.45 : 0.95) * (1 - after / 0.55))) : '0'; lines.style.transform = `scale(${1 + 0.18 * Math.min(1, Math.max(0, after) / 0.55)})`;
     // halo : discret dans l'arène, de plus en plus fort pendant la charge, énorme à l'impact
-    bloom.strength = (s.firing ? 0.7 : 1) * (0.2 + Math.min(1, s.charge) * (0.15 + 0.05 * inten) + (after >= 0 ? Math.max(0, 1.0 - after * 2.5) * (0.18 + 0.06 * inten) : 0));
+    bloom.strength = (s.firing ? 0.7 : 1) * (0.2 + Math.min(1, s.charge) * (0.15 + 0.05 * inten) + (after >= 0 ? Math.max(0, 1.0 - after * 2.5) * (0.18 + 0.06 * inten) * (sobre ? 0.4 : 1) : 0));
   }
   function resize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); }
   function render() { if (level >= 2) composer.render(); else renderer.render(scene, camera); }

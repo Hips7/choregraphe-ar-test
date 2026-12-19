@@ -18,7 +18,7 @@ const AVATARS = [
   { id: 'shibu', url: '../avatars/anime-D.vrm', label: 'Shibu' },
 ];
 // minutage (secondes depuis l'appui) — la prise dure 5 s
-const RECUL = 1.12;      // le dôme est posé 12 % plus loin que la carte, sur la même ligne de vue
+const RECUL = 1.12, OR = new THREE.Color(0xe0a84a);      // le dôme est posé 12 % plus loin que la carte, sur la même ligne de vue
 const T_INTRO = 1.2, T_CLIP = 5, T_CHARGE = 0.9;      // T_CLIP : durée du geste enregistré (secondes de geste)
 const REPLAY_SPEED = 1.2, T_REPLAY = T_CLIP / REPLAY_SPEED;   // le geste est rejoué 20 % plus vite : T_REPLAY = sa durée à l'écran
 const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
@@ -110,14 +110,14 @@ async function boot() {
   // décor « studio » sombre et élégant (demande de Philippe : pas de cage ni de ring) : seul le sol reste, presque noir et brillant,
   // avec une flaque de lumière douce sous les combattants et un halo chaud derrière eux (comme une figurine photographiée)
 
-  floor.geometry.dispose(); floor.geometry = new THREE.CylinderGeometry(9, 9, 0.12, 64, 1); floorMat.color.setHex(0x0b0b0f); floorMat.roughness = 0.32; floorMat.metalness = 0.55;
+  floor.geometry.dispose(); floor.geometry = new THREE.CylinderGeometry(30, 30, 0.12, 64, 1);   // assez grand pour que son bord se perde dans le noir floorMat.color.setHex(0x0b0b0f); floorMat.roughness = 0.32; floorMat.metalness = 0.55;
   const glowTexS = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
   const warm = new THREE.Color(0xe0a84a);   // or chaud (pas orange vif)
   const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexS, color: new THREE.Color(0xfff2dc).multiplyScalar(0.22), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  pool.position.set(0, 0.004, DIST / 2); pool.scale.set(1, 1, 1.6); scene.add(pool);
+  pool.position.set(0, 0.004, DIST / 2); pool.scale.set(1, 1, 1.6);   // retirés (19/12) : la flaque faisait un nuage gris et les halos une tache floue
   const halo = (x, z, ry, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: glowTexS, color: warm.clone().multiplyScalar(0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.set(x, h * 0.32, z); m.rotation.y = ry; scene.add(m); return m; };
-  const backHalos = [halo(0, -5.5, 0, 9, 7), halo(7.5, DIST / 2, -Math.PI / 2, 12, 7)];   // derrière, en vue de face puis en vue de profil
+  const backHalos = [halo(0, -5.5, 0, 9, 7), halo(7.5, DIST / 2, -Math.PI / 2, 12, 7)]; for (const h of backHalos) h.visible = false;   // derrière, en vue de face puis en vue de profil
   const rim = new THREE.DirectionalLight(0xffd9a0, 1.4); rim.position.set(2, 3, -4); scene.add(rim);   // côté caméra en vue de profil : masqué pendant le combat
   // projecteurs (cônes de lumière, décor)
   const beamMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
@@ -163,20 +163,20 @@ async function boot() {
   const SP = 40 + inten * 30, sparks = makePoints(SP, 0.05, rc, 0.9); scene.add(sparks.pts);
   const sparkSeed = Array.from({ length: SP }, (_, i) => ({ a: i * 2.399, r: 0.35 + (i % 7) * 0.07, sp: 0.4 + (i % 5) * 0.18, ph: (i * 0.37) % 1 }));
   // aura, éclairs, boule d'énergie, pilier, onde de choc, débris, lignes de vitesse, halo : voir effets.js
-  const fx = makeEffets({ scene, camera, renderer, color: rc, inten });
+  const fx = makeEffets({ scene, camera, renderer, color: rc, inten, sobre: true });
   const atk = makeAttaque({ scene, color: rc, inten, projectile: false }); A.atk = atk;
   // effets dessinés (planches d'images animées) : aura derrière le joueur, puis explosion / onde de choc / foudre sur l'adversaire
   const gold = inten >= 3, FX = new URL('./fx/', location.href).href;
   const pl = {
-    dome: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 24, size: 2.7, aspect: 0.97, color: rc, tint: 0.55, gain: 1.15, loop: true, loopFrom: 8, loopTo: 24 }),   // dôme d'énergie derrière la carte : il la suit et grossit au tir
-    boom: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 30, size: 2.8 + 0.25 * inten, aspect: 0.97, color: rc, tint: 0.55 }),
+    dome: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 24, size: 2.7, aspect: 0.97, color: rc, tint: 0.55, gain: 1.15, loop: true, loopFrom: 8, loopTo: 24, cercle: 0.27, cercleY: 0.535 }),   // dôme d'énergie derrière la carte : il la suit et grossit au tir
+    boom: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 30, size: 2.8 + 0.25 * inten, aspect: 0.97, color: rc, tint: 0.55, cercle: 0.27, cercleY: 0.535 }),
     tir: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 1.5 + 0.15 * inten, aspect: 1.27, color: rc, tint: 0.4, gain: 1.6 }),   // l'onde qui part des mains et file vers l'adversaire
     choc: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 3.4 + 0.3 * inten, aspect: 1.27, color: rc, tint: 0.4 }),
     foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
   };
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl; pl.dome.mesh.renderOrder = -3;   // dessinées avant la carte : elles restent derrière elle
   const imgEsprit = new URLSearchParams(location.search).get('esprit') || new URL('./fx/esprit-tigre-photo.png', location.href).href;   // ?esprit=<adresse> pour essayer une autre illustration
-  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: A.power.name }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
+  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: A.power.name, hauteur: 1.65 }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
   document.getElementById('card').classList.add('tarot');
   A.fx = fx;
 
@@ -341,9 +341,10 @@ async function boot() {
         const th = t - T_HIT, ap = atk.target, e = t - T_IMPACT;
         {                                                // la carte : monte de derrière le combattant en tournant, brille au tir, s'efface après le coup
           const pIn = Math.min(1, Math.max(0, (t - (T_INTRO + 1)) / 2.4)), cOut = t > T_HIT ? Math.max(0, 1 - (t - T_HIT) / 0.7) : 1;
-          carte.update(now / 1000, pIn, live ? Math.min(1, pIn * 4) * cOut : 0, e >= 0 ? Math.exp(-e * 3) : 0, hEs.set(0, 0.9, -0.5), 2.3, camera, 1.2);
+          carte.update(now / 1000, pIn, live ? Math.min(1, pIn * 4) * cOut : 0, e >= 0 ? Math.exp(-e * 3) : 0, hEs.set(0, 0.9, -0.5), 2.1, camera, 1.2, 1.05);
           if (live && pIn > 0 && carte.group.visible) {      // dôme d'énergie derrière la carte : il la suit, puis grandit au tir
             const tir = e >= 0 ? Math.min(1, e / 0.3) : 0, k = (0.65 + 0.35 * pIn) * (1 + 0.8 * tir);
+            pl.dome.u.uCol.value.copy(OR).lerp(rc, tir);   // or pendant la montée, couleur de la rareté au tir
             hCol.copy(carte.group.position).sub(camera.position).multiplyScalar(RECUL).add(camera.position);   // sur le même rayon que la carte, un peu plus loin : reste exactement centré derrière elle
             hCol.y -= 0.2; pl.dome.mesh.scale.set(k * RECUL, k * RECUL, 1);               // (le centre de la bulle est un peu au-dessus du centre de son image)
             pl.dome.show(now / 1000, Math.min(1, pIn * 3) * cOut * (0.8 + 0.4 * tir), camera, hCol, 0);
@@ -352,7 +353,7 @@ async function boot() {
         }
         if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }
         else pl.tir.hide();   // le tir reste dans les images les plus vives pendant tout le trajet et grossit en approchant
-        if (live && th >= 0) { pl.boom.show(th, 0.85, camera, hFx.set(ap.x, ap.y - 0.05, ap.z), 0); pl.choc.show(th, 0.55, camera, hFx2.set(ap.x, ap.y, ap.z), 0); pl.foudre.show(th * 0.8, 0.7, camera, hFx3.set(ap.x, ap.y, ap.z), 0); }
+        if (live && th >= 0) { pl.boom.show(th, 0.6 * Math.max(0, 1 - th / 0.7), camera, hFx.set(ap.x, ap.y - 0.05, ap.z), 0); pl.choc.show(th, 0.55, camera, hFx2.set(ap.x, ap.y, ap.z), 0); pl.foudre.show(th * 0.8, 0.7, camera, hFx3.set(ap.x, ap.y, ap.z), 0); }
         else { pl.boom.hide(); pl.choc.hide(); pl.foudre.hide(); }
       }
       cheer = Math.max(0, cheer - dt * 0.35); updateCrowd(now / 1000);
@@ -380,7 +381,7 @@ async function boot() {
         }
       }
       const e0 = fx.after;
-      flash.style.opacity = e0 >= 0 ? String(Math.max(0, (0.08 + inten * 0.015) * (1 - e0 / 0.25))) : '0';
+      flash.style.opacity = e0 >= 0 ? String(Math.max(0, (0.04 + inten * 0.008) * (1 - e0 / 0.25))) : '0';
       camera.fov = A.fovBase * (e0 >= 0 ? 1 - 0.16 * Math.exp(-e0 * 7) : 1); camera.updateProjectionMatrix();
       fx.render();
     } catch (e) { if (A.errors.length < 20) { console.error(e); A.errors.push(String(e && e.message || e)); } }
