@@ -13,7 +13,7 @@ void main(){
   gl_FragColor = vec4(c, t.a * uAlpha);
 }`;
 
-export function makePlanche({ url, cols, rows, frames, fps = 30, size = 2, aspect = 1, color = new THREE.Color(1, 1, 1), tint = 0, gain = 1.3, loop = false, anchorY = 0.5 }) {
+export function makePlanche({ url, cols, rows, frames, fps = 30, size = 2, aspect = 1, color = new THREE.Color(1, 1, 1), tint = 0, gain = 1.3, loop = false, anchorY = 0.5, loopFrom = 0, loopTo = 0 }) {
   const tex = new THREE.TextureLoader().load(url); tex.colorSpace = THREE.SRGBColorSpace; tex.premultiplyAlpha = false;
   const u = { uMap: { value: tex }, uFrame: { value: 0 }, uCols: { value: cols }, uRows: { value: rows }, uN: { value: frames }, uAlpha: { value: 0 }, uTint: { value: tint }, uGain: { value: gain }, uCol: { value: color.clone() } };
   const geo = new THREE.PlaneGeometry(size * aspect, size).translate(0, size * (0.5 - anchorY), 0);
@@ -25,7 +25,7 @@ export function makePlanche({ url, cols, rows, frames, fps = 30, size = 2, aspec
     show(t, alpha, camera, at, back = 0) {
       const f = t * fps, end = f >= frames - 1 && !loop;
       if (t < 0 || end || alpha <= 0.001) { mesh.visible = false; return; }
-      u.uFrame.value = loop ? f % frames : f; u.uAlpha.value = alpha; mesh.visible = true;
+      u.uFrame.value = loop ? (loopTo > loopFrom ? loopFrom + (f % (loopTo - loopFrom)) : f % frames) : f; u.uAlpha.value = alpha; mesh.visible = true;
       mesh.position.copy(at); mesh.quaternion.copy(camera.quaternion);
       if (back) mesh.position.addScaledVector(new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion), back);   // décalé loin de la caméra : le personnage passe devant
     },

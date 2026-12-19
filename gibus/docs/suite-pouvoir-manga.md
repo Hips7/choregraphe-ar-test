@@ -132,3 +132,4 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
 - 19/12 — carte décalée de 0,6 m vers la gauche de l'écran (param gauche de carte.update) : plus de superposition avec le combattant.
 - 19/12 — flammes sous la carte (pl.colonne : planche d'aura ancrée en bas, sous la carte, grandit avec pIn, s'intensifie au tir) dès le début de la montée de la carte.
 - 19/12 — flammes DERRIÈRE la carte (anchorY 0,5, renderOrder -3 < carte -2 ; piège three.js : renderOrder du Group passe avant tout le reste, ne le mettre que sur les enfants), suivent la carte, x1,8 au tir.
+- 19/12 — SUPPRIMÉ les 2 effets flammes (aura du combattant + colonne sous la carte). REMPLACÉ par le dôme d'énergie (planche explosion.png, images 8-23 en boucle, planche.js loopFrom/loopTo) derrière la carte : suit la carte, x1,8 au tir. L'explosion à l'impact (boom) est inchangée.
