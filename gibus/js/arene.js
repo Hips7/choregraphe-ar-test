@@ -171,7 +171,7 @@ async function boot() {
   const gold = inten >= 3, FX = new URL('./fx/', location.href).href;
   const mkP = (c) => makePlanche({ url: FX + c.f, cols: c.c, rows: c.r, frames: c.n, fps: c.fps ?? 30, size: c.size + (c.grand ?? 0) * inten, aspect: c.a,
     color: c.couleur != null ? new THREE.Color(c.couleur) : rc, tint: c.tint ?? 0.5, gain: c.gain ?? 1.3, loop: !!c.loop, loopFrom: c.loopFrom ?? 0, loopTo: c.loopTo ?? 0,
-    cercle: c.cercle ?? 0, cercleY: c.cercleY ?? 0.5, anchorY: c.sol ? 0.04 : 0.5 });
+    cercle: c.cercle ?? 0, cercleY: c.cercleY ?? 0.5, anchorY: c.sol ? 0.04 : 0.5, depthTest: !c.devant });   // devant : toujours visible, jamais caché par le corps
   const pl = { dome: mkP(ST.dome), tir: mkP(ST.tir) }, imp = ST.impact.map(mkP);   // dôme derrière la carte, tir, couches de l'impact
   imp.forEach((p, i) => { pl['impact' + i] = p; });
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl; pl.dome.mesh.renderOrder = -3;   // dessinées avant la carte : elles restent derrière elle
@@ -222,6 +222,39 @@ async function boot() {
     av.update(tmp, dt);
   }
 
+  // geste de « magicien » à la révélation : le combattant se tourne vers la caméra, une main présente la carte, l'autre fait un tour de passe-passe.
+  // tr : secondes depuis la révélation. 0 à 0,5 : demi-tour et bras au repos ; 0,5 à 1,1 : le geste ; ensuite il tient la pose en bougeant à peine.
+  const ZONES = [{ n: 'Tête', part: 0.4, mult: 1.5 }, { n: 'Ventre', part: 0.4, mult: 1 }, { n: 'Jambes', part: 0.2, mult: 0.75 }];   // répartition de TEST (la règle : le joueur répartit 100 % par tranches de 10 %)
+  const ez = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
+  function poseMagicien(tr, dt) {
+    const L = (clip.n - 1) * 99; for (let m = 0; m < 99; m++) tmp[m] = clip.data[L + m];
+    const P = (k) => [tmp[k * 3], tmp[k * 3 + 1], tmp[k * 3 + 2]], sy = (P(11)[1] + P(12)[1]) / 2, mix = (a, b, k) => a + (b - a) * k;
+    const rest = Math.min(1, tr / 0.5), g = ez((tr - 0.5) / 0.6), T = Math.max(0, tr - 1.1);
+    const from = (side, j) => j === 'wrist' ? [side * 0.07, sy - 0.12, 0.62] : [side * 0.15, sy - 0.20, 0.30];   // fin du geste final (bras tendus)
+    const calm = (side, j) => j === 'wrist' ? [side * 0.2, sy - 0.45, 0.05] : [side * 0.24, sy - 0.30, -0.02];
+    const show = (side, j) => side > 0                                                                      // main gauche du joueur (côté de la carte) : bras tendu de côté, paume en haut
+      ? (j === 'wrist' ? [0.62, sy - 0.08 + 0.015 * Math.sin(T * 2.2), 0.04] : [0.32, sy - 0.14, 0.03])
+      : (j === 'wrist' ? [-0.30 + 0.06 * Math.cos(T * 6), sy + 0.40 + 0.05 * Math.sin(T * 6), 0.06] : [-0.34, sy + 0.12, 0.04]);   // main droite : en l'air, petit tour de passe-passe
+    const tgt = (side, j) => [0, 1, 2].map((a) => mix(mix(from(side, j)[a], calm(side, j)[a], ez(rest)), show(side, j)[a], g));
+    for (const [side, el, wr, ix, pk, th] of [[1, 13, 15, 19, 17, 21], [-1, 14, 16, 20, 18, 22]]) {
+      const e3 = tgt(side, 'elbow'), w3 = tgt(side, 'wrist');
+      for (let a = 0; a < 3; a++) { tmp[el * 3 + a] = e3[a]; tmp[wr * 3 + a] = w3[a]; }
+      const d = [w3[0] - e3[0], w3[1] - e3[1], w3[2] - e3[2]], n = Math.hypot(d[0], d[1], d[2]) || 1, u = d.map((v) => v / n);   // la main prolonge l'avant-bras
+      tmp[ix * 3] = w3[0] + u[0] * 0.09; tmp[ix * 3 + 1] = w3[1] + u[1] * 0.09; tmp[ix * 3 + 2] = w3[2] + u[2] * 0.09;
+      tmp[pk * 3] = w3[0] + u[0] * 0.07; tmp[pk * 3 + 1] = w3[1] + u[1] * 0.07 - 0.02; tmp[pk * 3 + 2] = w3[2] + u[2] * 0.07;
+      tmp[th * 3] = w3[0] + u[0] * 0.05 - side * 0.02; tmp[th * 3 + 1] = w3[1] + u[1] * 0.05 + 0.03; tmp[th * 3 + 2] = w3[2] + u[2] * 0.05 + 0.04;
+    }
+    av.update(tmp, dt);
+  }
+  // les chiffres par zone : dégâts = puissance × part × multiplicateur ; la barre est proportionnelle au maximum possible (tête à 60 %)
+  const zEls = [...document.querySelectorAll('#zones .z')];
+  ZONES.forEach((z, i) => { z.dmg = Math.round(power.power * z.part * z.mult); zEls[i].querySelector('.zl').textContent = z.n; zEls[i].querySelector('.zm').textContent = '×' + String(z.mult).replace('.', ','); });
+  function showZones(p) {                    // p : 0..1 (apparition des lignes l'une après l'autre, puis les barres se remplissent)
+    $('zones').hidden = p <= 0;
+    ZONES.forEach((z, i) => { const k = ez((p * 3 - i * 0.8) / 1.4), el = zEls[i]; el.style.opacity = String(Math.min(1, k * 2)); el.style.transform = `translateX(${(1 - k) * 36}px)`;
+      el.querySelector('.zb i').style.width = (100 * k * Math.min(1, z.dmg / (power.power * 0.6 || 1))) + '%'; el.querySelector('.zv').textContent = String(Math.round(z.dmg * k)); });
+  }
+
   // ----- son : tout est programmé d'avance sur l'horloge audio (précis), voir son.js -----
   let ac = null, bus = null, showG = null;
   const applyMute = () => { if (bus) bus.master.gain.value = A.muted ? 0 : 0.85; };
@@ -257,7 +290,7 @@ async function boot() {
   const title = $('title'), flash = $('flash'), vig = $('vignette'), card = $('card');
   function setPhase(p) { A.phase = p; document.body.dataset.phase = p; }
   function start() {
-    $('center').hidden = true; $('after').hidden = true; $('styles').hidden = true; $('stagecard').hidden = true; card.classList.remove('flip');
+    $('center').hidden = true; $('after').hidden = true; $('styles').hidden = true; $('stagecard').hidden = true; $('zones').hidden = true; card.classList.remove('flip');
     $('skip').hidden = false; t0 = clockNow(); played = false; flipped = false; counted = false; cheer = 0; fx.reset(); flipAt = -1; { const inn = card.querySelector('.in'); inn.style.transform = ''; inn.style.transition = ''; }
     clearTrails(); audioStart(); setPhase('show'); toLandscape();
   }
@@ -322,7 +355,8 @@ async function boot() {
         const intro = Math.min(1, Math.max(0, t / T_INTRO));
         av.group.scale.setScalar(0.001 + 0.999 * (1 - Math.pow(1 - intro, 3)));
         if (A.phase === 'show' && t >= T_INTRO + T_REPLAY) poseFinal(Math.min(1, (t - T_INTRO - T_REPLAY) / T_CHARGE), dt);        // geste final : on pousse les mains vers l'adversaire
-        else if (A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done') poseAt(A.phase === 'show' ? gest : T_CLIP, dt);
+        else if (A.phase === 'reveal' || A.phase === 'done') { const tr = Math.max(0, (now - cheerT) / 1000 * speed); av.group.rotation.y = -Math.PI / 2 * ez(tr / 0.5); poseMagicien(tr, dt); showZones(Math.min(1, Math.max(0, (tr - 0.4) / 1.6))); }   // se tourne vers la caméra et fait son geste signature
+        else if (A.phase === 'show') { av.group.rotation.y = 0; poseAt(gest, dt); }
         // mains → traînées (seulement pendant le geste)
         if (A.phase === 'show' && t >= T_INTRO && t < T_INTRO + T_REPLAY + 0.2) {
           for (let i = 0; i < 2; i++) { const n = handNodes[i]; if (n) { n.getWorldPosition(hp0); pushTrail(i, hp0); } }
@@ -341,7 +375,7 @@ async function boot() {
       const atkOn = (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP;
       if (atk.opponent) atk.opponent.root.visible = atkOn;
       if (av && handNodes[0] && handNodes[1]) { handNodes[0].getWorldPosition(hp0); handNodes[1].getWorldPosition(hp1); hp0.add(hp1).multiplyScalar(0.5); hp0.z += 0.12; }
-      atk.update(atkOn ? t - T_IMPACT : -1, hp0, now / 1000);
+      atk.update(atkOn ? t - T_IMPACT : -1, hp0, now / 1000, Math.min(1, power.power / 600));   // la réaction de l'adversaire dépend de la puissance
       {                                                  // effets dessinés
         const live = A.phase === 'show' || A.phase === 'reveal';
         const th = t - T_HIT, ap = atk.target, e = t - T_IMPACT;
@@ -360,8 +394,8 @@ async function boot() {
         if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(ST.tir.t0 + e * ST.tir.v, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }
         else pl.tir.hide();   // le tir reste dans les images les plus vives pendant tout le trajet et grossit en approchant
         ST.impact.forEach((c, i) => {                     // couches de l'impact, sur l'adversaire (ou au sol sous lui)
-          const tt = th - (c.retard ?? 0);
-          if (live && tt >= 0) imp[i].show(tt * (c.v ?? 1), c.alpha * (c.fade ? Math.max(0, 1 - tt / c.fade) : 1), camera, hFx.set(ap.x, c.sol ? 0.01 : ap.y + (c.dy ?? 0), ap.z), 0);
+          const tt = th - (c.retard ?? 0), rp = atk.opponent && atk.opponent.root.position, ox = rp ? rp.x : 0, oy = rp ? Math.max(0, rp.y) : 0, oz = rp ? rp.z - ap.z : 0;   // l'effet suit le corps qui recule
+          if (live && tt >= 0) imp[i].show(tt * (c.v ?? 1), c.alpha * (c.fade ? Math.max(0, 1 - tt / c.fade) : 1), camera, hFx.set(ap.x + ox, c.sol ? 0.01 : ap.y + (c.dy ?? 0) + oy, ap.z + oz), c.devant ? -0.3 : c.derriere ? 0.6 : 0);   // devant = vers la caméra, derrière = plus loin : le corps est pris DANS l'effet
           else imp[i].hide();
         });
       }

@@ -64,7 +64,7 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
   const trail = Array.from({ length: 14 }, (_, i) => sprite(1.3 - i * 0.06));
   const light = new THREE.PointLight(color, 0, 7, 1.5); group.add(light);
   // ----- adversaire : un avatar assombri, en garde, face à l'avatar du joueur -----
-  let opp = null, oppMats = [];
+  let opp = null, oppMats = [], oppBones = null, oppSide = 1;
   function setOpponent(vrm) {
     if (opp) { group.remove(opp.root); }
     const root = new THREE.Group(); root.add(vrm.scene); root.position.set(0, 0, DIST);
@@ -79,17 +79,40 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     rot('leftUpperLeg', 0, 0, -0.08 * side); rot('rightUpperLeg', 0, 0, 0.08 * side);
     h.update(); vrm.scene.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(vrm.scene); target.y = (box.min.y + box.max.y) / 2 + 0.1;
+    oppSide = side; oppBones = {};                       // poses de garde mémorisées : la réaction s'ajoute par-dessus
+    for (const n of ['spine', 'chest', 'neck', 'head', 'leftUpperLeg', 'rightUpperLeg', 'leftLowerLeg', 'rightLowerLeg', 'leftUpperArm', 'rightUpperArm', 'leftLowerArm', 'rightLowerArm']) {
+      const b = h.getNormalizedBoneNode(n); if (b) oppBones[n] = { b, x: b.rotation.x, y: b.rotation.y, z: b.rotation.z };
+    }
     opp = { root, vrm }; group.add(root);
   }
+  // Réaction de l'adversaire au coup. tt = secondes depuis l'arrivée du tir, f = force reçue (0..1 = puissance / 600).
+  // faible : il se balance ; moyenne : il recule d'un pas et plie les genoux ; forte : il est soulevé et projeté.
+  function react(tt, f) {
+    const s = oppSide, A = 0.3 + 0.7 * f;                              // amplitude
+    const env = tt < 0 ? 0 : tt < 0.07 ? tt / 0.07 : Math.exp(-(tt - 0.07) * 2.3);   // coup sec, puis retour lent
+    const wob = tt < 0 ? 0 : Math.sin(tt * 13) * Math.exp(-tt * 2.6) * (0.35 + f);   // il vacille
+    const slide = tt < 0 ? 0 : (1 - Math.exp(-tt * 6.5)) * (0.12 + 1.15 * f * f);   // recul en mètres
+    const lift = f > 0.66 && tt > 0 ? Math.sin(Math.PI * Math.min(1, tt / 0.75)) * 0.5 * (f - 0.66) / 0.34 : 0;   // soulevé
+    const set = (n, dx, dy = 0, dz = 0) => { const o = oppBones[n]; if (o) o.b.rotation.set(o.x + dx, o.y + dy, o.z + dz); };
+    set('spine', s * 0.34 * A * env + 0.05 * wob); set('chest', s * 0.3 * A * env); set('neck', s * 0.2 * A * env); set('head', s * 0.5 * A * env * (tt < 0.35 ? 1 : 0.6) - s * 0.08 * wob, 0.2 * wob);
+    const flex = (0.1 + 0.55 * f) * env;                                // genoux pliés : cuisse en avant, mollet en arrière
+    set('leftUpperLeg', s * 0.9 * flex); set('rightUpperLeg', s * 0.9 * flex * (1 - 0.3 * wob)); set('leftLowerLeg', -s * 1.4 * flex); set('rightLowerLeg', -s * 1.4 * flex);
+    const open = 0.65 * A * env; set('leftUpperArm', 0, 0, -side0(s) * open); set('rightUpperArm', 0, 0, side0(s) * open);   // les bras partent sur les côtés
+    set('leftLowerArm', 0, 0, 0); set('rightLowerArm', 0, 0, 0);
+    const drop = Math.max(0, 0.87 - (0.45 * Math.cos(0.9 * flex) + 0.42 * Math.cos(1.4 * flex - 0.9 * flex)));   // la hanche descend quand les genoux plient
+    opp.root.position.set(0.06 * wob, lift - drop, DIST + slide);
+    opp.root.rotation.y = (oppSide === 1 ? 0 : Math.PI) + 0.28 * A * wob;
+    opp.vrm.humanoid.update();                                          // recopie la pose sur les vrais os (sinon seul le corps entier bouge)
+  }
+  const side0 = (s) => s;
   const from = new THREE.Vector3(), dir = new THREE.Vector3();
   // e = secondes depuis le tir (-1 avant) ; hands = point de départ (milieu des mains) ; T = temps
-  function update(e, hands, T) {
+  function update(e, hands, T, force = 0.5) {
     const on = e >= 0 && e < 1.6;
     beam.visible = on; muzzle.visible = on; head.visible = false;
     ball.visible = sw1.visible = sw2.visible = on && e < TRAVEL + 0.05; trail.forEach((t) => { t.visible = ball.visible; });
     if (opp) {
-      const k = e >= TRAVEL ? 1 - Math.exp(-(e - TRAVEL) * 5) : 0;
-      opp.root.position.z = DIST + 0.9 * k; opp.root.rotation.x = -0.45 * k * Math.exp(-(e - TRAVEL) * 1.2);
+      react(e - TRAVEL, force);
       const flash = e >= TRAVEL ? Math.max(0, 1 - (e - TRAVEL) * 1.5) : 0;
       for (const m of oppMats) m.emissive.setRGB(0.05 + color.r * 0.7 * flash, 0.02 + color.g * 0.7 * flash, 0.09 + color.b * 0.7 * flash);
     }
@@ -104,14 +127,14 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     ball.position.copy(bp); ball.scale.setScalar(br); ballU.uTime.value = T; ballU.uPow.value = 1;
     sw1.position.copy(bp); sw2.position.copy(bp); sw1.scale.setScalar(br * 3.2); sw2.scale.setScalar(br * 4.2);
     sw1.material.rotation = T * 14; sw2.material.rotation = -T * 9; sw1.material.opacity = 0.9; sw2.material.opacity = 0.5;
-    trail.forEach((t, i) => { const g2 = Math.max(0, grow - (i + 1) * 0.035); t.position.copy(from).addScaledVector(dir, g2); t.scale.setScalar(br * (2.6 - i * 0.15)); t.material.opacity = 0.5 * (1 - i / trail.length); });
+    trail.forEach((t, i) => { const g2 = Math.max(0, grow - (i + 1) * 0.035); t.position.copy(from).addScaledVector(dir, g2); t.scale.setScalar(br * (projectile ? 2.6 - i * 0.15 : 3.4 - i * 0.2)); t.material.opacity = (projectile ? 0.5 : 0.8) * (1 - i / trail.length); });
     core.scale.set(thick, thick, len); halo.scale.set(thick * 2.3, thick * 2.3, len);
     rings.forEach((m, i) => { const u = ((T * 2.2 + i / rings.length) % 1); const z = u * len * grow; m.position.set(0, 0, z); const s = thick * (1.5 + 1.6 * u); m.scale.set(s, s, s); });
     ringMat.opacity = 0 * fade * (1 - Math.min(1, Math.max(0, e - TRAVEL) * 2));
     muzzle.position.copy(from); muzzle.scale.setScalar((0.35 + 0.08 * inten) * (1 + 0.15 * Math.sin(T * 40)) * fade); muzzle.material.opacity = fade;
     head.position.copy(from).addScaledVector(dir, grow); head.scale.setScalar((e < TRAVEL ? 0.45 + 0.06 * inten : 0.6 + 0.12 * inten) * fade); head.material.opacity = fade;
     light.position.copy(e < TRAVEL ? from.clone().addScaledVector(dir, grow) : target); light.intensity = 6 * fade;
-    if (!projectile) { beam.visible = muzzle.visible = ball.visible = sw1.visible = sw2.visible = false; trail.forEach((t) => { t.visible = false; }); }   // projectile dessiné ailleurs (planche d'images)
+    if (!projectile) { beam.visible = muzzle.visible = ball.visible = sw1.visible = sw2.visible = false; }   // projectile dessiné ailleurs (planche) : on garde seulement la traînée lumineuse derrière lui   // projectile dessiné ailleurs (planche d'images)
   }
   return { group, target, update, setOpponent, get opponent() { return opp; } };
 }

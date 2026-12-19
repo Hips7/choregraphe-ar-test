@@ -14,11 +14,11 @@ void main(){
   gl_FragColor = vec4(c, t.a * uAlpha * m);
 }`;
 
-export function makePlanche({ url, cols, rows, frames, fps = 30, size = 2, aspect = 1, color = new THREE.Color(1, 1, 1), tint = 0, gain = 1.3, loop = false, anchorY = 0.5, loopFrom = 0, loopTo = 0, cercle = 0, cercleY = 0.5 }) {
+export function makePlanche({ url, cols, rows, frames, fps = 30, size = 2, aspect = 1, color = new THREE.Color(1, 1, 1), tint = 0, gain = 1.3, loop = false, anchorY = 0.5, loopFrom = 0, loopTo = 0, cercle = 0, cercleY = 0.5, depthTest = true }) {
   const tex = new THREE.TextureLoader().load(url); tex.colorSpace = THREE.SRGBColorSpace; tex.premultiplyAlpha = false;
   const u = { uMap: { value: tex }, uFrame: { value: 0 }, uCols: { value: cols }, uRows: { value: rows }, uN: { value: frames }, uAlpha: { value: 0 }, uTint: { value: tint }, uGain: { value: gain }, uCol: { value: color.clone() }, uR: { value: cercle }, uCy: { value: cercleY } };
   const geo = new THREE.PlaneGeometry(size * aspect, size).translate(0, size * (0.5 - anchorY), 0);
-  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+  const mesh = new THREE.Mesh(geo, new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, depthTest, blending: THREE.AdditiveBlending, fog: false }));
   mesh.visible = false; mesh.frustumCulled = false; mesh.renderOrder = 5;
   return {
     mesh, u,
