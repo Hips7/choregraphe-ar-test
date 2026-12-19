@@ -168,6 +168,7 @@ async function boot() {
   const gold = inten >= 3, FX = new URL('./fx/', location.href).href;
   const pl = {
     aura: makePlanche({ url: FX + (gold ? 'aura-or.png' : 'aura-bleue.png'), cols: gold ? 6 : 7, rows: gold ? 6 : 7, frames: gold ? 36 : 48, fps: 24, size: 2.5 + 0.1 * inten, aspect: gold ? 0.92 : 0.886, color: rc, tint: gold ? 0 : (inten >= 2 ? 0.7 : 0.35), gain: 1.15, loop: true }),
+    colonne: makePlanche({ url: FX + (gold ? 'aura-or.png' : 'aura-bleue.png'), cols: gold ? 6 : 7, rows: gold ? 6 : 7, frames: gold ? 36 : 48, fps: 24, size: 2.5, aspect: 0.8, anchorY: 0, color: rc, tint: gold ? 0 : (inten >= 2 ? 0.7 : 0.35), gain: 1.2, loop: true }),   // flammes sous la carte : elles la portent
     boom: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 30, size: 2.8 + 0.25 * inten, aspect: 0.97, color: rc, tint: 0.55 }),
     tir: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 1.5 + 0.15 * inten, aspect: 1.27, color: rc, tint: 0.4, gain: 1.6 }),   // l'onde qui part des mains et file vers l'adversaire
     choc: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 3.4 + 0.3 * inten, aspect: 1.27, color: rc, tint: 0.4 }),
@@ -278,7 +279,7 @@ async function boot() {
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
-  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hFx4 = new THREE.Vector3(), hEs = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
+  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hFx4 = new THREE.Vector3(), hEs = new THREE.Vector3(), hCol = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
   let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
@@ -343,6 +344,7 @@ async function boot() {
         {                                                // la carte : monte de derrière le combattant en tournant, brille au tir, s'efface après le coup
           const pIn = Math.min(1, Math.max(0, (t - (T_INTRO + 1)) / 2.4)), cOut = t > T_HIT ? Math.max(0, 1 - (t - T_HIT) / 0.7) : 1;
           carte.update(now / 1000, pIn, live ? Math.min(1, pIn * 4) * cOut : 0, e >= 0 ? Math.exp(-e * 3) : 0, hEs.set(0, 0.9, -0.5), 2.3, camera, 1.2);
+          if (live && pIn > 0 && carte.group.visible) { hCol.copy(carte.group.position); hCol.y = 0.04; pl.colonne.mesh.scale.set(0.55 + 0.45 * pIn, 0.35 + 0.65 * pIn, 1); pl.colonne.show(now / 1000, Math.min(1, pIn * 3) * cOut * (0.8 + 0.5 * Math.exp(-Math.max(0, e) * 2)), camera, hCol, 0.02); } else pl.colonne.hide();
           A.czoom = live ? pIn * pIn * (3 - 2 * pIn) * cOut : 0;      // la caméra recule et monte un peu pour que la carte reste dans le cadre
         }
         if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }
