@@ -18,6 +18,7 @@ const AVATARS = [
   { id: 'shibu', url: '../avatars/anime-D.vrm', label: 'Shibu' },
 ];
 // minutage (secondes depuis l'appui) — la prise dure 5 s
+const RECUL = 1.12;      // le dôme est posé 12 % plus loin que la carte, sur la même ligne de vue
 const T_INTRO = 1.2, T_CLIP = 5, T_CHARGE = 0.9;      // T_CLIP : durée du geste enregistré (secondes de geste)
 const REPLAY_SPEED = 1.2, T_REPLAY = T_CLIP / REPLAY_SPEED;   // le geste est rejoué 20 % plus vite : T_REPLAY = sa durée à l'écran
 const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
@@ -343,8 +344,9 @@ async function boot() {
           carte.update(now / 1000, pIn, live ? Math.min(1, pIn * 4) * cOut : 0, e >= 0 ? Math.exp(-e * 3) : 0, hEs.set(0, 0.9, -0.5), 2.3, camera, 1.2);
           if (live && pIn > 0 && carte.group.visible) {      // dôme d'énergie derrière la carte : il la suit, puis grandit au tir
             const tir = e >= 0 ? Math.min(1, e / 0.3) : 0, k = (0.65 + 0.35 * pIn) * (1 + 0.8 * tir);
-            hCol.copy(carte.group.position); pl.dome.mesh.scale.set(k, k, 1);
-            pl.dome.show(now / 1000, Math.min(1, pIn * 3) * cOut * (0.8 + 0.4 * tir), camera, hCol, 0.25);
+            hCol.copy(carte.group.position).sub(camera.position).multiplyScalar(RECUL).add(camera.position);   // sur le même rayon que la carte, un peu plus loin : reste exactement centré derrière elle
+            hCol.y -= 0.2; pl.dome.mesh.scale.set(k * RECUL, k * RECUL, 1);               // (le centre de la bulle est un peu au-dessus du centre de son image)
+            pl.dome.show(now / 1000, Math.min(1, pIn * 3) * cOut * (0.8 + 0.4 * tir), camera, hCol, 0);
           } else pl.dome.hide();
           A.czoom = live ? pIn * pIn * (3 - 2 * pIn) * cOut : 0;      // la caméra recule et monte un peu pour que la carte reste dans le cadre
         }
