@@ -40,7 +40,7 @@ function say(msg, sub = '', actions = null) {
 }
 function fatal(msg, sub) {
   A.phase = 'error'; A.errors.push(msg);
-  const back = document.createElement('a'); back.className = 'btn'; back.href = 'index.html'; back.textContent = 'Retour';
+  const back = document.createElement('a'); back.className = 'btn'; back.href = 'index.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : '');   // le numéro de version suit : la page d'accueil se recharge aussi à jour back.textContent = 'Retour';
   say(msg, sub, [back]);
 }
 
@@ -54,6 +54,7 @@ async function boot() {
   const forced = LOCAL ? Number(params.get('puissance')) : NaN;           // tests visuels seulement : voir chaque rareté sans refaire de geste
   const power = makePower(Number.isFinite(forced) && params.has('puissance') ? { ...frozen, power: forced } : frozen, frozen.seed ?? hashClip(clip));
   A.power = power;
+  { const bk = document.getElementById('back'); if (bk && params.get('v')) bk.href = 'index.html?v=' + encodeURIComponent(params.get('v')); }   // « Retour » garde le numéro de version
   const ST = styleDe(params.get('style')); A.style = ST;                    // le style du pouvoir (carte + effets), ?style=<id>
   const rc = new THREE.Color(ST.couleur ?? power.rarity.color);
   document.documentElement.style.setProperty('--rc', '#' + rc.getHexString());

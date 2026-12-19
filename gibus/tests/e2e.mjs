@@ -25,7 +25,7 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
   page.on('dialog', (d) => d.accept());
   const reqs = []; page.on('request', (r) => reqs.push(r));
-  await page.goto(BASE + '?sim=wave,wave,sweep,wave:out,wave');
+  await page.goto(BASE + (BASE.includes('?') ? '&' : '?') + 'sim=wave,wave,sweep,wave:out,wave');
   await shot(page, '01-accueil');
   await page.getByRole('button', { name: 'Démarrer la caméra' }).click();
   await waitS(page, "S.phase==='idle'");

@@ -429,7 +429,7 @@ function render() {
       A.append(btn('Annuler', 'ghost', cancelCapture)); break;
     case 'review': stepEl.textContent = 'Ton geste'; break;
     case 'processing': stepEl.textContent = 'Analyse…'; break;
-    case 'frozen': stepEl.textContent = 'Résultat figé'; setHint(''); A.append(btn('Voir mon pouvoir', 'main', () => { window.location.href = 'pouvoir.html'; })); A.append(btn('Effacer et recommencer', 'ghost', resetAll)); break;
+    case 'frozen': stepEl.textContent = 'Résultat figé'; setHint(''); A.append(btn('Voir mon pouvoir', 'main', () => { window.location.href = 'pouvoir.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); })); A.append(btn('Effacer et recommencer', 'ghost', resetAll)); break;
   }
   renderResult(); renderHistory();
 }
