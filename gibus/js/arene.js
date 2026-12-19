@@ -168,13 +168,13 @@ async function boot() {
   const gold = inten >= 3, FX = new URL('./fx/', location.href).href;
   const pl = {
     aura: makePlanche({ url: FX + (gold ? 'aura-or.png' : 'aura-bleue.png'), cols: gold ? 6 : 7, rows: gold ? 6 : 7, frames: gold ? 36 : 48, fps: 24, size: 2.5 + 0.1 * inten, aspect: gold ? 0.92 : 0.886, color: rc, tint: gold ? 0 : (inten >= 2 ? 0.7 : 0.35), gain: 1.15, loop: true }),
-    colonne: makePlanche({ url: FX + (gold ? 'aura-or.png' : 'aura-bleue.png'), cols: gold ? 6 : 7, rows: gold ? 6 : 7, frames: gold ? 36 : 48, fps: 24, size: 2.5, aspect: 0.8, anchorY: 0, color: rc, tint: gold ? 0 : (inten >= 2 ? 0.7 : 0.35), gain: 1.2, loop: true }),   // flammes sous la carte : elles la portent
+    colonne: makePlanche({ url: FX + (gold ? 'aura-or.png' : 'aura-bleue.png'), cols: gold ? 6 : 7, rows: gold ? 6 : 7, frames: gold ? 36 : 48, fps: 24, size: 2.6, aspect: 0.92, anchorY: 0.5, color: rc, tint: gold ? 0 : (inten >= 2 ? 0.7 : 0.35), gain: 1.2, loop: true }),   // flammes derrière la carte : elles la suivent
     boom: makePlanche({ url: FX + 'explosion.png', cols: 8, rows: 5, frames: 40, fps: 30, size: 2.8 + 0.25 * inten, aspect: 0.97, color: rc, tint: 0.55 }),
     tir: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 1.5 + 0.15 * inten, aspect: 1.27, color: rc, tint: 0.4, gain: 1.6 }),   // l'onde qui part des mains et file vers l'adversaire
     choc: makePlanche({ url: FX + 'choc.png', cols: 5, rows: 5, frames: 21, fps: 30, size: 3.4 + 0.3 * inten, aspect: 1.27, color: rc, tint: 0.4 }),
     foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
   };
-  for (const k in pl) scene.add(pl[k].mesh); A.pl = pl;
+  for (const k in pl) scene.add(pl[k].mesh); A.pl = pl; pl.colonne.mesh.renderOrder = -3;   // dessinées avant la carte : elles restent derrière elle
   const imgEsprit = new URLSearchParams(location.search).get('esprit') || new URL('./fx/esprit-tigre-photo.png', location.href).href;   // ?esprit=<adresse> pour essayer une autre illustration
   const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: A.power.name }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
   document.getElementById('card').classList.add('tarot');
@@ -344,7 +344,11 @@ async function boot() {
         {                                                // la carte : monte de derrière le combattant en tournant, brille au tir, s'efface après le coup
           const pIn = Math.min(1, Math.max(0, (t - (T_INTRO + 1)) / 2.4)), cOut = t > T_HIT ? Math.max(0, 1 - (t - T_HIT) / 0.7) : 1;
           carte.update(now / 1000, pIn, live ? Math.min(1, pIn * 4) * cOut : 0, e >= 0 ? Math.exp(-e * 3) : 0, hEs.set(0, 0.9, -0.5), 2.3, camera, 1.2);
-          if (live && pIn > 0 && carte.group.visible) { hCol.copy(carte.group.position); hCol.y = 0.04; pl.colonne.mesh.scale.set(0.55 + 0.45 * pIn, 0.35 + 0.65 * pIn, 1); pl.colonne.show(now / 1000, Math.min(1, pIn * 3) * cOut * (0.8 + 0.5 * Math.exp(-Math.max(0, e) * 2)), camera, hCol, 0.02); } else pl.colonne.hide();
+          if (live && pIn > 0 && carte.group.visible) {      // flammes derrière la carte : elles la suivent, puis grandissent au tir
+            const tir = e >= 0 ? Math.min(1, e / 0.3) : 0, k = (0.65 + 0.35 * pIn) * (1 + 0.8 * tir);
+            hCol.copy(carte.group.position); pl.colonne.mesh.scale.set(k, k, 1);
+            pl.colonne.show(now / 1000, Math.min(1, pIn * 3) * cOut * (0.75 + 0.5 * tir), camera, hCol, 0.25);
+          } else pl.colonne.hide();
           A.czoom = live ? pIn * pIn * (3 - 2 * pIn) * cOut : 0;      // la caméra recule et monte un peu pour que la carte reste dans le cadre
         }
         if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL); pl.tir.show(0.1 + e * 0.4, 1, camera, hFx4.copy(hp0).lerp(ap, g), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g); }
