@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
 <title>Gibus – ton pouvoir</title>
 <style>
   :root { --ink: #070b14; --paper: #f2f5fa; --mut: #9fb0c6; --energy: #7df9ff; --rc: #4fb3e8; }
@@ -37,6 +39,14 @@
   #card .face { position: absolute; inset: 0; border-radius: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px; }
   #card .back { background: radial-gradient(circle at 50% 40%, #1b2a4d, #0a1224 70%); border: 4px solid var(--rc); box-shadow: 0 0 40px var(--rc), inset 0 0 40px color-mix(in srgb, var(--rc) 40%, transparent); font-size: 96px; font-weight: 900; color: var(--rc); animation: pulse 1s ease-in-out infinite; }
   #card .front { transform: rotateY(180deg); background: linear-gradient(160deg, #15203a, #0a1224 60%); border: 4px solid var(--rc); box-shadow: 0 0 46px var(--rc), inset 0 0 36px color-mix(in srgb, var(--rc) 30%, transparent); gap: 8px; }
+  /* carte style tarot : le dessin vient de js/carte.js (même carte que celle qui monte derrière le combattant) */
+  #card.tarot { container-type: inline-size; }
+  #card.tarot .face { padding: 0; border: none; border-radius: 4.5cqw; }
+  #card.tarot .back { background: var(--dos) center / 100% 100% no-repeat; font-size: 0; box-shadow: 0 0 40px var(--rc); }
+  #card.tarot .front { background: var(--face) center / 100% 100% no-repeat; justify-content: flex-start; box-shadow: 0 0 46px var(--rc); }
+  #card.tarot .rar, #card.tarot .pl, #card.tarot .nm { display: none; }
+  #card.tarot .pow { position: absolute; left: 0; right: 0; top: calc(12.1cqw - 3.9cqw); margin: 0; font-family: Cinzel, Georgia, serif; font-size: 7.8cqw; line-height: 1; color: #f7e3a0; text-shadow: 0 0 10px rgba(0,0,0,0.9), 0 0 18px var(--rc); }
+  #card.tarot .st { position: absolute; top: 100%; left: 0; right: 0; margin-top: 10px; }
   @keyframes pulse { 50% { box-shadow: 0 0 70px var(--rc), inset 0 0 60px color-mix(in srgb, var(--rc) 55%, transparent); } }
   #card .rar { font-weight: 900; font-size: clamp(20px, 6vw, 30px); color: var(--rc); letter-spacing: .04em; }
   #card .pow { font-weight: 900; font-size: clamp(80px, 24vw, 140px); line-height: 1; color: #fff; text-shadow: 0 0 30px var(--rc); font-variant-numeric: tabular-nums; }

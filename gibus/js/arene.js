@@ -175,9 +175,8 @@ async function boot() {
   };
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl;
   const imgEsprit = new URLSearchParams(location.search).get('esprit') || new URL('./fx/esprit-tigre-photo.png', location.href).href;   // ?esprit=<adresse> pour essayer une autre illustration
-  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, rarete: A.power.rarity.label, nom: A.power.name }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir, en scène
-  document.querySelector('#card .front').style.backgroundImage = `linear-gradient(to top, rgba(10,18,36,0.94) 28%, rgba(10,18,36,0.4) 62%, rgba(10,18,36,0)), url("${imgEsprit}")`;   // même illustration sur la carte finale
-  document.querySelector('#card .front').style.backgroundSize = 'cover'; document.querySelector('#card .front').style.backgroundPosition = 'center top';
+  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: A.power.name }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
+  document.getElementById('card').classList.add('tarot');
   A.fx = fx;
 
   // ----- avatar -----
@@ -262,6 +261,7 @@ async function boot() {
     setTimeout(() => { if (innerWidth < innerHeight) { const n = document.createElement('div'); n.textContent = '↻ Tourne ton téléphone pour le combat'; n.style.cssText = 'position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:30;background:#0b1428e6;color:#eaf6ff;font-weight:800;padding:12px 18px;border-radius:14px;pointer-events:none'; document.body.appendChild(n); setTimeout(() => n.remove(), 3500); } }, 600);
   }
   function reveal() {       // la carte se retourne, la puissance monte
+    card.style.setProperty('--face', `url(${carte.faceUrl()})`); card.style.setProperty('--dos', `url(${carte.dosUrl()})`);   // la carte finale = la même carte que celle qui a monté
     flipped = true; $('stagecard').hidden = false; $('skip').hidden = true; title.hidden = true;
     $('cRar').textContent = A.power.rarity.label.toUpperCase();
     $('cName').textContent = A.power.name;
