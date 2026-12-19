@@ -282,6 +282,7 @@ async function boot() {
 
   // ----- déroulé -----
   const speed = FAST ? 4 : 1;
+  const IMPACT_MS = 60, REDUIT = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const STOP_MS = 110; let stopFrom = -1, stopDone = false;
   let flipAt = -1, t0 = 0, played = false, flipped = false, counted = false, cheerT = 0;
   for (const [id, s] of Object.entries(STYLES)) {      // choisir un autre pouvoir : la page se relance avec ?style=<id> (même geste)
@@ -333,7 +334,8 @@ async function boot() {
       // arrêt sur image au contact (codes anime) : tout se fige ~0,11 s quand la boule touche, puis repart d'un coup
       if (A.hold == null && A.phase === 'show') {
         if (stopFrom < 0 && !stopDone && t >= T_HIT) stopFrom = now;
-        if (stopFrom >= 0) { if (now - stopFrom < STOP_MS) t = T_HIT; else { t0 += STOP_MS; t -= (STOP_MS / 1000) * speed; stopFrom = -1; stopDone = true; } }
+        if (stopFrom >= 0) { renderer.domElement.style.filter = now - stopFrom < IMPACT_MS && !REDUIT ? 'invert(1) grayscale(1) contrast(1.7)' : ''; }   // image d'impact : un seul négatif noir et blanc très contrasté, 60 ms (pas de flash répété)
+        if (stopFrom >= 0) { if (now - stopFrom < STOP_MS) t = T_HIT; else { t0 += STOP_MS; t -= (STOP_MS / 1000) * speed; stopFrom = -1; stopDone = true; renderer.domElement.style.filter = ''; } }
       }
       A.t = t;
       // avancement du déroulé
