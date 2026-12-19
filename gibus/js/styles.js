@@ -34,11 +34,11 @@ export const STYLES = {
   sakura: {
     label: 'Sakura', nom: 'Tempête de Sakura', image: 'esprit-sakura.png', couleur: 0xff6fae, debut: 0xffc2dc,
     dome: { ...P.petales, cercle: 0.47, size: 2.5, tint: 0.15, gain: 1.5, loop: true, fps: 24, dy: 0 },
-    tir: { ...P.elan, size: 1.6, grand: 0.1, tint: 0.45, gain: 1.7, t0: 0.08, v: 0.35 },
+    tir: { ...P.elan, stop: 0.68, size: 1.6, grand: 0.1, tint: 0.45, gain: 1.7, t0: 0.08, v: 0.35 },
     impact: [
       { devant: true, ...P.petales, size: 3.6, grand: 0.3, tint: 0.2, gain: 1.6, alpha: 1, fade: 1.6, fps: 36 },
-      { devant: true, ...P.choc, size: 3.0, grand: 0.3, tint: 0.7, alpha: 0.5, couleur: 0xffffff, fade: 0.9 },
-      { devant: true, ...P.explosion, ...BULLE, size: 2.2, tint: 0.6, alpha: 0.35, fade: 0.5 },
+      { devant: true, ...P.choc, size: 3.0, grand: 0.3, tint: 0.7, alpha: 0.33, couleur: 0xffffff, fade: 0.9 },
+      { devant: true, ...P.explosion, ...BULLE, size: 2.2, tint: 0.6, alpha: 0.23, fade: 0.5 },
       { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.22, fade: 0.3, dy: -0.05 },
     ],
   },
@@ -70,11 +70,10 @@ export const STYLES = {
   vent: {
     label: 'Vent', nom: 'Ailes du Vent', image: 'esprit-vent.png', couleur: 0x3fe0d8, debut: 0xffffff,
     dome: { ...P.saut, size: 2.9, tint: 0.5, gain: 1.3, loop: true, loopFrom: 7, loopTo: 13, fps: 12, dy: -0.75 },
-    tir: { ...P.elan, size: 1.7, grand: 0.12, tint: 0.5, gain: 1.8, t0: 0.05, v: 0.3 },
+    tir: { ...P.elan, stop: 0.68, size: 1.7, grand: 0.12, tint: 0.5, gain: 1.8, t0: 0.05, v: 0.3 },
     impact: [
       { devant: true, ...P.saut, size: 3.0, grand: 0.2, tint: 0.55, gain: 1.5, alpha: 1, sol: true, v: 1.0, fade: 0.5 },
-      { devant: true, ...P.elan, size: 3.0, tint: 0.5, alpha: 0.7, fade: 0.8, v: 1.2, dy: 0.3 },
-      { devant: true, ...P.choc, size: 3.0, grand: 0.3, tint: 0.6, alpha: 0.5, couleur: 0xffffff, fade: 0.9 },
+      { devant: true, ...P.choc, size: 3.0, grand: 0.3, tint: 0.6, alpha: 0.33, couleur: 0xffffff, fade: 0.9 },
       { derriere: true, ...P.explosion, ...BULLE, size: 2.9, tint: 0.7, alpha: 0.22, fade: 0.3, dy: -0.05 },
     ],
   },
