@@ -124,3 +124,6 @@ Plan proposé : (a) personnages anime CC0 VRoid (attend son oui pour télécharg
   arene.js ?esprit=<url> (test) ; aura dorée réduite 0,95 -> 0,7. Testé avec SON image (fx/prive/tigre-reference.png, NON publiée : licence inconnue,
   sans doute générée par IA). tests/video.mjs --esprit=. (Git Bash : MSYS_NO_PATHCONV=1 devant la commande sinon /gibus/ est réécrit).
   À DÉCIDER : source de l'image en production (image à lui générée par son propre compte, ou banque libre). Défaut en ligne = tigre Delapouite.
+- 19/12 — Demande Philippe (plan validé « après son début ») : geste +20 % (REPLAY_SPEED=1,2 ; T_CLIP=5 s de geste -> T_REPLAY=4,17 s à l'écran),
+  tir -20 % (TRAVEL 0,55->0,69), image du tigre 1 s après le DÉBUT du geste (sIn démarre à T_INTRO+1). Image de Philippe en défaut (fx/esprit-tigre-photo.png,
+  crédit Delapouite retiré). Nouvelle chronologie : impact 6,27 s, coup 6,96 s, carte 7,86 s. Règle : plan + go de Philippe avant tout code (mémoire).

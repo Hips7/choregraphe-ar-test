@@ -11,7 +11,7 @@ await page.goto('http://localhost:8123/gibus/index.html');
 const r = await page.evaluate(async (inten) => {
   const { makeBus, scheduleShow } = await import('/gibus/js/son.js');
   const SR = 44100, SEC = 11.6, ac = new OfflineAudioContext(2, SR * SEC, SR);
-  const bus = makeBus(ac); scheduleShow(bus, 0.05, inten);
+  const bus = makeBus(ac); scheduleShow(bus, 0.05, inten, { D: 6.267, hit: 0.69, flip: 1.59 });   // mêmes instants que arene.js (T_IMPACT, TRAVEL, T_FLIP)
   const buf = await ac.startRendering();
   const L = buf.getChannelData(0), R = buf.getChannelData(1), pcm = new Int16Array(L.length * 2);
   let peak = 0; const rms = [];

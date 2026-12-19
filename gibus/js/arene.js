@@ -18,7 +18,8 @@ const AVATARS = [
   { id: 'shibu', url: '../avatars/anime-D.vrm', label: 'Shibu' },
 ];
 // minutage (secondes depuis l'appui) — la prise dure 5 s
-const T_INTRO = 1.2, T_REPLAY = 5, T_CHARGE = 0.9;
+const T_INTRO = 1.2, T_CLIP = 5, T_CHARGE = 0.9;      // T_CLIP : durée du geste enregistré (secondes de geste)
+const REPLAY_SPEED = 1.2, T_REPLAY = T_CLIP / REPLAY_SPEED;   // le geste est rejoué 20 % plus vite : T_REPLAY = sa durée à l'écran
 const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
 const T_HIT = T_IMPACT + TRAVEL;                     // la boule frappe l'adversaire
 const T_FLIP = T_HIT + 0.9, T_COUNT = 1.3;
@@ -173,7 +174,7 @@ async function boot() {
     foudre: makePlanche({ url: FX + 'foudre.png', cols: 6, rows: 4, frames: 22, fps: 30, size: 2.4 + 0.2 * inten, aspect: 1.13, color: rc, tint: 0.5 }),
   };
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl;
-  const imgEsprit = new URLSearchParams(location.search).get('esprit');   // test : ?esprit=<adresse d'une illustration> (hors production)
+  const imgEsprit = new URLSearchParams(location.search).get('esprit') || new URL('./fx/esprit-tigre-photo.png', location.href).href;   // ?esprit=<adresse> pour essayer une autre illustration   // test : ?esprit=<adresse d'une illustration> (hors production)
   const esprit = makeEsprit(imgEsprit ? { color: rc, image: imgEsprit, size: 3.7, aspect: 0.684 } : { color: rc }); scene.add(esprit.mesh); A.esprit = esprit;   // l'incarnation (tigre) derrière le joueur
   A.fx = fx;
 
@@ -289,7 +290,7 @@ async function boot() {
       // avancement du déroulé
       let gest = 0;                     // temps dans le geste (s)
       if (A.phase === 'show' || A.phase === 'reveal') {
-        gest = Math.min(T_REPLAY, Math.max(0, t - T_INTRO));
+        gest = Math.min(T_CLIP, Math.max(0, (t - T_INTRO) * REPLAY_SPEED));
         const charge = Math.min(1, Math.max(0, (t - T_INTRO - T_REPLAY) / T_CHARGE));
         // textes
         if (A.phase === 'show') { title.hidden = t >= T_IMPACT; title.textContent = t < T_INTRO + T_REPLAY ? 'TON GESTE' : 'LE POUVOIR MONTE…'; }
@@ -312,7 +313,7 @@ async function boot() {
         const intro = Math.min(1, Math.max(0, t / T_INTRO));
         av.group.scale.setScalar(0.001 + 0.999 * (1 - Math.pow(1 - intro, 3)));
         if (A.phase === 'show' && t >= T_INTRO + T_REPLAY) poseFinal(Math.min(1, (t - T_INTRO - T_REPLAY) / T_CHARGE), dt);        // geste final : on pousse les mains vers l'adversaire
-        else if (A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done') poseAt(A.phase === 'show' ? gest : T_REPLAY, dt);
+        else if (A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done') poseAt(A.phase === 'show' ? gest : T_CLIP, dt);
         // mains → traînées (seulement pendant le geste)
         if (A.phase === 'show' && t >= T_INTRO && t < T_INTRO + T_REPLAY + 0.2) {
           for (let i = 0; i < 2; i++) { const n = handNodes[i]; if (n) { n.getWorldPosition(hp0); pushTrail(i, hp0); } }
@@ -338,7 +339,7 @@ async function boot() {
         if (live && t < T_FLIP + 0.3) pl.aura.show(t, aIn * aOut * 0.7, camera, hAura.set(0, 1.05, 0), 0.25); else pl.aura.hide();
         const th = t - T_HIT, ap = atk.target, e = t - T_IMPACT;
         {                                                // l'esprit du tigre : monte avec le pouvoir, rugit au tir, s'efface avant la carte
-          const sIn = Math.min(1, Math.max(0, (t - (T_INTRO + T_REPLAY - 0.4)) / 0.9)), sOut = t > T_HIT ? Math.max(0, 1 - (t - T_HIT) / 0.7) : 1;
+          const sIn = Math.min(1, Math.max(0, (t - (T_INTRO + 1)) / 0.9)), sOut = t > T_HIT ? Math.max(0, 1 - (t - T_HIT) / 0.7) : 1;
           const roar = e >= 0 ? Math.exp(-e * 3) : 0;
           esprit.update(now / 1000, live ? sIn * sIn * (3 - 2 * sIn) * sOut : 0, roar, hEs.set(0, imgEsprit ? 1.55 : 2.3, -0.7), camera, 2.4);
         }
@@ -391,7 +392,7 @@ async function boot() {
   };
   // pour les tests : à l'instant sec, les directions des membres demandées par le geste (clip) et celles réellement dessinées par l'avatar
   // hauteur (cm) du pied le plus bas à chaque instant du geste, avec la vraie cadence (60 images/s) : doit rester ~constante (pas de petits bonds)
-  A.pieds = (dur = T_REPLAY) => {
+  A.pieds = (dur = T_CLIP) => {
     av.group.scale.setScalar(1); const h = av.vrm.humanoid, out = [], P = new THREE.Vector3();
     for (let s = 0; s <= dur; s += 1 / 60) { poseAt(s, 1 / 60); scene.updateMatrixWorld(true);
       out.push(Math.min(...['leftFoot', 'rightFoot', 'leftToes', 'rightToes'].filter((n) => h.getRawBoneNode(n)).map((n) => h.getRawBoneNode(n).getWorldPosition(P).y)) * 100); }

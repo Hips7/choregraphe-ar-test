@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { NOISE } from './effets.js';
 
 export const DIST = 2.6;            // distance avatar -> adversaire (m)
-export const TRAVEL = 0.55;         // durée du trajet de la boule d'énergie (s)
+export const TRAVEL = 0.69;         // durée du trajet de la boule d'énergie (s)
 
 const BEAM_VERT = `varying vec2 vUv; varying vec3 vN; varying vec3 vV;
 void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position, 1.0); vV = -mv.xyz; gl_Position = projectionMatrix * mv; }`;
