@@ -5,10 +5,15 @@ import { NOISE } from './effets.js';
 
 export const DIST = 2.6;            // distance avatar -> adversaire (m)
 export const TRAVEL = 0.69;
-// 10 coups tous à la même vitesse (×9) ; le dernier fait l'explosion : S = départ, v = vitesse, H = instant du choc (secondes depuis le tir)
-export const SAL = (() => { const v = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9], gap = [0, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05]; let prev = 0; return v.map((x, i) => { const S = i ? prev + gap[i] : 0, H = S + TRAVEL / x; prev = H; return { S, v: x, H }; }); })();
-export const H_FIRST = SAL[0].H;
-export const H_LAST = SAL[SAL.length - 1].H;
+// rafale : liste des coups (S = départ, v = vitesse, H = instant du choc, en secondes depuis le tir). Chaque pouvoir règle la sienne : nombre, vitesses, écarts.
+export const SAL = [];
+export let H_FIRST = TRAVEL / 9, H_LAST = TRAVEL / 9;
+export function setRafale({ v = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9], gap = [0, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05] } = {}) {
+  SAL.length = 0; let prev = 0;
+  v.forEach((x, i) => { const g = gap[Math.min(i, gap.length - 1)], S = i ? prev + (i < gap.length ? g : gap[gap.length - 1]) : 0, H = S + TRAVEL / x; prev = H; SAL.push({ S, v: x, H }); });
+  H_FIRST = SAL[0].H; H_LAST = SAL[SAL.length - 1].H;
+}
+setRafale();
 export const remap = (e) => { let k = 0; while (k + 1 < SAL.length && e >= SAL[k + 1].S) k++; return (e - SAL[k].S) * SAL[k].v; };   // temps de vol de la salve en cours
 export const _x = 0;         // durée du trajet de la boule d'énergie (s)
 
@@ -124,7 +129,8 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     const sky = head ? head.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.4, 2.2, (Math.random() - 0.5) * 0.4)) : null;
     return [[sky, head, chest, hips, kl, fl], [chest, el, hl], [chest, er, hr], [hips, kr, fr]].map((c) => c.filter(Boolean));
   }
-  let stopK = 1;   // < 1 : la traînée du tir s'arrête avant le corps
+  let stopK = 1, tint = null;   // tint : couleur du coup en cours (les coups alternent de couleur)
+   // < 1 : la traînée du tir s'arrête avant le corps
   const rimU = { value: new THREE.Color(0x8866ff) }, rimK = { value: 0.8 };
   const from = new THREE.Vector3(), dir = new THREE.Vector3();
   // e = secondes depuis le tir (-1 avant) ; hands = point de départ (milieu des mains) ; T = temps
@@ -136,8 +142,8 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
       react(e - H_FIRST, force, SAL.slice(1).map((s) => e - s.H));
       const fl = (x) => x >= 0 ? 1.6 * Math.exp(-x * 2.4) + 0.25 * Math.max(0, Math.sin(x * 40)) * Math.exp(-x * 1.5) : 0;
       const flash = Math.max(fl(e - H_FIRST), ...SAL.slice(1).map((s, k) => (k === SAL.length - 2 ? 1.3 : 0.9) * fl(e - s.H)));   // le corps s'illumine de la couleur du pouvoir et crépite
-      rimU.value.copy(color); rimK.value = 0.9 + 1.2 * flash;
-      for (const m of oppMats) m.emissive.setRGB(0.05 + color.r * 0.7 * flash, 0.02 + color.g * 0.7 * flash, 0.09 + color.b * 0.7 * flash);
+      rimU.value.copy(tint || color); rimK.value = 0.9 + 1.2 * flash;
+      { const cc = tint || color; for (const m of oppMats) m.emissive.setRGB(0.05 + cc.r * 0.7 * flash, 0.02 + cc.g * 0.7 * flash, 0.09 + cc.b * 0.7 * flash); }
     }
     if (!on) { light.intensity = 0; return; }
     e = remap(er);   // salves suivantes : le projectile repart, de plus en plus vite
@@ -160,5 +166,5 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     light.position.copy(e < TRAVEL ? from.clone().addScaledVector(dir, grow) : target); light.intensity = 6 * fade;
     if (!projectile) { beam.visible = muzzle.visible = ball.visible = sw1.visible = sw2.visible = false; }   // projectile dessiné ailleurs (planche) : on garde seulement la traînée lumineuse derrière lui   // projectile dessiné ailleurs (planche d'images)
   }
-  return { group, target, update, setOpponent, bodyChains, setStop(k) { stopK = k; }, get opponent() { return opp; } };
+  return { group, target, update, setOpponent, bodyChains, setStop(k) { stopK = k; }, setTint(c) { tint = c; }, get opponent() { return opp; } };
 }
