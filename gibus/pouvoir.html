@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#070b14">
 <link rel="icon" href="data:,">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
 <title>Gibus – ton pouvoir</title>
 <style>
   :root { --ink: #070b14; --paper: #f2f5fa; --mut: #9fb0c6; --energy: #7df9ff; --rc: #4fb3e8; }
@@ -39,6 +37,8 @@
   #card .face { position: absolute; inset: 0; border-radius: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 18px; }
   #card .back { background: radial-gradient(circle at 50% 40%, #1b2a4d, #0a1224 70%); border: 4px solid var(--rc); box-shadow: 0 0 40px var(--rc), inset 0 0 40px color-mix(in srgb, var(--rc) 40%, transparent); font-size: 96px; font-weight: 900; color: var(--rc); animation: pulse 1s ease-in-out infinite; }
   #card .front { transform: rotateY(180deg); background: linear-gradient(160deg, #15203a, #0a1224 60%); border: 4px solid var(--rc); box-shadow: 0 0 46px var(--rc), inset 0 0 36px color-mix(in srgb, var(--rc) 30%, transparent); gap: 8px; }
+  /* police Cinzel (licence SIL OFL), hébergée avec l'appli : aucune requête vers Google */
+  @font-face { font-family: 'Cinzel'; src: url(fonts/cinzel-latin.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
   /* carte style tarot : le dessin vient de js/carte.js (même carte que celle qui monte derrière le combattant) */
   #card.tarot { container-type: inline-size; }
   #card.tarot .face { padding: 0; border: none; border-radius: 4.5cqw; }
@@ -70,7 +70,22 @@
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
-  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js"
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js",
+  "./js/app.js": "./js/app.js?v=20261219-1632",
+  "./js/arene.js": "./js/arene.js?v=20261219-1632",
+  "./js/attaque.js": "./js/attaque.js?v=20261219-1632",
+  "./js/avatar.js": "./js/avatar.js?v=20261219-1632",
+  "./js/carte.js": "./js/carte.js?v=20261219-1632",
+  "./js/clip.js": "./js/clip.js?v=20261219-1632",
+  "./js/effets.js": "./js/effets.js?v=20261219-1632",
+  "./js/esprit.js": "./js/esprit.js?v=20261219-1632",
+  "./js/frame.js": "./js/frame.js?v=20261219-1632",
+  "./js/planche.js": "./js/planche.js?v=20261219-1632",
+  "./js/pose.js": "./js/pose.js?v=20261219-1632",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261219-1632",
+  "./js/similarity.js": "./js/similarity.js?v=20261219-1632",
+  "./js/son.js": "./js/son.js?v=20261219-1632",
+  "./js/store.js": "./js/store.js?v=20261219-1632"
 } }
 </script>
 </head>
@@ -99,7 +114,7 @@
 <button id="mute" aria-pressed="false">Son : oui</button>
 <div id="flash"></div>
 <div id="center"><div class="msg" id="msg">Chargement de l'arène…</div><div class="sub" id="sub"></div><div id="act"></div></div>
-<script type="module" src="js/arene.js"></script>
+<script type="module" src="js/arene.js?v=20261219-1632"></script>
 <script>
   // si les bibliothèques 3D ne se chargent pas (réseau faible), on le dit au lieu de rester sur « Chargement… »
   setTimeout(() => {
