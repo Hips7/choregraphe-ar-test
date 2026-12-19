@@ -100,7 +100,7 @@ export function makeCarte({ color, imageUrl, gemmes, nom, hauteur = 1.5 }) {
   const front = new THREE.Mesh(geo, mat(tf)), back = new THREE.Mesh(geo, mat(tb)); back.rotation.y = Math.PI; front.position.z = 0.002; back.position.z = -0.002;
   const gc = document.createElement('canvas'); gc.width = gc.height = 128; const gx = gc.getContext('2d'); const rg = gx.createRadialGradient(64, 64, 0, 64, 64, 64);
   rg.addColorStop(0, 'rgba(255,255,255,0.9)'); rg.addColorStop(0.4, 'rgba(255,255,255,0.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); gx.fillStyle = rg; gx.fillRect(0, 0, 128, 128);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(hauteur * 2.2, hauteur * 2.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), color: new THREE.Color(0xffd98a).lerp(color, 0.4).multiplyScalar(0.8), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.position.z = -0.01;
+  const halo = new THREE.Mesh(new THREE.PlaneGeometry(hauteur * 2.2, hauteur * 2.2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc), color: new THREE.Color(0xffd98a).lerp(color, 0.75).multiplyScalar(0.7), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); halo.position.z = -0.01;
   const group = new THREE.Group(); group.add(halo, front, back); group.visible = false; group.traverse((o) => { o.frustumCulled = false; if (o !== group) o.renderOrder = -2; });   // (pas sur le groupe : son ordre passerait avant tout le reste)
   const spin = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), fwd = new THREE.Vector3(), right = new THREE.Vector3();
   return {

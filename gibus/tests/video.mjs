@@ -28,7 +28,7 @@ await page.evaluate(async (realClip) => {
   localStorage.setItem('gibus.geste-3d.v1', realClip || JSON.stringify(packClip(buildClip(frames))));   // --clip=fichier : un vrai geste enregistré sur téléphone
   localStorage.setItem('gibus.resultat-fige.v1', JSON.stringify({ power: 600, percent: 95, moves: 9.4, tries: 5, at: new Date().toISOString(), seed: 12345 }));
 }, realClip);
-await page.goto(base + `pouvoir.html?puissance=${power}&avatar=${flag('avatar', 'vita')}${flag('esprit', '') ? '&esprit=' + encodeURIComponent(flag('esprit', '')) : ''}`);
+await page.goto(base + `pouvoir.html?puissance=${power}&avatar=${flag('avatar', 'vita')}${flag('style', '') ? '&style=' + flag('style', '') : ''}${flag('esprit', '') ? '&esprit=' + encodeURIComponent(flag('esprit', '')) : ''}`);
 await page.waitForFunction(() => window.__arene && window.__arene.ready, null, { timeout: 90000 });
 await page.evaluate(() => { window.__arene.virtual = true; window.__arene.muted = true; });
 await page.getByRole('button', { name: /Révéler/ }).click();

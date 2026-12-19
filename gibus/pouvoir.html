@@ -56,6 +56,10 @@
   #after { position: fixed; left: 0; right: 0; bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 16; display: flex; gap: 8px; justify-content: center; padding: 0 10px; }
   #after > * { flex: 1 1 0; min-width: 0; padding: 12px 8px; min-height: 52px; font-size: .95rem; text-align: center; }
   #after[hidden] { display: none; }
+  #styles { position: fixed; left: 0; right: 0; bottom: calc(80px + env(safe-area-inset-bottom)); z-index: 16; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; padding: 0 10px; }
+  #styles[hidden] { display: none; }
+  #styles button { min-height: 36px; padding: 6px 12px; border-radius: 999px; font-family: Cinzel, Georgia, serif; font-size: .8rem; background: rgba(10,12,22,.82); color: #f0cf7a; border: 1px solid rgba(240,207,122,.45); }
+  #styles button.on { background: #f0cf7a; color: #1a1206; }
   /* téléphone tourné (paysage, conseillé pour le combat vu de profil) : textes et carte à l'échelle de la hauteur */
   @media (orientation: landscape) and (max-height: 560px) {
     #title { top: calc(10px + env(safe-area-inset-top)); font-size: clamp(22px, 10vh, 46px); }
@@ -63,6 +67,7 @@
     #card .rar { font-size: 5.5vh; } #card .pow { font-size: 21vh; } #card .pl { font-size: 3.2vh; } #card .nm { font-size: 7vh; } #card .st { font-size: 3.2vh; margin-top: 4px; }
     #after { left: auto; right: 10px; width: min(60vw, 480px); }
     #after > * { min-height: 40px; padding: 8px 6px; }
+    #styles { left: 10px; right: auto; bottom: calc(14px + env(safe-area-inset-bottom)); width: min(36vw, 300px); justify-content: flex-start; }
   }
   @media (prefers-reduced-motion: reduce) { #card .in { transition: none; } #card .back { animation: none; } }
 </style>
@@ -71,21 +76,22 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
   "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js",
-  "./js/app.js": "./js/app.js?v=20261219-1654",
-  "./js/arene.js": "./js/arene.js?v=20261219-1654",
-  "./js/attaque.js": "./js/attaque.js?v=20261219-1654",
-  "./js/avatar.js": "./js/avatar.js?v=20261219-1654",
-  "./js/carte.js": "./js/carte.js?v=20261219-1654",
-  "./js/clip.js": "./js/clip.js?v=20261219-1654",
-  "./js/effets.js": "./js/effets.js?v=20261219-1654",
-  "./js/esprit.js": "./js/esprit.js?v=20261219-1654",
-  "./js/frame.js": "./js/frame.js?v=20261219-1654",
-  "./js/planche.js": "./js/planche.js?v=20261219-1654",
-  "./js/pose.js": "./js/pose.js?v=20261219-1654",
-  "./js/pouvoir.js": "./js/pouvoir.js?v=20261219-1654",
-  "./js/similarity.js": "./js/similarity.js?v=20261219-1654",
-  "./js/son.js": "./js/son.js?v=20261219-1654",
-  "./js/store.js": "./js/store.js?v=20261219-1654"
+  "./js/app.js": "./js/app.js?v=20261219-1744",
+  "./js/arene.js": "./js/arene.js?v=20261219-1744",
+  "./js/attaque.js": "./js/attaque.js?v=20261219-1744",
+  "./js/avatar.js": "./js/avatar.js?v=20261219-1744",
+  "./js/carte.js": "./js/carte.js?v=20261219-1744",
+  "./js/clip.js": "./js/clip.js?v=20261219-1744",
+  "./js/effets.js": "./js/effets.js?v=20261219-1744",
+  "./js/esprit.js": "./js/esprit.js?v=20261219-1744",
+  "./js/frame.js": "./js/frame.js?v=20261219-1744",
+  "./js/planche.js": "./js/planche.js?v=20261219-1744",
+  "./js/pose.js": "./js/pose.js?v=20261219-1744",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261219-1744",
+  "./js/similarity.js": "./js/similarity.js?v=20261219-1744",
+  "./js/son.js": "./js/son.js?v=20261219-1744",
+  "./js/store.js": "./js/store.js?v=20261219-1744",
+  "./js/styles.js": "./js/styles.js?v=20261219-1744"
 } }
 </script>
 </head>
@@ -105,6 +111,7 @@
     </div>
   </div></div>
 </div>
+<div id="styles" hidden></div>
 <div id="after" hidden>
   <button id="again">Rejouer le geste</button>
   <button id="other">Autre avatar</button>
@@ -114,7 +121,7 @@
 <button id="mute" aria-pressed="false">Son : oui</button>
 <div id="flash"></div>
 <div id="center"><div class="msg" id="msg">Chargement de l'arène…</div><div class="sub" id="sub"></div><div id="act"></div></div>
-<script type="module" src="js/arene.js?v=20261219-1654"></script>
+<script type="module" src="js/arene.js?v=20261219-1744"></script>
 <script>
   // si les bibliothèques 3D ne se chargent pas (réseau faible), on le dit au lieu de rester sur « Chargement… »
   setTimeout(() => {
