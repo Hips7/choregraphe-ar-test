@@ -5,7 +5,7 @@ import { loadVRM, makeAvatar, addOutline } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
 import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
-import { makeAttaque, DIST, TRAVEL, S2, H2, S3, H3 } from './attaque.js';
+import { makeAttaque, DIST, TRAVEL, SAL, H_LAST } from './attaque.js';
 import { makePlanche } from './planche.js';
 import { makeCarte } from './carte.js';
 import { STYLES, styleDe } from './styles.js';
@@ -24,7 +24,7 @@ const T_INTRO = 1.2, T_CLIP = 5, T_CHARGE = 0.9;      // T_CLIP : durée du gest
 const REPLAY_SPEED = 1.2, T_REPLAY = T_CLIP / REPLAY_SPEED;   // le geste est rejoué 20 % plus vite : T_REPLAY = sa durée à l'écran
 const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
 const T_HIT = T_IMPACT + TRAVEL;                     // la boule frappe l'adversaire
-const T_FLIP = T_IMPACT + H3 + 0.9, T_COUNT = 1.3;
+const T_FLIP = T_IMPACT + H_LAST + 0.9, T_COUNT = 1.3;
 
 const params = new URLSearchParams(location.search);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);      // les réglages de test n'existent qu'en local : en ligne, la rareté ne se choisit pas
@@ -266,7 +266,7 @@ async function boot() {
       bus = bus || makeBus(ac); applyMute();
       const t = ac.currentTime + 0.03, D = T_IMPACT / speed;
       showG = makeGroup(bus, 0.55);
-      sonCharge(bus, showG, t, inten, D); sonImpact(bus, showG, t + T_HIT / speed, inten); sonImpact(bus, showG, t + (T_IMPACT + H2) / speed, inten * 0.7); sonImpact(bus, showG, t + (T_IMPACT + H3) / speed, inten * 0.6); sonReveal(bus, showG, t + T_FLIP / speed, inten, T_COUNT / speed);
+      sonCharge(bus, showG, t, inten, D); sonImpact(bus, showG, t + T_HIT / speed, inten); SAL.slice(1).forEach((s, k, all) => sonImpact(bus, showG, t + (T_IMPACT + s.H) / speed, inten * (k === all.length - 1 ? 1.5 : 0.55))); sonReveal(bus, showG, t + T_FLIP / speed, inten, T_COUNT / speed);
     } catch (e) { /* le son est un bonus */ }
   }
   function audioSkip() {                 // « Passer » : on coupe la montée et on joue le choc tout de suite
@@ -379,7 +379,7 @@ async function boot() {
       // effets d'énergie (le flash blanc suit le temps des effets, pas une transition CSS : même rendu en capture vidéo)
       const chargeNow = A.phase === 'show' ? Math.min(1, Math.max(0, (t - T_INTRO - T_REPLAY) / T_CHARGE)) : 0;
       if (av && handNodes[0] && handNodes[1]) { handNodes[0].getWorldPosition(hm); handNodes[1].getWorldPosition(hm2); hm.add(hm2).multiplyScalar(0.5); }
-      fx.update({ orbAt: hm, charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)), firing: (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP, zap: ST.zap && ((fx.after >= 0 && fx.after < 0.65 && Math.random() < 1 - fx.after / 0.8) || (t - T_IMPACT >= H2 && t - T_IMPACT < H3 + 0.5 && Math.random() < 0.7)) ? atk.bodyChains() : null }, A.hold != null ? 0 : dt);
+      fx.update({ orbAt: hm, charge: chargeNow, on: A.phase === 'show' || A.phase === 'reveal' || A.phase === 'done', gestP: Math.min(1, Math.max(0, (t - T_INTRO) / T_REPLAY)), firing: (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP, zap: ST.zap && ((fx.after >= 0 && fx.after < 0.65 && Math.random() < 1 - fx.after / 0.8) || (t - T_IMPACT >= SAL[1].H && t - T_IMPACT < H_LAST + 0.7 && Math.random() < 0.7)) ? atk.bodyChains() : null }, A.hold != null ? 0 : dt);
       // l'attaque : le rayon part des mains vers l'adversaire (qui n'est là que pendant l'attaque)
       const atkOn = (A.phase === 'show' || A.phase === 'reveal') && t >= T_IMPACT && t < T_FLIP;
       if (atk.opponent) atk.opponent.root.visible = atkOn;
@@ -400,15 +400,16 @@ async function boot() {
           } else pl.dome.hide();
           A.czoom = live ? pIn * pIn * (3 - 2 * pIn) * cOut : 0;      // la caméra recule et monte un peu pour que la carte reste dans le cadre
         }
+        let kS = -1;
         if (live && e >= 0 && e < TRAVEL + 0.06) { const g = Math.min(1, e / TRAVEL), sp = ST.tir.stop ?? 1, fin = sp < 1 ? 1 - ez(Math.min(1, Math.max(0, (g - 0.7) / 0.25))) : 1; pl.tir.show(ST.tir.t0 + e * ST.tir.v, fin, camera, hFx4.copy(hp0).lerp(ap, g * sp), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g * sp); }   // stop < 1 : les cercles s'arrêtent et s'éteignent avant le corps
-        else if (live && e >= S3 && e < H3 + 0.06) { const g = Math.min(1, (e - S3) / (H3 - S3)), sp = ST.tir.stop ?? 1, fin = sp < 1 ? 1 - ez(Math.min(1, Math.max(0, (g - 0.7) / 0.25))) : 1; pl.tir.show(ST.tir.t0 + (e - S3) * 2.5 * ST.tir.v, fin, camera, hFx4.copy(hp0).lerp(ap, g * sp), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g * sp); }   // 3e salve
-        else if (live && e >= S2 && e < H2 + 0.06) { const g = Math.min(1, (e - S2) / (H2 - S2)), sp = ST.tir.stop ?? 1, fin = sp < 1 ? 1 - ez(Math.min(1, Math.max(0, (g - 0.7) / 0.25))) : 1; pl.tir.show(ST.tir.t0 + (e - S2) * 2 * ST.tir.v, fin, camera, hFx4.copy(hp0).lerp(ap, g * sp), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g * sp); }   // 2e salve, 2 fois plus vite
+        else if (live && (kS = SAL.findLastIndex((s, k) => k > 0 && e >= s.S && e < s.H + 0.06)) > 0) { const s = SAL[kS], g = Math.min(1, (e - s.S) / (s.H - s.S)), sp = ST.tir.stop ?? 1, fin = sp < 1 ? 1 - ez(Math.min(1, Math.max(0, (g - 0.7) / 0.25))) : 1; pl.tir.show(ST.tir.t0 + (e - s.S) * s.v * ST.tir.v, fin, camera, hFx4.copy(hp0).lerp(ap, g * sp), 0); pl.tir.mesh.scale.setScalar(0.8 + 0.5 * g * sp); }   // salves 2 à 5 : de plus en plus vite
         else pl.tir.hide();   // le tir reste dans les images les plus vives pendant tout le trajet et grossit en approchant
         ST.impact.forEach((c, i) => {                     // couches de l'impact, sur l'adversaire (ou au sol sous lui)
           const tt = th - (c.retard ?? 0), rp = atk.opponent && atk.opponent.root.position, ox = rp ? rp.x : 0, oy = rp ? Math.max(0, rp.y) : 0, oz = rp ? rp.z - ap.z : 0;   // l'effet suit le corps qui recule
-          const t3 = e - H3, t2 = e - H2, rep = t2 >= 0, tu = t3 >= 0 ? t3 * 1.9 : rep ? t2 * 1.6 : tt;   // 2e choc : l'impact est rejoué, 1,6 fois plus vite
-          if (live && tu >= 0) imp[i].show(tu * (c.v ?? 1), c.alpha * (rep ? 0.85 : 1) * (c.fade ? Math.max(0, 1 - tu / c.fade) : 1), camera, hFx.set(ap.x + ox, c.sol ? 0.01 : ap.y + (c.dy ?? 0) + oy, ap.z + oz), c.devant ? -0.3 : c.derriere ? 0.6 : 0);   // devant = vers la caméra, derrière = plus loin : le corps est pris DANS l'effet
+          const kH = SAL.findLastIndex((s) => e >= s.H), rep = kH > 0, last = kH === SAL.length - 1, tu = rep ? (e - SAL[kH].H) * (1.5 + 0.12 * kH) * (last ? 0.8 : 1) : tt;   // chaque choc rejoue l'impact ; le dernier est plus gros et plus long
+          if (live && tu >= 0) imp[i].show(tu * (c.v ?? 1), c.alpha * (last ? 1.15 : rep ? 0.85 : 1) * (c.fade ? Math.max(0, 1 - tu / c.fade) : 1), camera, hFx.set(ap.x + ox, c.sol ? 0.01 : ap.y + (c.dy ?? 0) + oy, ap.z + oz), c.devant ? (last ? 0 : -0.3) : c.derriere ? 0.6 : 0);   // devant = vers la caméra, derrière = plus loin : le corps est pris DANS l'effet
           else imp[i].hide();
+          imp[i].mesh.scale.setScalar(last ? 1.7 : 1);   // grosse explosion finale
         });
       }
       cheer = Math.max(0, cheer - dt * 0.35); updateCrowd(now / 1000);
@@ -416,7 +417,7 @@ async function boot() {
       const orb = A.orbit != null ? A.orbit : Math.sin(t * 0.35) * 0.3;               // reste entre les deux poteaux de face (à ±22°)
       const cz = A.czoom || 0, dist = A.camDist * (A.phase === 'loading' || A.phase === 'ready' ? 1.15 : (1 - Math.min(0.12, Math.max(0, (t - T_IMPACT)) * 0.2)) * (1 + 0.35 * cz));
       camera.position.set(Math.sin(orb) * dist, 1.15, Math.cos(orb) * dist);
-      const sh = played && t - T_HIT < 0.45 ? (0.45 - (t - T_HIT)) * 0.12 : 0;      // tremblement à l'impact
+      const tl = t - T_IMPACT - H_LAST, sh = played && t - T_HIT < 0.45 ? (0.45 - (t - T_HIT)) * 0.12 : tl >= 0 && tl < 0.6 ? (0.6 - tl) * 0.3 : 0;   // secousse plus forte au dernier coup      // tremblement à l'impact
       camera.position.x += (Math.random() - 0.5) * sh; camera.position.y += (Math.random() - 0.5) * sh;
       camera.lookAt(0, 0.95 + 0.3 * cz, 0);
       // plans façon anime : par-dessus l'épaule quand le rayon part, puis face à l'adversaire quand il est touché
