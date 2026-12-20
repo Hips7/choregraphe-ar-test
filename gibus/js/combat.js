@@ -1,0 +1,325 @@
+// Combat contre l'ordinateur : vue de profil, cartes jouées une à une, révélation simultanée, tirs qui se rencontrent au milieu.
+// Les règles (dégâts, manches, choix de l'ordinateur) viennent de regles.js ; le minutage des coups de duel-plan.js ; ici : la mise en scène.
+import * as THREE from 'three';
+import { makeJeu, AVATARS } from './jeu.js';
+import { ZONES, PLAFOND, echange, cartesJouables, resteManche, mancheContinue, nouveauCombat, verifier, choixOrdinateur, carteAuHasard } from './regles.js';
+import { planifier, T } from './duel-plan.js';
+import { STYLES } from './styles.js';
+import { clipDe } from './gestes-base.js';
+import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
+import { makeBus, makeGroup } from './son.js';
+import { makeCombattant } from './combattant.js';
+import { makeDecor, makeFx, ZONE_Y } from './combat-fx.js';
+import { $, el, carteElement, carteCanvas, lierPages, confirmer, aller, virgule } from './ui.js';
+
+const DIST = 2.6, params = new URLSearchParams(location.search);
+const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+const TS = LOCAL ? Math.max(0.2, Math.min(8, +params.get('ts') || 1)) : 1;   // vitesse du jeu (tests seulement)
+const AUTO = LOCAL && params.get('auto') === '1';                             // le joueur est joué automatiquement (tests)
+const MUET = LOCAL && params.get('muet') === '1';
+const FIRST_PICK = 15;                                                        // secondes pour poser la première carte d'une manche
+lierPages();
+
+const jeu = makeJeu(), deckJ = jeu.deck(), pret = jeu.deckPret(deckJ);
+const G = { combat: nouveauCombat(), mains: [deckJ, jeu.deckOrdinateur()], jouees: [[], []], depense: [0, 0], malus: [0, 0], dernier: [null, null], choix: [null, null], pick: null, ex: null, fini: false, mort: [false, false], vie0: [0, 0] };
+window.__gibus = { G, get now() { return now; }, get F() { return F; }, camera: () => camera, scene: () => scene };
+let now = 0, slow = 1, shake = 0, ac = null, bus = null, grp = null, sons = null;
+const agenda = [];
+const apres = (t, fn) => { const e = { t, fn }; agenda.push(e); agenda.sort((a, b) => a.t - b.t); return e; };
+
+// ---------- écran de chargement / erreurs ----------
+const charge = $('charge'), chargeTxt = $('chargeTxt'), chargeSub = $('chargeSub');
+function fatal(titre, sous = '') { chargeTxt.textContent = titre; chargeSub.textContent = sous; $('chargeBarre').style.width = '0'; charge.hidden = false; const a = el('a', { class: 'btn ghost', style: 'margin-top:14px' }, 'Menu'); a.dataset.page = 'index.html'; chargeSub.after(a); lierPages(); }
+
+// ---------- 3D ----------
+const canvas = $('gl'); let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { fatal('Ton navigateur ne peut pas afficher la 3D.', 'Essaie avec Chrome à jour.'); throw e; }
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fatal('L\'affichage 3D s\'est arrêté.', 'Recharge la page.'); });
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 2, 0.1, 80);
+const camBase = new THREE.Vector3();
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  const t = Math.tan((camera.fov * Math.PI) / 360), d = Math.max(3.2 / (2 * t), 4.6 / (camera.aspect * 2 * t));   // 3,2 m de haut et 4,6 m de large, au moins
+  camBase.set(-d, 0.51, DIST / 2); camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+makeDecor(scene, DIST);
+const fx = makeFx(scene, camera, DIST);
+const boucliers = [fx.bouclier(1, 0), fx.bouclier(-1, DIST)];
+
+// ---------- sons ----------
+const pad = (n) => String(n).padStart(2, '0');
+function son(code, { gain = 1, rate = 1, coupe = 0 } = {}) {
+  try { if (!sons || !ac) return; const b = sons.tire(code); if (b) sons.joue(bus, grp, ac.currentTime, b, { gain, rate, coupe }); } catch (e) { /* un son manquant ne bloque jamais le combat */ }
+}
+async function prepareSons() { if (!sons) return; const niv = new Set([...G.mains[0], ...G.mains[1]].map((c) => niveauDe(c.points))); for (const n of [...niv].sort((a, b) => b - a)) { try { await sons.prepare(n); } catch (e) { /* hors ligne */ } } }
+
+// ---------- combattants ----------
+let F = [null, null];
+const clips = new Map();
+const clipDeCarte = (c) => { if (!clips.has(c.id)) clips.set(c.id, jeu.clipDeCarte(c) || clipDe('paumes')); return clips.get(c.id); };
+const styleDe = (c) => STYLES[c.style] || STYLES.tigre;
+const couleurTir = (c, k = 0) => { const s = styleDe(c); return s.couleurs ? s.couleurs[k % 2] : COULEURS_NIVEAU[niveauDe(c.points) - 1]; };
+
+async function charger() {
+  const id = jeu.avatar(), a0 = AVATARS.find((a) => a.id === id) || AVATARS[0], a1 = AVATARS[(AVATARS.indexOf(a0) + 1) % AVATARS.length];
+  $('nomP').textContent = a0.label; $('nomO').textContent = a1.label + ' (ordi)';
+  let p = [0, 0]; const maj = () => { const v = (p[0] + p[1]) / 2; $('chargeBarre').style.width = Math.round(v * 100) + '%'; chargeSub.textContent = `${a0.label} ${Math.round(p[0] * 100)} % · ${a1.label} ${Math.round(p[1] * 100)} %`; };
+  const prog = (i) => (e) => { if (e.total) { p[i] = e.loaded / e.total; maj(); } };
+  F = await Promise.all([makeCombattant({ url: a0.url, cote: 0, z: 0, scene, onProgress: prog(0) }), makeCombattant({ url: a1.url, cote: 1, z: DIST, scene, onProgress: prog(1) })]);
+}
+
+// ---------- HUD ----------
+const hud = $('hud');
+const vieEl = [$('vieP'), $('vieO')], traEl = [$('traP'), $('traO')], pvEl = [$('pvP'), $('pvO')];
+const vieAff = [0, 0], traAff = [0, 0];
+function majVie(i) { const f = Math.max(0, G.combat.vie[i] / G.combat.vieMax[i]); vieEl[i].style.transform = `scaleX(${f})`; pvEl[i].textContent = Math.max(0, Math.round(G.combat.vie[i])); vieAff[i] = f; }
+function trainee(dt) { for (const i of [0, 1]) { if (traAff[i] > vieAff[i]) traAff[i] = Math.max(vieAff[i], traAff[i] - dt * 0.35); else traAff[i] = vieAff[i]; traEl[i].style.transform = `scaleX(${traAff[i]})`; } }
+function majBudget() {
+  const r = resteManche(G.depense[0]), b = $('budget'); b.textContent = `Points ${r} / ${PLAFOND}` + (G.malus[0] > 0 ? ' · prochaine carte −20 %' : '');
+  b.classList.toggle('bas', G.malus[0] > 0 || r < 300); $('manche').textContent = 'Manche ' + G.combat.manche;
+}
+function flotter(pos, html, cls = '') {
+  const v = pos.clone().project(camera), d = el('div', { class: 'flot ' + cls }); d.innerHTML = html;
+  d.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px'; d.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + 'px'; $('flottants').append(d); setTimeout(() => d.remove(), 1800);
+}
+let bandeauTimer = 0;
+function bandeau(txt, { ko = false, reste = false } = {}) { const b = $('bandeau'); b.className = ''; void b.offsetWidth; b.textContent = txt; b.classList.add('on'); if (ko) b.classList.add('ko'); if (reste) b.classList.add('reste'); }
+function typeEchange(txt) { const t = $('typeEchange'); t.textContent = txt; t.classList.toggle('on', !!txt); }
+
+// main du joueur
+function jouables(i) { return cartesJouables(G.mains[i], G.jouees[i], G.depense[i]); }
+function renderMain() {
+  const m = $('main'); m.textContent = '';
+  const jou = jouables(0), peut = !!G.pick && !G.choix[0];
+  for (const c of G.mains[0]) {
+    const jouee = G.jouees[0].includes(c.id), ok = jou.includes(c), choisie = G.choix[0] === c;
+    const e = carteElement(c, { zones: true, choisie, grise: !jouee && !ok && !choisie, badge: !jouee && G.malus[0] > 0 ? '−20 %' : '' });
+    if (jouee) e.classList.add('jouee'); if (choisie) e.classList.add('verrou');
+    e.dataset.id = c.id;
+    if (ok && peut) { e.addEventListener('click', () => choisirJoueur(c)); e.style.cursor = 'pointer'; e.classList.add('jouable'); }
+    m.append(e);
+  }
+}
+function choisirJoueur(c) {
+  if (!G.pick || G.choix[0] || !jouables(0).includes(c)) return;
+  G.choix[0] = c; renderMain(); majAide(); son('i2', { gain: 0.6 });
+  if (G.pick.premiere) apres(now + 0.5, demarrerEchange);
+}
+function majAide() {
+  const b = $('bulle'), p = G.pick;
+  b.hidden = !p; if (!p) return;
+  const reste = Math.max(0, p.t0 + p.duree - now), r = reste / p.duree;
+  $('consigne').textContent = G.choix[0] ? 'Carte prête' : (p.premiere ? 'Ta première carte' : 'Ta prochaine carte');
+  const t = $('temps'); t.textContent = Math.ceil(reste) + ' s'; t.classList.toggle('urgent', reste <= 3 && !G.choix[0]);
+  const h = Math.max(0, 21 * r), bas = Math.max(0, 21 - h);
+  const sh = $('sableH'), sb = $('sableB'); sh.setAttribute('y', 4 + 21 - h); sh.setAttribute('height', h); sb.setAttribute('y', 46 - bas); sb.setAttribute('height', bas); $('filet').setAttribute('opacity', r > 0.02 && !G.choix[0] ? 0.9 : 0);
+  if (r <= 0 && !G.choix[0] && !p.fini) {                                    // temps écoulé : carte au hasard
+    p.fini = true; const c = carteAuHasard(jouables(0)); if (c) choisirJoueur(c);
+  }
+}
+
+// ---------- révélation simultanée ----------
+function grande(c) {
+  const f = el('div', { class: 'f' }, carteElement(c, { zones: true })), d = el('div', { class: 'd' }, el('div', { class: 'carte' }, carteCanvas(c, true)));
+  const g = el('div', { class: 'grande' }, el('div', { class: 'in' }, f, d), el('div', { class: 'legende' }, c.genre === 'attaque' ? 'Attaque' : 'Défense'));
+  return g;
+}
+function reveler(cartes) {
+  const r = $('revele'); $('gP').replaceWith(Object.assign(grande(cartes[0]), { id: 'gP' })); $('gO').replaceWith(Object.assign(grande(cartes[1]), { id: 'gO' }));
+  r.classList.add('on');
+  apres(now + 0.25, () => { $('gP').classList.add('face'); $('gO').classList.add('face'); son('p1', { gain: 0.7 }); });
+  apres(now + 1.75, () => r.classList.remove('on'));
+}
+const NOM_TYPE = { choc: 'Choc ! Les deux attaquent', 'attaque-defense': 'Attaque contre défense', 'defense-defense': 'Les deux se défendent', seule: '' };
+
+// ---------- un échange ----------
+function demarrerEchange() {
+  if (G.fini || G.ex) return;
+  if (!G.choix[0] || !G.choix[1]) { apres(now + 0.25, demarrerEchange); return; }     // l'ordinateur n'a pas encore choisi : on attend un instant
+  const cartes = [G.choix[0], G.choix[1]]; G.choix = [null, null]; G.pick = null;
+  for (const i of [0, 1]) { G.jouees[i].push(cartes[i].id); G.depense[i] += cartes[i].points; }
+  const malus = [...G.malus], res = echange(cartes[0], cartes[1], malus[0], malus[1]), plan = planifier(cartes, res, styleDe);
+  G.malus = [res.surA.malusSuivant, res.surB.malusSuivant];
+  G.vie0 = [...G.combat.vie];
+  const suite = mancheContinue(G.mains[0], G.jouees[0], G.depense[0], G.mains[1], G.jouees[1], G.depense[1]);
+  const t0 = now, ex = G.ex = { t0, cartes, res, plan, suite, cum: [0, 0], annule: false, malus };
+  majBudget(); renderMain(); reveler(cartes);
+  apres(t0 + 1.0, () => typeEchange(NOM_TYPE[plan.type]));
+  apres(t0 + 2.2, () => typeEchange(''));
+  // gestes : chacun rejoue le mouvement de sa carte (le geste filmé, ou celui de base)
+  apres(t0 + T.REVEAL, () => { for (const i of [0, 1]) F[i].geste(clipDeCarte(cartes[i]), now, 1.2); });
+  for (const i of [0, 1]) {
+    const c = cartes[i], vers = 1 - i;
+    if (c.genre === 'defense') {
+      const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); b.montre(false); ex['app' + i] = 0;
+      apres(t0 + T.FIRE - 1.5, () => { b.montre(true); ex['app' + i] = 0.001; });
+      apres(t0 + plan.duree - 0.1, () => b.montre(false));
+    } else {
+      apres(t0 + T.FIRE - T.CHARGE, () => F[i].charge(now));
+      apres(t0 + T.FIRE, () => F[i].tir(now));
+      programmerTirs(ex, i, vers);
+    }
+  }
+  apres(t0 + plan.finTirs + 0.7, () => { if (!G.fini) for (const i of [0, 1]) if (!F[i].estKo) F[i].garde(); });
+  // choix suivant : pendant la cinématique
+  if (suite) {
+    const t1 = t0 + 2.0, dur = plan.duree - 2.0 - 0.3;
+    apres(t1, () => { if (G.fini || G.ex !== ex) return; ouvrirChoix(dur, false); });
+    apres(t0 + plan.duree - 0.05, () => { if (G.ex === ex && !G.fini) forcerChoix(); });
+  }
+  apres(t0 + plan.duree, () => finEchange(ex));
+}
+
+function programmerTirs(ex, i, vers) {
+  const c = ex.cartes[i], plan = ex.plan, dir = i === 0 ? 1 : -1, zAtt = i === 0 ? 0 : DIST, zVic = vers === 0 ? 0 : DIST;
+  plan.cotes[i].tirs.forEach((tr) => {
+    const tL = ex.t0 + plan.fireAt + tr.S, tArr = ex.t0 + plan.fireAt + (plan.type === 'choc' ? tr.corps : tr.H);
+    const z0 = zAtt + dir * 0.45, y1 = ZONE_Y[tr.zone] + (Math.random() - 0.5) * 0.12, zBody = zVic - dir * 0.28, zShield = zVic - dir * 0.85;
+    const tStop = tr.bloque ? tL + (tArr - tL) * Math.abs((zShield - z0) / (zBody - z0)) : tArr;
+    const zEnd = tr.bloque ? zShield : zBody, couleur = couleurTir(c, tr.k), niv = niveauDe(c.points);
+    apres(tL, () => {
+      if (F[i].estKo) return;
+      const tirFx = fx.tir({ z0, y0: 1.22, z1: zEnd, y1: tr.bloque ? 1.0 + (y1 - 1.0) * 0.6 : y1, t0: tL, t1: tr.bloque ? tStop : tArr, couleur, rayon: 0.1 + 0.014 * niv, dir, long: 0.9 });
+      ex.balls = ex.balls || []; ex.balls.push({ o: tirFx, side: i, clash: false, tr });
+      son('p4', { gain: 0.5, rate: 0.9 + Math.random() * 0.25, coupe: 0.35 }); shake = Math.max(shake, 0.015);
+    });
+    if (tr.bloque) apres(tStop, () => {                                                              // le tir s'écrase sur le bouclier
+      if (F[i].estKo) return;
+      const p = new THREE.Vector3(0, 1.0 + (y1 - 1.0) * 0.6, zShield); fx.impact('choc', p, 1.1 + 0.08 * niv, couleur, now); boucliers[vers].flash(tr.zone, 1);
+      flotter(p, 'BLOQUÉ', 'bloque'); son('i' + (1 + (tr.k % 5)), { gain: 0.8 }); shake = Math.max(shake, 0.03);
+    });
+    apres(ex.t0 + plan.fireAt + tr.corps, () => toucher(ex, i, vers, tr, new THREE.Vector3(0, y1, zBody), c, niv));
+  });
+}
+
+// un coup arrive sur le corps (ou, bloqué, ce qui a traversé le bouclier)
+function toucher(ex, i, vers, tr, pos, c, niv) {
+  if (F[vers].estKo) return;
+  const dmg = Math.round(ex.cum[vers] + tr.dmg) - Math.round(ex.cum[vers]); ex.cum[vers] += tr.dmg;
+  if (!tr.touche && dmg < 1) return;
+  if (dmg < 1) return;
+  G.combat.vie[vers] = Math.max(0, G.vie0[vers] - Math.round(ex.cum[vers])); majVie(vers);
+  const force = dmg / G.combat.vieMax[vers], taille = 1.0 + 0.1 * niv + Math.min(1, force * 8) * 0.8;
+  fx.impact('explosion', pos, taille, couleurTir(c, tr.k), now); F[vers].touche(tr.zone, force);
+  const z = ZONES.find((x) => x.id === tr.zone), tag = z.id === 'tete' ? '<small>Tête ×1,5</small>' : z.id === 'jambes' ? '<small>Jambes ×0,75</small>' : '<small>Ventre</small>';
+  flotter(pos.clone().add(new THREE.Vector3(0, 0.25, vers === 0 ? -0.3 : 0.3)), `−${dmg}${tag}`);
+  son('n' + pad(Math.max(1, niv - (tr.k < plan_n(ex, i) - 1 ? 2 : 0))), { gain: tr.k === plan_n(ex, i) - 1 ? 1 : 0.7, rate: 0.95 + Math.random() * 0.1, coupe: tr.k === plan_n(ex, i) - 1 ? 0 : 0.4 });
+  shake = Math.max(shake, 0.03 + Math.min(0.12, force * 1.4)); if (tr.k === plan_n(ex, i) - 1 || force > 0.05) flash(0.1 + Math.min(0.5, force * 3));
+  if (tr.zone === 'jambes' && dmg >= 1) { /* le −20 % est déjà noté dans G.malus ; message dans le budget */ }
+  if (G.combat.vie[vers] <= 0) { G.mort[vers] = true; F[vers].ko(); son('cms', { gain: 1 }); ko(); }
+}
+const plan_n = (ex, i) => ex.plan.cotes[i].tirs.length;
+
+// choc : quand deux tirs de camps opposés se croisent, ils éclatent au milieu (puis continuent chacun vers son corps)
+function verifierChocs() {
+  const ex = G.ex; if (!ex || ex.plan.type !== 'choc' || !ex.balls) return;
+  const A = ex.balls.filter((b) => b.side === 0 && !b.clash), B = ex.balls.filter((b) => b.side === 1 && !b.clash);
+  const zOf = (b) => { const o = b.o, u = Math.min(1, Math.max(0, (now - o.t0) / Math.max(0.001, o.t1 - o.t0))); return { z: o.z0 + (o.z1 - o.z0) * u, y: o.y0 + (o.y1 - o.y0) * u, u }; };
+  for (const a of A) { const pa = zOf(a); if (pa.u <= 0 || now < a.o.t0) continue;
+    for (const b of B) { if (b.clash || now < b.o.t0) continue; const pb = zOf(b);
+      if (pa.z >= pb.z - 0.05) { a.clash = b.clash = true; const p = new THREE.Vector3(0, (pa.y + pb.y) / 2, (pa.z + pb.z) / 2); const niv = Math.max(niveauDe(ex.cartes[0].points), niveauDe(ex.cartes[1].points));
+        fx.impact('choc', p, 1.8 + 0.1 * niv, couleurTir(ex.cartes[0], 0), now); fx.impact('explosion', p, 1.2, couleurTir(ex.cartes[1], 0), now, 0.03); son('n' + pad(niv), { gain: 0.9, coupe: 0.6 }); shake = Math.max(shake, 0.1); flash(0.35); break; } } }
+}
+
+function flash(a) { const f = $('flash'); f.style.opacity = Math.min(0.85, a); setTimeout(() => { f.style.opacity = 0; }, 60); }
+
+// ---------- choix suivants ----------
+function ouvrirChoix(duree, premiere) {
+  G.pick = { t0: now, duree, premiere, fini: false }; G.choix[0] = null; G.choix[1] = null;
+  renderMain(); majAide();
+  // l'ordinateur décide à un moment au hasard de la fenêtre
+  const delai = premiere ? 0.4 + Math.random() * 1.4 : duree * (0.25 + Math.random() * 0.5);
+  apres(now + delai, () => { if (G.fini || !G.pick || G.choix[1]) return; G.choix[1] = choixOrdinateur(jouables(1), G.dernier[0], Math.random); });
+  if (AUTO) apres(now + 0.9, () => { const j = jouables(0); if (G.pick && !G.choix[0] && j.length) choisirJoueur(j[Math.floor(Math.random() * j.length)]); });
+}
+function forcerChoix() {
+  if (!G.choix[0]) { const c = carteAuHasard(jouables(0)); if (c) { G.choix[0] = c; } }
+  if (!G.choix[1]) G.choix[1] = choixOrdinateur(jouables(1), G.dernier[0], Math.random);
+  if (G.pick) { G.pick.fini = true; renderMain(); majAide(); }
+}
+
+function finEchange(ex) {
+  if (G.ex !== ex || G.fini) return;
+  // vies exactes : les coups ont déjà fait descendre les barres au fil de l'eau ; on recale sur le total de l'échange (aucun double décompte)
+  G.combat.vie = G.vie0.map((v, i) => Math.max(0, v - (i === 0 ? ex.res.surA.total : ex.res.surB.total)));
+  majVie(0); majVie(1); verifier(G.combat);
+  G.dernier = [ex.cartes[0], ex.cartes[1]]; G.ex = null; typeEchange('');
+  if (G.combat.fini) return finCombat();
+  if (ex.suite && G.choix[0] && G.choix[1]) { G.pick = { t0: now, duree: 1, premiere: false, fini: true }; demarrerEchange(); return; }
+  G.pick = null; $('bulle').hidden = true; finDeManche();
+}
+function finDeManche() {
+  G.combat.manche++; verifier(G.combat, true); G.malus = [0, 0]; G.jouees = [[], []]; G.depense = [0, 0]; G.choix = [null, null];
+  if (G.combat.fini) return finCombat();
+  for (const i of [0, 1]) F[i].garde();
+  majBudget(); renderMain(); bandeau('Fin de manche');
+  apres(now + 2.0, () => { bandeau('Manche ' + G.combat.manche); majBudget(); });
+  apres(now + 3.4, () => ouvrirChoix(FIRST_PICK, true));
+}
+
+// ---------- fin du combat ----------
+function ko() {
+  if (G.fini) return; G.fini = true; slow = 0.3; bandeau('K.O.', { ko: true }); shake = 0.2; flash(0.8); son('m', { gain: 0.8 });
+  apres(now + 0.9, () => { slow = 1; });
+  apres(now + 2.4, finCombat);
+}
+function finCombat() {
+  if (G.finEcran) return; G.finEcran = true; G.fini = true; slow = 1; G.pick = null; $('bulle').hidden = true;
+  verifier(G.combat); const v = G.combat.vainqueur;
+  const gagne = v === 0, nul = v === 'nul';
+  if (v === 0) F[0].victoire(); else if (v === 1) F[1].victoire();
+  if (v === 'nul') { F[0].defaite(); F[1].defaite(); }
+  $('finTitre').textContent = nul ? 'Match nul' : gagne ? 'Victoire' : 'Défaite'; $('finTitre').classList.toggle('perdu', !gagne);
+  $('finTxt').textContent = nul ? 'Les deux combattants sont à terre en même temps.' : gagne ? `Tu as battu l'ordinateur en ${G.combat.manche} manche${G.combat.manche > 1 ? 's' : ''}.` : `L'ordinateur gagne. Il te restait ${Math.round(G.combat.vie[0])} points de vie.`;
+  apres(now + (G.mort.some(Boolean) ? 1.4 : 0.4), () => { $('fin').hidden = false; lierPages(); });
+}
+
+// ---------- boucle ----------
+const clock = new THREE.Clock(), vecM = new THREE.Vector3();
+function boucle() {
+  requestAnimationFrame(boucle);
+  const dtR = Math.min(0.05, clock.getDelta()), dt = dtR * TS * slow;
+  if (!G.demarre) { F.forEach((f) => f && f.update(dt)); renderer.render(scene, camera); return; }
+  now += dt;
+  while (agenda.length && agenda[0].t <= now) { const e = agenda.shift(); try { e.fn(); } catch (err) { console.error(err); } }
+  F.forEach((f) => f.update(dt));
+  // énergie qui s'amasse dans les mains pendant la charge
+  const ex = G.ex;
+  for (const i of [0, 1]) {
+    let taille = 0;
+    if (ex && ex.cartes[i].genre === 'attaque') { const u = (now - (ex.t0 + T.FIRE - T.CHARGE)) / T.CHARGE; if (u > 0 && u < 1.04) taille = 0.08 + 0.32 * Math.min(1, u) * (0.6 + 0.04 * niveauDe(ex.cartes[i].points)); }
+    fx.orbe(i, F[i].mains(vecM), taille, ex ? couleurTir(ex.cartes[i], 0) : 0xffffff);
+    if (ex && ex.cartes[i].genre === 'defense') boucliers[i].maj(dt, Math.min(1, Math.max(0, (now - (ex.t0 + T.FIRE - 1.5)) / 0.8)) || (boucliers[i].g.visible ? 0.001 : 0));
+  }
+  verifierChocs(); fx.maj(now, dt); trainee(dt); majAide();
+  shake = Math.max(0, shake - dt * 0.35);
+  camera.position.set(camBase.x + (Math.random() - 0.5) * shake * 0.6, camBase.y + (Math.random() - 0.5) * shake, camBase.z + (Math.random() - 0.5) * shake);
+  camera.lookAt(0, camBase.y, camBase.z); camera.position.y = camBase.y + (Math.random() - 0.5) * shake;
+  renderer.render(scene, camera);
+}
+
+// ---------- démarrage ----------
+async function init() {
+  if (!pret.ok) {
+    charge.hidden = true; $('debut').hidden = false; $('debutTxt').textContent = pret.raison; $('commencer').hidden = true; lierPages(); return;
+  }
+  try { await charger(); } catch (e) { console.error(e); return fatal('Impossible de charger les combattants.', String(e.message || e)); }
+  F[0].garde(); F[1].garde(); camera.lookAt(0, camBase.y, camBase.z); camera.position.copy(camBase);
+  majVie(0); majVie(1); traAff[0] = traAff[1] = 1; renderMain(); majBudget();
+  charge.hidden = true; $('debut').hidden = false; hud.hidden = false;
+  if (AUTO) commencer();
+}
+function commencer() {
+  if (G.demarre) return;
+  try { if (!MUET) { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); bus = makeBus(ac); grp = makeGroup(bus, 0.35); sons = makeSons(ac); prepareSons(); } } catch (e) { console.warn('pas de son', e); }
+  try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}), () => {}); } catch (e) { /* plein écran refusé : sans importance */ }
+  document.body.classList.add('joue'); $('debut').hidden = true; G.demarre = true;
+  bandeau('Manche 1');
+  apres(now + 1.6, () => ouvrirChoix(FIRST_PICK, true));
+}
+$('commencer').addEventListener('click', commencer);
+$('quitter').addEventListener('click', async () => { if (G.finEcran || await confirmer({ titre: 'Quitter le combat ?', texte: 'Le combat en cours sera perdu.', oui: 'Quitter', non: 'Continuer' })) aller('index.html'); });
+$('rejouer').addEventListener('click', () => location.reload());
+init(); requestAnimationFrame(boucle);

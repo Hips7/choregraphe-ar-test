@@ -89,6 +89,8 @@ export function clipDe(id) {
   for (let i = 0; i < N; i++) { const f = pose(g.f(i / CLIP_FPS)); data.set(f, i * STRIDE); }
   const clip = { n: N, fps: CLIP_FPS, data }; cache.set(id, clip); return clip;
 }
+// une image à partir de réglages libres (poignets, genoux, buste) : sert aux poses de transition du combat
+export const poseDe = pose;
 // attitude de repos / de garde (une seule image) : utile avant et après les gestes
 export function attitude(nom = 'repos') {
   const base = nom === 'garde' ? { lw: W(0.2, 1.35, 0.28), rw: W(-0.2, 1.35, 0.28), crouch: 0.09, kneeL: 0.13, kneeR: -0.1 } : { lw: W(0.3, 0.95, 0.05), rw: W(-0.3, 0.95, 0.05) };

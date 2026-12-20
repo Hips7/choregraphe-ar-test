@@ -1,0 +1,101 @@
+// Un combattant : un avatar VRM + une machine d'états très simple (garde, geste de la carte, charge, tir, réactions aux coups, K.O., victoire).
+// Repère : le combattant regarde vers +Z dans son propre repère ; le camp 1 (ordinateur) est retourné d'un demi-tour et placé à z = DIST.
+import * as THREE from 'three';
+import { loadVRM, makeAvatar, addOutline } from './avatar.js';
+import { poseDe, attitude } from './gestes-base.js';
+
+const N = 99, W = (x, y, z) => [x, y, z];
+const ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+
+// poses de réaction : une par zone touchée (en repère du combattant, +Z = vers l'adversaire)
+const REACT = {
+  tete: { lw: W(0.32, 1.55, -0.05), rw: W(-0.32, 1.5, -0.1), lean: -0.24, crouch: 0.03, twist: 0.35, kneeL: 0.02, kneeR: -0.02 },
+  ventre: { lw: W(0.2, 0.85, 0.38), rw: W(-0.2, 0.85, 0.38), lean: 0.3, crouch: 0.2, twist: 0, kneeL: 0.05, kneeR: 0 },
+  jambes: { lw: W(0.6, 0.95, 0.05), rw: W(-0.6, 0.95, 0.05), lean: 0.12, crouch: 0.4, twist: 0, kneeL: 0.28, kneeR: -0.12 },
+};
+const POSES = {
+  garde: (t) => ({ lw: W(0.2, 1.35 + 0.012 * Math.sin(t * 2.6), 0.28), rw: W(-0.2, 1.35 + 0.012 * Math.sin(t * 2.6 + 1), 0.28), crouch: 0.09 + 0.012 * Math.sin(t * 2.6), kneeL: 0.13, kneeR: -0.1, lean: 0.02 }),
+  charge: (t, u) => ({ lw: W(0.16, 0.98, -0.12 - 0.06 * u), rw: W(-0.16, 0.98, -0.12 - 0.06 * u), crouch: 0.14 + 0.06 * u, lean: -0.05, twist: 0.2, kneeL: 0.14, kneeR: -0.12 }),
+  tir: () => ({ lw: W(0.14, 1.22, 0.8), rw: W(-0.14, 1.22, 0.8), crouch: 0.12, lean: 0.14, kneeL: 0.2, kneeR: -0.14 }),
+  victoire: (t) => ({ lw: W(0.3, 1.95 + 0.05 * Math.sin(t * 5), 0.05), rw: W(-0.3, 1.95 + 0.05 * Math.sin(t * 5 + 1), 0.05), crouch: 0.0, lean: -0.05 }),
+  defaite: () => ({ lw: W(0.35, 0.9, 0.1), rw: W(-0.35, 0.9, 0.1), crouch: 0.3, lean: 0.25 }),
+};
+
+export async function makeCombattant({ url, cote, z, scene, onProgress }) {
+  const vrm = await loadVRM(url, onProgress);
+  addOutline(vrm);
+  const av = makeAvatar(vrm, { n: 1, fps: 15, data: attitude('garde') });   // le clip ne sert qu'à mesurer la hauteur de repos du bassin
+  const holder = new THREE.Group(), tilt = new THREE.Group();
+  tilt.add(av.group); holder.add(tilt); holder.position.z = z; holder.rotation.y = cote === 0 ? 0 : Math.PI; scene.add(holder);
+  const dir = cote === 0 ? 1 : -1;
+  const cur = new Float32Array(attitude('garde')), base = new Float32Array(N), tmp = new Float32Array(N), rp = {};
+  for (const k in REACT) rp[k] = poseDe(REACT[k]);
+  let mode = { type: 'garde' }, t = 0, rea = [], recul = 0, vrecul = 0, ko = null, vict = 0;
+  const hands = [vrm.humanoid.getNormalizedBoneNode('leftHand'), vrm.humanoid.getNormalizedBoneNode('rightHand')];
+  const hips = vrm.humanoid.getNormalizedBoneNode('hips');
+  const vec = new THREE.Vector3();
+
+  function clipPose(clip, sec, out) {
+    const f = Math.min(clip.n - 1, Math.max(0, sec * clip.fps)), i = Math.floor(f), j = Math.min(clip.n - 1, i + 1), k = f - i;
+    for (let m = 0; m < N; m++) out[m] = clip.data[i * N + m] * (1 - k) + clip.data[j * N + m] * k;
+    // le bassin reste centré sur le combattant (un geste filmé peut avoir dérivé de quelques centimètres)
+    return out;
+  }
+
+  const api = {
+    holder, dir, vrm, z,
+    garde() { mode = { type: 'garde' }; },
+    // joue le geste de la carte (secondes depuis t0), puis tient la dernière image
+    geste(clip, t0, vitesse = 1.2) { mode = { type: 'clip', clip, t0, vitesse }; },
+    charge(t0) { mode = { type: 'charge', t0 }; },
+    tir(t0) { mode = { type: 'tir', t0 }; },
+    victoire() { vict = 1; mode = { type: 'victoire', t0: t }; },
+    defaite() { mode = { type: 'defaite' }; },
+    // coup reçu : zone, intensité 0..1 (part de la vie perdue, plafonnée pour rester lisible)
+    touche(zone, force) {
+      const w = Math.max(0.35, Math.min(1, 0.35 + force * 3));
+      rea.push({ zone, w, t0: t }); vrecul += (0.9 + force * 6) * w;
+    },
+    ko() { ko = { t0: t }; rea.push({ zone: 'tete', w: 1, t0: t }); vrecul += 3.5; },
+    get estKo() { return !!ko; },
+    reset() { ko = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.x = 0; tilt.position.set(0, 0, 0); },
+    // position monde de l'énergie : milieu des deux mains
+    mains(out = new THREE.Vector3()) {
+      out.set(0, 0, 0); let n = 0;
+      for (const h of hands) if (h) { h.getWorldPosition(vec); out.add(vec); n++; }
+      return n ? out.multiplyScalar(1 / n) : out.set(0, 1.2, z + dir * 0.4);
+    },
+    centre(y = 1.0, out = new THREE.Vector3()) { return out.set(0, y, holder.position.z - dir * recul); },
+    update(dt) {
+      t += dt;
+      // 1. pose de base
+      if (mode.type === 'clip') {
+        const s = (t - mode.t0) * mode.vitesse, k = ss((t - mode.t0) / 0.35);
+        clipPose(mode.clip, Math.max(0, s), base);
+        if (k < 1) { const g = poseDe(POSES.garde(t)); for (let m = 0; m < N; m++) base[m] = g[m] + (base[m] - g[m]) * k; }
+      } else if (mode.type === 'charge') base.set(poseDe(POSES.charge(t, ss((t - mode.t0) / 0.6))));
+      else if (mode.type === 'tir') base.set(poseDe(POSES.tir()));
+      else if (mode.type === 'victoire') base.set(poseDe(POSES.victoire(t)));
+      else if (mode.type === 'defaite') base.set(poseDe(POSES.defaite()));
+      else base.set(poseDe(POSES.garde(t)));
+      // 2. réactions aux coups : on mélange vers la pose de la zone touchée, puis ça retombe
+      rea = rea.filter((r) => t - r.t0 < 1.6);
+      let tot = 0; const w = { tete: 0, ventre: 0, jambes: 0 };
+      for (const r of rea) { const a = r.w * Math.exp(-(t - r.t0) * 3.2) * ss((t - r.t0) / 0.04); w[r.zone] += a; tot += a; }
+      const sc = tot > 1 ? 1 / tot : 1;
+      for (let m = 0; m < N; m++) { let v = base[m]; for (const z2 in w) if (w[z2] > 0) v += (rp[z2][m] - base[m]) * w[z2] * sc; tmp[m] = v; }
+      // 3. lissage vers la cible
+      const kk = 1 - Math.exp(-dt * (rea.length ? 26 : 14));
+      for (let m = 0; m < N; m++) cur[m] += (tmp[m] - cur[m]) * kk;
+      av.update(cur, dt);
+      // 4. recul (ressort amorti) + secousse
+      vrecul -= (recul * 90 + vrecul * 14) * dt; recul += vrecul * dt; recul = Math.max(-0.1, Math.min(0.75, recul));
+      const sh = rea.length ? 0.012 * Math.max(...rea.map((r) => r.w * Math.exp(-(t - r.t0) * 6))) : 0;
+      tilt.position.z = -recul + (Math.random() - 0.5) * sh * 2; tilt.position.x = (Math.random() - 0.5) * sh * 2;
+      // 5. K.O. : le combattant bascule en arrière et reste au sol
+      if (ko) { const u = ss((t - ko.t0 - 0.12) / 0.9); tilt.rotation.x = -u * 1.38; tilt.position.y = u * 0.1; tilt.position.z -= u * 0.55; }
+    },
+    dispose() { scene.remove(holder); av.dispose(); },
+  };
+  return api;
+}
