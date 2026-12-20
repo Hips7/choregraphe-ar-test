@@ -23,7 +23,7 @@ export function makeSons(ac, base = './sons/') {
   async function prepare(niveau) {
     try { cat = cat || await (await fetch(base + 'catalogue.json')).json(); } catch (e) { cat = {}; return; }
     const lourd = 'n' + pad(niveau), leger = 'n' + pad(Math.max(1, niveau - 2)), moyen = 'n' + pad(Math.max(1, niveau - 1));
-    const codes = new Set([lourd, leger, moyen, 'n' + pad(Math.max(1, niveau - 3)), 'p1', 'p4']);
+    const codes = new Set([lourd, leger, moyen, 'n' + pad(Math.max(1, niveau - 3)), 'p1', 'p4', 'm']);
     await Promise.all([...codes].flatMap((c) => banque(c).map((x) => charge(x.f))));
   }
   // un son au hasard dans la banque ; si elle est vide (ex. n04), on prend le niveau voisin le plus proche

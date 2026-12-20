@@ -303,6 +303,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
         else sonImpact(bus, showG, at(x), inten * (dernier ? 1.5 : 0.55));
       });
       sonReveal(bus, showG, at(T_FLIP), inten, T_COUNT / speed);
+      { const mus = ok && sons.tire('m'); if (mus) sons.joue(bus, showG, at(T_FLIP + 0.3), mus, { gain: 0.5 }); }   // musique héroïque quand la carte se retourne
     } catch (e) { /* le son est un bonus */ }
   }
   function audioSkip() {                 // « Passer » : on coupe la montée et on joue le choc tout de suite
@@ -313,7 +314,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
     } catch (e) { /* idem */ }
   }
   let voiceOn = true;
-  function speak(txt) { if (A.muted || !voiceOn || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 1.0; const v = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (v) u.voice = v; speechSynthesis.speak(u); } catch (e) { /* idem */ } }
+  function speak(txt) { if (A.muted || !voiceOn || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 0.82; u.pitch = 0.55; const fr = speechSynthesis.getVoices().filter((x) => /^fr/i.test(x.lang)), v = fr.find((x) => /thomas|paul|male|homme|henri|claude|antoine|nicolas|google fran/i.test(x.name) && !/amelie|marie|female|femme|audrey|julie|hortense|denise/i.test(x.name)) || fr[0]; if (v) u.voice = v; /* voix grave de narrateur : on baisse la hauteur et le débit de la voix du téléphone */ speechSynthesis.speak(u); } catch (e) { /* idem */ } }
   A.said = [];
 
   // ----- déroulé -----
@@ -347,7 +348,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
     $('cStats').textContent = `${Math.round(A.power.percent)} % de ressemblance · ${fm(A.power.moves)} mouvements comptés`;
     if (A.virtual) { flipAt = clockNow(); card.querySelector('.in').style.transition = 'none'; } else requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('flip')));
     cheerT = clockNow(); setPhase('reveal');
-    speak(`Pouvoir ${A.power.rarity.label.toLowerCase()}. ${A.power.name}. Puissance ${Math.round(A.power.power)}.`); A.said.push(A.power.name);
+    speak(A.power.name); A.said.push(A.power.name);
   }
   const fm = (x) => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? String(r) : r.toFixed(1).replace('.', ','); };
   function skip() { if (A.phase === 'show') { audioSkip(); t0 = clockNow() - (T_IMPACT + 0.1) * 1000 / speed; } }

@@ -67,3 +67,11 @@ Tous les sons viennent de Freesound.org, licence Creative Commons 0 (domaine pub
 - p8/171255.mp3 : « Sliding Trailer Woosh » par qubodup — https://freesound.org/people/qubodup/sounds/171255/
 - p8/714257.mp3 : « Puff of Smoke » par qubodup — https://freesound.org/people/qubodup/sounds/714257/
 - p8/880778.mp3 : « Magic Vanish Disappear » par Qvantor — https://freesound.org/people/Qvantor/sounds/880778/
+- m/578853.mp3 : « Triumphant Trumpet and Chimes » par JellyDaisies — https://freesound.org/people/JellyDaisies/sounds/578853/
+- m/360740.mp3 : « Epic Intro » par MichaelMalong — https://freesound.org/people/MichaelMalong/sounds/360740/
+- m/215748.mp3 : « Epic Horn » par kendog88 — https://freesound.org/people/kendog88/sounds/215748/
+- m/716385.mp3 : « Epic Heroic Soundtrack - Above The Sky » par MusicByMisterbates — https://freesound.org/people/MusicByMisterbates/sounds/716385/
+- m/683770.mp3 : « Orchestral crescendo » par nolhananas — https://freesound.org/people/nolhananas/sounds/683770/
+- m/607407.mp3 : « Fanfare 3 - Rpg » par colorsCrimsonTears — https://freesound.org/people/colorsCrimsonTears/sounds/607407/
+- m/456966.mp3 : « Success Fanfare Trumpets.mp3 » par FunWithSound — https://freesound.org/people/FunWithSound/sounds/456966/
+- m/423293.mp3 : « FanFare.wav » par DylanTheFish — https://freesound.org/people/DylanTheFish/sounds/423293/

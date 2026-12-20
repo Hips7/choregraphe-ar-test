@@ -562,5 +562,71 @@
    "d": 1.87,
    "ko": 22
   }
+ ],
+ "m": [
+  {
+   "f": "m/578853.mp3",
+   "t": "Triumphant Trumpet and Chimes",
+   "a": "JellyDaisies",
+   "id": "578853",
+   "d": 4.5,
+   "ko": 53
+  },
+  {
+   "f": "m/360740.mp3",
+   "t": "Epic Intro",
+   "a": "MichaelMalong",
+   "id": "360740",
+   "d": 14,
+   "ko": 164
+  },
+  {
+   "f": "m/215748.mp3",
+   "t": "Epic Horn",
+   "a": "kendog88",
+   "id": "215748",
+   "d": 6.75,
+   "ko": 79
+  },
+  {
+   "f": "m/716385.mp3",
+   "t": "Epic Heroic Soundtrack - Above The Sky",
+   "a": "MusicByMisterbates",
+   "id": "716385",
+   "d": 14,
+   "ko": 164
+  },
+  {
+   "f": "m/683770.mp3",
+   "t": "Orchestral crescendo",
+   "a": "nolhananas",
+   "id": "683770",
+   "d": 12.29,
+   "ko": 144
+  },
+  {
+   "f": "m/607407.mp3",
+   "t": "Fanfare 3 - Rpg",
+   "a": "colorsCrimsonTears",
+   "id": "607407",
+   "d": 5.58,
+   "ko": 66
+  },
+  {
+   "f": "m/456966.mp3",
+   "t": "Success Fanfare Trumpets.mp3",
+   "a": "FunWithSound",
+   "id": "456966",
+   "d": 4.44,
+   "ko": 52
+  },
+  {
+   "f": "m/423293.mp3",
+   "t": "FanFare.wav",
+   "a": "DylanTheFish",
+   "id": "423293",
+   "d": 14,
+   "ko": 164
+  }
  ]
 }
