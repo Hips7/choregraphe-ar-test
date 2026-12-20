@@ -1,0 +1,126 @@
+// Rend un geste filmé plus naturel SANS changer ce qu'il dit : même trajectoire des mains, mais plus fluide.
+// Couche 1 (nettoyage) : 30 images/s (courbe cubique), lissage « One Euro » dans les deux sens (pas de retard), os de longueur fixe,
+// poignets limités (la main ne se plie pas de plus de 50° par rapport à l'avant-bras). Pur : testable sans navigateur.
+// Entrée/sortie : { n, fps, data: Float32Array(n*99) } (33 points × xyz, mètres, repère three.js Y en haut).
+
+export const FPS_SORTIE = 30, MAX_MAIN_DEG = 50;
+const NL = 33, STRIDE = 99;
+const ARMS = [{ sh: 11, el: 13, wr: 15, hand: [17, 19, 21] }, { sh: 12, el: 14, wr: 16, hand: [18, 20, 22] }];
+const LEGS = [{ hp: 23, kn: 25, an: 27, foot: [29, 31] }, { hp: 24, kn: 26, an: 28, foot: [30, 32] }];
+const HANDS = new Set([17, 18, 19, 20, 21, 22]);
+
+// ---------- outils ----------
+const get = (d, f, k) => [d[f * STRIDE + k * 3], d[f * STRIDE + k * 3 + 1], d[f * STRIDE + k * 3 + 2]];
+const put = (d, f, k, v) => { d[f * STRIDE + k * 3] = v[0]; d[f * STRIDE + k * 3 + 1] = v[1]; d[f * STRIDE + k * 3 + 2] = v[2]; };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s], len = (a) => Math.hypot(a[0], a[1], a[2]);
+const nrm = (a) => { const l = len(a); return l > 1e-9 ? mul(a, 1 / l) : [0, 1, 0]; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const mid = (a, b) => mul(add(a, b), 0.5);
+const median = (v) => { const s = [...v].sort((a, b) => a - b); return s[s.length >> 1]; };
+// Rodrigues : tourne v autour de l'axe unitaire ax de l'angle ang
+const rot = (v, ax, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return add(add(mul(v, c), mul(cross(ax, v), s)), mul(ax, dot(ax, v) * (1 - c))); };
+
+// 1. de 15 à 30 images/s : courbe de Catmull-Rom (passe par les points mesurés, sans les « escaliers » ni les coins)
+export function suréchantillonner(clip, fps = FPS_SORTIE) {
+  const { n, data } = clip, m = Math.round((n - 1) * fps / clip.fps) + 1, out = new Float32Array(m * STRIDE);
+  for (let i = 0; i < m; i++) {
+    const t = i * (n - 1) / (m - 1), a = Math.min(n - 2, Math.floor(t)), u = t - a;
+    const i0 = Math.max(0, a - 1), i1 = a, i2 = a + 1, i3 = Math.min(n - 1, a + 2);
+    for (let c = 0; c < STRIDE; c++) {
+      const p0 = data[i0 * STRIDE + c], p1 = data[i1 * STRIDE + c], p2 = data[i2 * STRIDE + c], p3 = data[i3 * STRIDE + c];
+      out[i * STRIDE + c] = 0.5 * (2 * p1 + (-p0 + p2) * u + (2 * p0 - 5 * p1 + 4 * p2 - p3) * u * u + (-p0 + 3 * p1 - 3 * p2 + p3) * u * u * u);
+    }
+  }
+  return { n: m, fps, data: out };
+}
+
+// 2. filtre One Euro (Casiez et al. 2012) : lisse quand ça bouge peu, laisse passer les gestes rapides. Passé dans les deux sens, moyenne : aucun retard.
+const alphaDe = (fc, dt) => { const tau = 1 / (2 * Math.PI * fc); return 1 / (1 + tau / dt); };
+function unEuro(x, dt, minC, beta, dC = 1) {
+  const out = new Float32Array(x.length); let xh = x[0], dx = 0; out[0] = x[0];
+  for (let i = 1; i < x.length; i++) {
+    const v = (x[i] - xh) / dt; dx += alphaDe(dC, dt) * (v - dx);
+    const fc = minC + beta * Math.abs(dx); xh += alphaDe(fc, dt) * (x[i] - xh); out[i] = xh;
+  }
+  return out;
+}
+export function lisser(clip, { corps = [1.6, 8], mains = [1.0, 2] } = {}) {
+  const { n, fps, data } = clip, dt = 1 / fps, out = new Float32Array(data.length), a = new Float32Array(n);
+  for (let c = 0; c < STRIDE; c++) {
+    const [minC, beta] = HANDS.has(Math.floor(c / 3)) ? mains : corps;
+    for (let i = 0; i < n; i++) a[i] = data[i * STRIDE + c];
+    const f = unEuro(a, dt, minC, beta), r = unEuro(Float32Array.from(a).reverse(), dt, minC, beta).reverse();
+    for (let i = 0; i < n; i++) out[i * STRIDE + c] = (f[i] + r[i]) / 2;
+  }
+  return { n, fps, data: out };
+}
+
+// 3. squelette rigide : chaque os garde sa longueur médiane (les points bruts « respirent » de plusieurs cm) ; on part du bassin et on descend
+export function longueurs(clip) {
+  const { n, data } = clip, L = {}, col = (name, fn) => { const v = []; for (let f = 0; f < n; f++) v.push(fn(f)); L[name] = median(v); };
+  const d = (f, a, b) => len(sub(get(data, f, a), get(data, f, b)));
+  col('torse', (f) => len(sub(mid(get(data, f, 11), get(data, f, 12)), mid(get(data, f, 23), get(data, f, 24)))));
+  col('epaules', (f) => d(f, 11, 12)); col('hanches', (f) => d(f, 23, 24));
+  ARMS.forEach((A, i) => { col('bras' + i, (f) => d(f, A.sh, A.el)); col('avbras' + i, (f) => d(f, A.el, A.wr)); });
+  LEGS.forEach((A, i) => { col('cuisse' + i, (f) => d(f, A.hp, A.kn)); col('jambe' + i, (f) => d(f, A.kn, A.an)); });
+  return L;
+}
+export function rigidifier(clip, L = longueurs(clip), maxMain = MAX_MAIN_DEG) {
+  const { n, fps, data } = clip, out = Float32Array.from(data), maxRad = maxMain * Math.PI / 180;
+  for (let f = 0; f < n; f++) {
+    const H = mid(get(data, f, 23), get(data, f, 24)), S0 = mid(get(data, f, 11), get(data, f, 12));
+    const S = add(H, mul(nrm(sub(S0, H)), L.torse)), dS = sub(S, S0);
+    const place = (k, p) => put(out, f, k, p);
+    // largeur du bassin / des épaules : on garde la direction gauche→droite mesurée
+    const hd = nrm(sub(get(data, f, 23), get(data, f, 24))), sd = nrm(sub(get(data, f, 11), get(data, f, 12)));
+    place(23, add(H, mul(hd, L.hanches / 2))); place(24, sub(H, mul(hd, L.hanches / 2)));
+    place(11, add(S, mul(sd, L.epaules / 2))); place(12, sub(S, mul(sd, L.epaules / 2)));
+    for (const k of [0, 7, 8, 1, 2, 3, 4, 5, 6, 9, 10]) place(k, add(get(data, f, k), dS));       // la tête suit les épaules
+    ARMS.forEach((A, i) => {
+      const sh = get(out, f, A.sh), el0 = get(data, f, A.el), wr0 = get(data, f, A.wr);
+      const el = add(sh, mul(nrm(sub(el0, get(data, f, A.sh))), L['bras' + i]));
+      const wr = add(el, mul(nrm(sub(wr0, el0)), L['avbras' + i]));
+      place(A.el, el); place(A.wr, wr);
+      // main : même forme qu'à la mesure, posée sur le poignet corrigé ; pliée de 50° au plus par rapport à l'avant-bras
+      const fa = nrm(sub(wr, el)), offs = A.hand.map((k) => sub(get(data, f, k), wr0));
+      const hm = nrm(mid(offs[0], offs[1]));
+      let ang = Math.acos(Math.max(-1, Math.min(1, dot(hm, fa)))), turn = 0, ax = [0, 1, 0];
+      if (ang > maxRad) { ax = nrm(cross(hm, fa)); turn = ang - maxRad; if (len(cross(hm, fa)) < 1e-9) turn = 0; }
+      A.hand.forEach((k, j) => place(k, add(wr, turn ? rot(offs[j], ax, turn) : offs[j])));
+    });
+    LEGS.forEach((A, i) => {
+      const hp = get(out, f, A.hp), kn0 = get(data, f, A.kn), an0 = get(data, f, A.an);
+      const kn = add(hp, mul(nrm(sub(kn0, get(data, f, A.hp))), L['cuisse' + i]));
+      const an = add(kn, mul(nrm(sub(an0, kn0)), L['jambe' + i])), dA = sub(an, an0);
+      place(A.kn, kn); place(A.an, an); for (const k of A.foot) place(k, add(get(data, f, k), dA));
+    });
+    // pieds au sol (comme à la création du geste)
+    let lo = Infinity; for (const k of [27, 28, 29, 30, 31, 32]) lo = Math.min(lo, out[f * STRIDE + k * 3 + 1]);
+    for (let k = 0; k < NL; k++) out[f * STRIDE + k * 3 + 1] -= lo;
+  }
+  return { n, fps, data: out };
+}
+
+// tout : 30 images/s → lissage → squelette rigide
+export function rendreNaturel(clip, opts = {}) { return rigidifier(lisser(suréchantillonner(clip), opts), longueurs(clip)); }
+
+// ---------- mesures (pour comparer avant / après) ----------
+// tremblement = écart (mm) des coudes et poignets à leur moyenne glissante sur 7 images : c'est le bruit de mesure, pas le geste lent ; un geste très rapide en garde une part
+// os = variation de longueur des os (écart-type / moyenne, %)
+export function mesures(clip) {
+  const { n, data } = clip; let s = 0, c = 0;
+  for (const k of [13, 14, 15, 16]) for (let f = 3; f < n - 3; f++) for (let q = 0; q < 3; q++) { let m = 0; for (let w = -3; w <= 3; w++) m += data[(f + w) * STRIDE + k * 3 + q] / 7; const d = data[f * STRIDE + k * 3 + q] - m; s += d * d; c++; }
+  const tremblement = Math.sqrt(s / c) * 1000;
+  const os = [[11, 13], [13, 15], [12, 14], [14, 16], [23, 25], [25, 27], [24, 26], [26, 28]]; let cv = 0;
+  for (const [a, b] of os) { const v = []; for (let f = 0; f < n; f++) v.push(len(sub(get(data, f, a), get(data, f, b)))); const m = v.reduce((s, x) => s + x, 0) / n; cv += Math.sqrt(v.reduce((s, x) => s + (x - m) ** 2, 0) / n) / m; }
+  return { tremblement, variationOs: 100 * cv / os.length };
+}
+// écart maximal (cm) entre deux clips de même durée, sur les mains, coudes et épaules : prouve qu'on garde le geste d'origine
+export function ecartGeste(a, b) {
+  const base = a.fps === b.fps ? a : suréchantillonner(a, b.fps); let mx = 0, sum = 0, c = 0;
+  const m = Math.min(base.n, b.n);
+  for (let f = 0; f < m; f++) for (const k of [11, 12, 13, 14, 15, 16]) { const d = len(sub(get(base.data, f, k), get(b.data, f, k))); mx = Math.max(mx, d); sum += d; c++; }
+  return { maxCm: mx * 100, moyenCm: sum / c * 100 };
+}
