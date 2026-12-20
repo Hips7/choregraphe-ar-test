@@ -66,6 +66,7 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
       for (const h of hands) if (h) { h.getWorldPosition(vec); out.add(vec); n++; }
       return n ? out.multiplyScalar(1 / n) : out.set(0, 1.2, z + dir * 0.4);
     },
+    mainsSep(g, d) { if (hands[0]) hands[0].getWorldPosition(g); if (hands[1]) hands[1].getWorldPosition(d); },
     centre(y = 1.0, out = new THREE.Vector3()) { return out.set(0, y, holder.position.z - dir * recul); },
     update(dt) {
       t += dt;

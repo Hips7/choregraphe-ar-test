@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<link rel="icon" href="data:,">
+<title>Gibus – enregistrer des gestes finaux</title>
+<style>
+  :root { --ink: #070b14; --paper: #f2f5fa; --mut: #9fb0c6; --energy: #7df9ff; --go: #2ee08a; --stop: #ff4d5e; --line: #26324a; --ar: .75; }
+  * { box-sizing: border-box; min-width: 0; }
+  html, body { height: 100%; margin: 0; overflow: hidden; background: var(--ink); color: var(--paper); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-tap-highlight-color: transparent; }
+  .stage { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(100vw, calc(100dvh * var(--ar))); aspect-ratio: var(--ar); background: #000; overflow: hidden; }
+  .scene { position: absolute; inset: 0; } .scene.mirror { transform: scaleX(-1); }
+  video, #cv { position: absolute; inset: 0; width: 100%; height: 100%; }
+  video { object-fit: cover; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: none; z-index: 5; touch-action: none; }
+  body.review #gl { display: block; }
+  body.review .stage { visibility: hidden; }
+
+  #top { position: fixed; left: 0; right: 0; top: 0; z-index: 20; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; background: linear-gradient(rgba(7,11,20,.85), rgba(7,11,20,0)); pointer-events: none; }
+  #top b { font-size: 1.15rem; font-weight: 900; } #top .chip { background: rgba(0,0,0,.55); border: 2px solid var(--line); border-radius: 99px; padding: 4px 12px; font-weight: 800; }
+  #top .chip.ok { border-color: var(--go); color: var(--go); }
+
+  #msg { position: fixed; inset: 0; z-index: 12; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 70px 18px 150px; pointer-events: none; font-weight: 900; text-shadow: 0 2px 14px rgba(0,0,0,.8); }
+  #msg .big { font-size: clamp(54px, 17vw, 120px); line-height: 1.05; }
+  #msg .num { font-size: clamp(160px, 55vw, 320px); line-height: 1; }
+  #msg .sub { font-size: clamp(20px, 5.5vw, 34px); font-weight: 700; margin-top: 12px; max-width: 16em; }
+  #msg.ok .big, #msg.ok .num { color: var(--go); } #msg.bad .big { color: #ffb4bb; }
+  body.place .stage, body.count .stage { outline: 8px solid var(--stop); outline-offset: -8px; }
+  body.place.green .stage, body.count .stage { outline-color: var(--go); }
+  body.rec .stage { outline: 4px solid var(--energy); outline-offset: -4px; }
+  #bar { position: fixed; left: 0; top: 0; height: 10px; width: 0; background: var(--energy); box-shadow: 0 0 10px var(--energy); z-index: 25; display: none; }
+  body.rec #bar { display: block; }
+
+  #bottom { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; display: flex; flex-direction: column; gap: 10px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(7,11,20,0), rgba(7,11,20,.92) 40%); }
+  #hint { text-align: center; font-weight: 700; font-size: 1.05rem; min-height: 1.4em; text-shadow: 0 1px 8px #000; } #hint.err { color: #ffb4bb; }
+  .row { display: flex; gap: 10px; } .row > * { flex: 1 1 0; }
+  button { font: inherit; font-weight: 800; border: 0; border-radius: 16px; padding: 14px 16px; min-height: 56px; cursor: pointer; color: var(--paper); background: #1d2a44; }
+  button.go { background: var(--energy); color: #06222a; font-size: 1.2rem; } button.ok { background: var(--go); color: #04210f; } button.no { background: #3a2230; border: 2px solid var(--stop); }
+  button.ghost { background: rgba(0,0,0,.5); border: 2px solid rgba(255,255,255,.35); } button:disabled { opacity: .45; }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+
+  #hold { position: fixed; left: 14px; right: 14px; z-index: 22; top: calc(58px + env(safe-area-inset-top)); display: none; text-align: center; font-weight: 900; font-size: clamp(22px, 7vw, 40px); text-shadow: 0 2px 12px #000; }
+  #hold i { display: block; height: 12px; margin-top: 6px; border-radius: 6px; background: rgba(255,255,255,.2); overflow: hidden; } #hold i b { display: block; height: 100%; width: 0; background: var(--go); }
+  #hold.refaire i b { background: var(--stop); } #hold.valider { color: var(--go); } #hold.refaire { color: #ff9aa4; }
+  body.review #hold.on { display: block; }
+  #reviewTitle { position: fixed; left: 0; right: 0; z-index: 21; top: calc(52px + env(safe-area-inset-top)); text-align: center; font-weight: 900; font-size: clamp(24px, 7vw, 44px); color: var(--energy); display: none; text-shadow: 0 2px 12px #000; }
+  body.review #reviewTitle { display: block; } body.review #hold.on ~ #reviewTitle { display: none; }
+
+  #flash { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center; font-weight: 900; font-size: clamp(60px, 20vw, 140px); text-align: center; padding: 20px; }
+  #flash.ok { background: #0b8f4f; } #flash.bad { background: #8f1d2a; }
+
+  #panel { position: fixed; inset: 0; z-index: 50; background: var(--ink); display: none; flex-direction: column; gap: 10px; padding: calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); overflow: auto; }
+  #panel h2 { margin: 0; font-size: 1.4rem; } #panel p { margin: 0; color: var(--mut); }
+  #panel textarea { flex: 1 1 auto; min-height: 140px; width: 100%; background: #0e1626; color: var(--paper); border: 2px solid var(--line); border-radius: 12px; padding: 10px; font: 12px/1.3 ui-monospace, Consolas, monospace; resize: none; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage"><div class="scene" id="scene"><video id="video" playsinline muted></video><canvas id="cv"></canvas></div></div>
+<canvas id="gl"></canvas>
+<div id="bar"></div>
+<div id="top"><b>Gestes finaux</b><span class="chip" id="count">0 validé</span></div>
+<div id="msg" role="status" aria-live="assertive"></div>
+<div id="hold"><span id="holdTxt"></span><i><b id="holdBar"></b></i></div>
+<div id="reviewTitle"></div>
+<div id="bottom"><div id="hint" role="status"></div><div class="row" id="actions"></div></div>
+<div id="flash"></div>
+<div id="panel">
+  <h2>Tes gestes validés</h2>
+  <p id="panelInfo"></p>
+  <textarea id="out" readonly aria-label="Gestes à envoyer"></textarea>
+  <div class="row"><button class="go" id="copy">Copier tout</button><button id="dl">Télécharger</button></div>
+  <div class="row"><button class="ghost" id="back">Continuer d'enregistrer</button><button class="no" id="wipe">Tout effacer</button></div>
+</div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js",
+  "./js/app.js": "./js/app.js?v=20261220-1510",
+  "./js/arene.js": "./js/arene.js?v=20261220-1510",
+  "./js/attaque.js": "./js/attaque.js?v=20261220-1510",
+  "./js/avatar.js": "./js/avatar.js?v=20261220-1510",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261220-1510",
+  "./js/carte.js": "./js/carte.js?v=20261220-1510",
+  "./js/clip.js": "./js/clip.js?v=20261220-1510",
+  "./js/collection.js": "./js/collection.js?v=20261220-1510",
+  "./js/combat-fx.js": "./js/combat-fx.js?v=20261220-1510",
+  "./js/combat.js": "./js/combat.js?v=20261220-1510",
+  "./js/combattant.js": "./js/combattant.js?v=20261220-1510",
+  "./js/creer.js": "./js/creer.js?v=20261220-1510",
+  "./js/deck.js": "./js/deck.js?v=20261220-1510",
+  "./js/duel-plan.js": "./js/duel-plan.js?v=20261220-1510",
+  "./js/effets.js": "./js/effets.js?v=20261220-1510",
+  "./js/esprit.js": "./js/esprit.js?v=20261220-1510",
+  "./js/frame.js": "./js/frame.js?v=20261220-1510",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261220-1510",
+  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261220-1510",
+  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261220-1510",
+  "./js/jeu.js": "./js/jeu.js?v=20261220-1510",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261220-1510",
+  "./js/menu.js": "./js/menu.js?v=20261220-1510",
+  "./js/planche.js": "./js/planche.js?v=20261220-1510",
+  "./js/pose.js": "./js/pose.js?v=20261220-1510",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261220-1510",
+  "./js/regles.js": "./js/regles.js?v=20261220-1510",
+  "./js/similarity.js": "./js/similarity.js?v=20261220-1510",
+  "./js/son.js": "./js/son.js?v=20261220-1510",
+  "./js/sons.js": "./js/sons.js?v=20261220-1510",
+  "./js/store.js": "./js/store.js?v=20261220-1510",
+  "./js/styles.js": "./js/styles.js?v=20261220-1510",
+  "./js/ui.js": "./js/ui.js?v=20261220-1510",
+  "./js/voix.js": "./js/voix.js?v=20261220-1510"
+} }
+</script>
+<script type="module" src="js/gestes-finaux.js?v=20261220-1510"></script>
+</body>
+</html>

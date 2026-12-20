@@ -23,6 +23,7 @@ lierPages();
 const jeu = makeJeu(), deckJ = jeu.deck(), pret = jeu.deckPret(deckJ);
 const G = { combat: nouveauCombat(), mains: [deckJ, jeu.deckOrdinateur()], jouees: [[], []], depense: [0, 0], malus: [0, 0], dernier: [null, null], choix: [null, null], pick: null, ex: null, fini: false, mort: [false, false], vie0: [0, 0] };
 window.__gibus = { G, get now() { return now; }, get F() { return F; }, camera: () => camera, scene: () => scene };
+let camChoc = false, gel = 0;
 let now = 0, slow = 1, shake = 0, ac = null, bus = null, grp = null, sons = null;
 const agenda = [];
 const apres = (t, fn) => { const e = { t, fn }; agenda.push(e); agenda.sort((a, b) => a.t - b.t); return e; };
@@ -45,9 +46,34 @@ function resize() {
   camBase.set(-d, 0.51, DIST / 2); camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-makeDecor(scene, DIST);
+const decor = makeDecor(scene, DIST);
 const fx = makeFx(scene, camera, DIST);
 const boucliers = [fx.bouclier(1, 0), fx.bouclier(-1, DIST)];
+
+// ---------- réalisateur : plans de caméra (cinématique d'incantation, suivi du tir, plan large pour choisir) ----------
+// Un plan = { type, i (combattant filmé), t0, dur } ; sans plan : plan large de profil. Les changements de plan sont des coupes franches.
+const R = { plan: null, coupe: false, pos: new THREE.Vector3(), vise: new THREE.Vector3(), cPos: new THREE.Vector3(), cVise: new THREE.Vector3() };
+const ease = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+function filmer(type, i, dur, extra = {}) { R.plan = { type, i, t0: now, dur, ...extra }; R.coupe = true; }
+function planLarge(doux = true) { R.plan = null; R.coupe = !doux; }
+function cadrer() {
+  const p = R.plan;
+  if (!p) { R.pos.copy(camBase); R.vise.set(0, camBase.y, camBase.z); return; }
+  const u = Math.min(1, (now - p.t0) / p.dur), f = F[p.i], zf = f.holder.position.z, d = f.dir, zo = F[1 - p.i].holder.position.z;
+  switch (p.type) {
+    case 'visage': R.pos.set(-1.35 + 0.2 * u, 1.45, zf + d * (1.25 - 0.2 * u)); R.vise.set(0, 1.3, zf); break;                       // gros plan 3/4 face, léger travelling avant
+    case 'orbite': { const a = 1.15 - 1.0 * ease(u); R.pos.set(-Math.cos(a) * 2.7, 1.25, zf + d * Math.sin(a) * 2.7); R.vise.set(0, 0.98, zf); break; } // travelling autour du corps
+    case 'contre': R.pos.set(-1.9 + 0.25 * u, 0.3, zf + d * 1.4); R.vise.set(0, 1.15, zf); break;                                            // contre-plongée héroïque
+    case 'plongee': R.pos.set(-1.7, 3.3 - 0.4 * u, zf + d * 1.2); R.vise.set(0, 0.85, zf); break;
+    case 'epaule': R.pos.set(-0.6, 1.62, zf - d * (1.2 - 0.25 * u)); R.vise.set(0, 1.2, zo); break;                                           // par-dessus l'épaule, vers l'adversaire
+    case 'tir': {                                                                                                                                // zoom au tir puis la caméra suit la rafale
+      const k = ease(u), zLook = zf + d * 0.5 + (p.zFin - (zf + d * 0.5)) * k, dist = 2.3 + 1.0 * k;
+      R.pos.set(-dist, 1.05, zLook - d * 0.25); R.vise.set(0, 1.05, zLook); break;
+    }
+    case 'ko': R.pos.set(-2.6, 0.9, p.z + 0.2); R.vise.set(0, 0.55, p.z); break;
+    default: R.pos.copy(camBase); R.vise.set(0, camBase.y, camBase.z);
+  }
+}
 
 // ---------- sons ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -74,7 +100,13 @@ async function charger() {
 // ---------- HUD ----------
 const hud = $('hud');
 const vieEl = [$('vieP'), $('vieO')], traEl = [$('traP'), $('traO')], pvEl = [$('pvP'), $('pvO')];
-const vieAff = [0, 0], traAff = [0, 0];
+const vieAff = [0, 0], traAff = [0, 0], degCum = [0, 0], degT = [0, 0];
+// chiffre des dégâts sous la barre de vie : il s'additionne pendant la rafale, puis s'efface
+function degats(i, n) {
+  const e = $(i === 0 ? 'degP' : 'degO'); degCum[i] += n; e.textContent = '−' + degCum[i];
+  e.classList.remove('pop'); void e.offsetWidth; e.classList.add('on', 'pop'); clearTimeout(degT[i]);
+  degT[i] = setTimeout(() => { e.classList.remove('on'); degCum[i] = 0; }, 1800);
+}
 function majVie(i) { const f = Math.max(0, G.combat.vie[i] / G.combat.vieMax[i]); vieEl[i].style.transform = `scaleX(${f})`; pvEl[i].textContent = Math.max(0, Math.round(G.combat.vie[i])); vieAff[i] = f; }
 function trainee(dt) { for (const i of [0, 1]) { if (traAff[i] > vieAff[i]) traAff[i] = Math.max(vieAff[i], traAff[i] - dt * 0.35); else traAff[i] = vieAff[i]; traEl[i].style.transform = `scaleX(${traAff[i]})`; } }
 function majBudget() {
@@ -94,7 +126,7 @@ function jouables(i) { return cartesJouables(G.mains[i], G.jouees[i], G.depense[
 function renderMain() {
   const m = $('main'); m.textContent = '';
   const jou = jouables(0), peut = !!G.pick && !G.choix[0], reste = resteManche(G.depense[0]);
-  m.classList.toggle('tour', peut); m.classList.toggle('attente', !peut);
+  m.classList.toggle('tour', peut); m.classList.toggle('attente', !peut); m.classList.toggle('cache', !!G.ex);
   if (!peut) G.sel = null;
   for (const c of G.mains[0]) {
     const jouee = G.jouees[0].includes(c.id), ok = jou.includes(c), choisie = G.choix[0] === c, sel = G.sel === c;
@@ -155,9 +187,23 @@ function demarrerEchange() {
   const suite = mancheContinue(G.mains[0], G.jouees[0], G.depense[0], G.mains[1], G.jouees[1], G.depense[1]);
   const t0 = now, ex = G.ex = { t0, cartes, res, plan, suite, cum: [0, 0], annule: false, malus };
   majBudget(); renderMain(); reveler(cartes);
-  apres(t0 + 1.0, () => typeEchange(NOM_TYPE[plan.type]));
-  apres(t0 + 2.2, () => typeEchange(''));
-  // gestes : chacun rejoue le mouvement de sa carte (le geste filmé, ou celui de base)
+  // cinématique : après la révélation des cartes, 3 plans pendant l'incantation, un plan de charge, puis le suivi du tir
+  {
+    const att = [0, 1].filter((i) => cartes[i].genre === 'attaque'), a = att.length ? att[Math.floor(Math.random() * att.length)] : Math.floor(Math.random() * 2), b = 1 - a;
+    const debut = t0 + 1.75, fin = t0 + T.FIRE - T.CHARGE, n = 3, pas = (fin - debut) / n;
+    const seq = [['visage', a], ['orbite', att.length === 2 || cartes[b].genre === 'defense' ? b : a], [Math.random() < 0.5 ? 'contre' : 'plongee', a]];
+    seq.forEach(([type, i], k) => apres(debut + k * pas, () => { if (G.ex === ex && !G.fini) filmer(type, i, pas); }));
+    apres(fin, () => { if (G.ex === ex && !G.fini) { filmer(att.length ? 'epaule' : 'large', att.length ? a : 0, T.CHARGE); if (!att.length) planLarge(false); slow = 0.75; } });
+    apres(t0 + T.FIRE, () => {
+      if (G.ex !== ex || G.fini) return; slow = 1;
+      if (!att.length) return planLarge();
+      if (att.length === 2) { R.plan = null; camChoc = true; R.coupe = true; return; }                       // choc : plan large serré sur le milieu
+      const tirs = ex.plan.cotes[a].tirs, dur = tirs.length ? tirs[tirs.length - 1].corps + 0.3 : 1;
+      filmer('tir', a, Math.min(1.2, dur), { zFin: F[b].holder.position.z - F[a].dir * 0.6 });
+    });
+    apres(t0 + plan.finTirs + 0.9, () => { if (G.ex === ex && !G.fini) { camChoc = false; planLarge(); } });
+  }
+    // gestes : chacun rejoue le mouvement de sa carte (le geste filmé, ou celui de base)
   apres(t0 + T.REVEAL, () => { for (const i of [0, 1]) F[i].geste(clipDeCarte(cartes[i]), now, 1.2); });
   for (const i of [0, 1]) {
     const c = cartes[i], vers = 1 - i;
@@ -192,7 +238,7 @@ function programmerTirs(ex, i, vers) {
     if (tr.bloque) apres(tStop, () => {                                                              // le tir s'écrase sur le bouclier
       if (F[i].estKo) return;
       const p = new THREE.Vector3(0, 1.0 + (y1 - 1.0) * 0.6, zShield); fx.impact('choc', p, 1.1 + 0.08 * niv, couleur, now); boucliers[vers].flash(tr.zone, 1);
-      flotter(p, 'BLOQUÉ', 'bloque'); son('i' + (1 + (tr.k % 5)), { gain: 0.8 }); shake = Math.max(shake, 0.03);
+      gel = Math.max(gel, 0.04); son('i' + (1 + (tr.k % 5)), { gain: 0.8 }); shake = Math.max(shake, 0.03);
     });
     apres(ex.t0 + plan.fireAt + tr.corps, () => toucher(ex, i, vers, tr, new THREE.Vector3(0, y1, zBody), c, niv));
   });
@@ -207,12 +253,14 @@ function toucher(ex, i, vers, tr, pos, c, niv) {
   G.combat.vie[vers] = Math.max(0, G.vie0[vers] - Math.round(ex.cum[vers])); majVie(vers);
   const force = dmg / G.combat.vieMax[vers], taille = 1.0 + 0.1 * niv + Math.min(1, force * 8) * 0.8;
   fx.impact('explosion', pos, taille, couleurTir(c, tr.k), now); F[vers].touche(tr.zone, force);
-  const z = ZONES.find((x) => x.id === tr.zone), tag = z.id === 'tete' ? '<small>Tête ×1,5</small>' : z.id === 'jambes' ? '<small>Jambes ×0,75</small>' : '<small>Ventre</small>';
-  flotter(pos.clone().add(new THREE.Vector3(0, 0.25, vers === 0 ? -0.3 : 0.3)), `−${dmg}${tag}`);
+  degats(vers, dmg);
+  const dernier = tr.k === plan_n(ex, i) - 1;
+  gel = Math.max(gel, dernier ? 0.12 : force > 0.03 ? 0.07 : 0.035);                          // arrêt sur image à l'impact
+  if (dernier) { slow = 0.35; apres(now + 0.22, () => { if (!G.fini) slow = 1; }); }       // ralenti sur le dernier coup
   son('n' + pad(Math.max(1, niv - (tr.k < plan_n(ex, i) - 1 ? 2 : 0))), { gain: tr.k === plan_n(ex, i) - 1 ? 1 : 0.7, rate: 0.95 + Math.random() * 0.1, coupe: tr.k === plan_n(ex, i) - 1 ? 0 : 0.4 });
   shake = Math.max(shake, 0.03 + Math.min(0.12, force * 1.4)); if (tr.k === plan_n(ex, i) - 1 || force > 0.05) flash(0.1 + Math.min(0.5, force * 3));
   if (tr.zone === 'jambes' && dmg >= 1) { /* le −20 % est déjà noté dans G.malus ; message dans le budget */ }
-  if (G.combat.vie[vers] <= 0) { G.mort[vers] = true; F[vers].ko(); if (!G.mort[1 - vers]) { camK = 0.8; camZ = vers === 0 ? -0.35 : DIST + 0.35; } son('cms', { gain: 1 }); ko(); }
+  if (G.combat.vie[vers] <= 0) { G.mort[vers] = true; F[vers].ko(); if (!G.mort[1 - vers]) filmer('ko', vers, 3, { z: vers === 0 ? -0.35 : DIST + 0.35 }); son('cms', { gain: 1 }); ko(); }
 }
 const plan_n = (ex, i) => ex.plan.cotes[i].tirs.length;
 
@@ -250,9 +298,10 @@ function finEchange(ex) {
   G.dernier = [ex.cartes[0], ex.cartes[1]]; G.ex = null; typeEchange('');
   if (G.combat.fini) return finCombat();
   const fait = ex.res.surB.total, recu = ex.res.surA.total;
-  bilan(`<b>Tu infliges ${fait}</b><i>·</i><b class="r">Tu reçois ${recu}</b>` + (!ex.suite ? '' : ex.res.surA.malusSuivant ? '<small>Jambes touchées : ta prochaine carte −20 %</small>' : ex.res.surB.malusSuivant ? '<small>Jambes de l\'adversaire touchées : sa prochaine carte −20 %</small>' : ''));
+  if (ex.suite && ex.res.surA.malusSuivant) bilan('<small>Jambes touchées : ta prochaine carte −20 %</small>', 1800);   // seul message gardé : il change ton choix
+  void fait; void recu; renderMain();
   G.pick = null; $('bulle').hidden = true;
-  if (ex.suite) { apres(now + 2.0, () => { if (!G.fini) ouvrirChoix(TOUR_PICK, false); }); return; }
+  if (ex.suite) { apres(now + 0.9, () => { if (!G.fini) ouvrirChoix(TOUR_PICK, false); }); return; }
   apres(now + 2.2, finDeManche);
 }
 function finDeManche() {
@@ -300,12 +349,19 @@ function surveillerFluidite(dtR) {
 window.__gibus.qualite = () => qualite;
 
 // ---------- boucle ----------
-const clock = new THREE.Clock(), vecM = new THREE.Vector3();
+const clock = new THREE.Clock(), vecM = new THREE.Vector3(), vecA = new THREE.Vector3(), vecL = new THREE.Vector3(), vecR = new THREE.Vector3(), tmpC = new THREE.Color();
+// MANUEL (tests seulement) : le temps n'avance que par window.__gibus.avance(n), 1/30 s par image -> vidéo de contrôle à la bonne vitesse
+const MANUEL = LOCAL && params.get('manuel') === '1';
 function boucle() {
+  if (MANUEL) return;
   requestAnimationFrame(boucle);
-  const dtR = Math.min(0.05, clock.getDelta()), dt = dtR * TS * slow;
+  image(Math.min(0.05, clock.getDelta()));
+}
+window.__gibus.avance = (n = 1) => { for (let k = 0; k < n; k++) image(1 / 30); };
+function image(dtR) {
+  let dt = dtR * TS * slow;
   if (!G.demarre) { F.forEach((f) => f && f.update(dt)); renderer.render(scene, camera); return; }
-  surveillerFluidite(dtR); now += dt;
+  surveillerFluidite(dtR); if (gel > 0) { gel -= dtR; dt = 0; } now += dt;
   while (agenda.length && agenda[0].t <= now) { const e = agenda.shift(); try { e.fn(); } catch (err) { console.error(err); } }
   F.forEach((f) => f.update(dt));
   // énergie qui s'amasse dans les mains pendant la charge
@@ -314,14 +370,22 @@ function boucle() {
     let taille = 0;
     if (ex && ex.cartes[i].genre === 'attaque') { const u = (now - (ex.t0 + T.FIRE - T.CHARGE)) / T.CHARGE; if (u > 0 && u < 1.04) taille = 0.08 + 0.32 * Math.min(1, u) * (0.6 + 0.04 * niveauDe(ex.cartes[i].points)); }
     fx.orbe(i, F[i].mains(vecM), taille, ex ? couleurTir(ex.cartes[i], 0) : 0xffffff);
+    // incantation : aura qui grossit derrière le corps + traînées lumineuses des mains
+    const inc = ex ? (now - (ex.t0 + T.REVEAL)) / (T.FIRE - T.REVEAL) : -1, actif = inc > 0 && inc < 1.02 && !F[i].estKo, col = ex ? couleurTir(ex.cartes[i], 0) : 0xffffff;
+    fx.aura(i, F[i].centre(1.0, vecA), 1.4 + 1.6 * Math.max(0, Math.min(1, inc)), col, actif ? 0.12 + 0.3 * Math.min(1, inc) : 0);
+    F[i].mainsSep(vecL, vecR); fx.trace(i * 2, vecL, col, actif); fx.trace(i * 2 + 1, vecR, col, actif);
     if (ex && ex.cartes[i].genre === 'defense') boucliers[i].maj(dt, Math.min(1, Math.max(0, (now - (ex.t0 + T.FIRE - 1.5)) / 0.8)) || (boucliers[i].g.visible ? 0.001 : 0));
   }
   verifierChocs(); fx.maj(now, dt); trainee(dt); majAide();
-  shake = Math.max(0, shake - dt * 0.35);
-  camKc += (camK - camKc) * Math.min(1, dtR * 3); camZc += (camZ - camZc) * Math.min(1, dtR * 3);
-  const yc = camBase.y + (camKc < 0.99 ? (1 - camKc) * 0.9 : 0);
-  camera.position.set(camBase.x * camKc + (Math.random() - 0.5) * shake * 0.6, yc + (Math.random() - 0.5) * shake, camZc + (Math.random() - 0.5) * shake);
-  camera.lookAt(0, yc, camZc);
+  shake = Math.max(0, shake - dtR * 0.5);
+  // fond assombri pendant l'incantation (le combattant ressort)
+  const sombre = ex && now > ex.t0 + 1.75 && now < ex.t0 + T.FIRE ? 0.42 : 1; decor.fond.material.color.lerp(tmpC.setScalar(sombre), Math.min(1, dtR * 4));
+  cadrer();
+  if (camChoc) { R.pos.set(camBase.x * 0.9, camBase.y, DIST / 2); R.vise.set(0, camBase.y, DIST / 2); }
+  if (R.coupe) { R.cPos.copy(R.pos); R.cVise.copy(R.vise); R.coupe = false; } else { const k = Math.min(1, dtR * (R.plan ? 6 : 3)); R.cPos.lerp(R.pos, k); R.cVise.lerp(R.vise, k); }
+  const sh = shake * (R.plan ? 0.6 : 1);
+  camera.position.set(R.cPos.x + (Math.random() - 0.5) * sh * 0.6, R.cPos.y + (Math.random() - 0.5) * sh, R.cPos.z + (Math.random() - 0.5) * sh);
+  camera.lookAt(R.cVise);
   renderer.render(scene, camera);
 }
 
@@ -331,7 +395,7 @@ async function init() {
     charge.hidden = true; $('debut').hidden = false; $('debutTxt').textContent = pret.raison; $('commencer').hidden = true; lierPages(); return;
   }
   try { await charger(); } catch (e) { console.error(e); return fatal('Impossible de charger les combattants.', String(e.message || e)); }
-  F[0].garde(); F[1].garde(); camera.lookAt(0, camBase.y, camBase.z); camera.position.copy(camBase);
+  F[0].garde(); F[1].garde(); camera.position.copy(camBase); camera.lookAt(0, camBase.y, camBase.z); R.cPos.copy(camBase); R.cVise.set(0, camBase.y, camBase.z);
   majVie(0); majVie(1); traAff[0] = traAff[1] = 1; renderMain(); majBudget();
   charge.hidden = true; $('debut').hidden = false;
   if (AUTO) commencer();
@@ -342,7 +406,7 @@ function commencer() {
   try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}), () => {}); } catch (e) { /* plein écran refusé : sans importance */ }
   document.body.classList.add('joue'); $('debut').hidden = true; hud.hidden = false; G.demarre = true;
   bandeau('Manche 1');
-  apres(now + 1.6, () => ouvrirChoix(FIRST_PICK, true));
+  apres(now + 1.1, () => ouvrirChoix(FIRST_PICK, true));
 }
 $('commencer').addEventListener('click', commencer);
 $('jouer').addEventListener('click', () => { if (G.sel) choisirJoueur(G.sel); });

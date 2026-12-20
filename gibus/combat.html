@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#040406">
 <link rel="icon" href="data:,">
 <title>Gibus – combat</title>
-<link rel="stylesheet" href="css/jeu.css?v=20261220-1447">
+<link rel="stylesheet" href="css/jeu.css?v=20261220-1510">
 <style>
   html, body { height: 100%; margin: 0; overflow: hidden; background: #040406; touch-action: manipulation; }
   body { min-height: 0; background-image: none; }
@@ -76,6 +76,11 @@
   #bilan b { color: var(--energy); } #bilan b.r { color: var(--att); } #bilan i { color: var(--mut); font-style: normal; }
   #bilan small { flex-basis: 100%; font-size: .62em; letter-spacing: .03em; color: #fff; text-transform: none; }
 
+  .vie .degat { height: clamp(20px, 7vh, 32px); font: 900 clamp(18px, 7vh, 30px)/1 var(--sans); color: #fff; -webkit-text-stroke: 2.5px #000; paint-order: stroke fill; text-shadow: 0 0 12px #ff3b5c, 2px 3px 0 #000; opacity: 0; transition: opacity .4s; font-variant-numeric: tabular-nums; }
+  .vie .degat.on { opacity: 1; transition: none; } .vie .degat.pop { animation: pop .18s ease-out; }
+  @keyframes pop { from { transform: scale(1.5); } }
+  #main.cache { transform: translateY(110%); opacity: 0; pointer-events: none; }
+
   /* ----- révélation simultanée ----- */
   #revele { position: absolute; inset: 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; justify-items: center; padding: 6vh 8vw 18vh; background: radial-gradient(ellipse at center, rgba(0,0,0,.55), rgba(0,0,0,.25) 70%, transparent); opacity: 0; transition: opacity .25s; }
   #revele.on { opacity: 1; }
@@ -127,9 +132,9 @@
 <canvas id="gl" aria-label="Arène de combat"></canvas>
 <div id="hud" hidden>
   <div id="top">
-    <div class="vie p"><div class="nom"><span id="nomP">Toi</span><span class="pv" id="pvP"></span></div><div class="jauge"><u id="traP"></u><i id="vieP"></i></div></div>
+    <div class="vie p"><div class="nom"><span id="nomP">Toi</span><span class="pv" id="pvP"></span></div><div class="jauge"><u id="traP"></u><i id="vieP"></i></div><div class="degat" id="degP"></div></div>
     <div id="centre"><b id="manche">Manche 1</b><div id="budget"></div></div>
-    <div class="vie o"><div class="nom"><span id="nomO">Ordinateur</span><span class="pv" id="pvO"></span></div><div class="jauge"><u id="traO"></u><i id="vieO"></i></div></div>
+    <div class="vie o"><div class="nom"><span id="nomO">Ordinateur</span><span class="pv" id="pvO"></span></div><div class="jauge"><u id="traO"></u><i id="vieO"></i></div><div class="degat" id="degO"></div></div>
   </div>
   <button class="btn ghost small" id="quitter">Quitter</button>
   <div id="typeEchange"></div>
@@ -161,40 +166,42 @@
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
   "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js",
-  "./js/app.js": "./js/app.js?v=20261220-1447",
-  "./js/arene.js": "./js/arene.js?v=20261220-1447",
-  "./js/attaque.js": "./js/attaque.js?v=20261220-1447",
-  "./js/avatar.js": "./js/avatar.js?v=20261220-1447",
-  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261220-1447",
-  "./js/carte.js": "./js/carte.js?v=20261220-1447",
-  "./js/clip.js": "./js/clip.js?v=20261220-1447",
-  "./js/collection.js": "./js/collection.js?v=20261220-1447",
-  "./js/combat-fx.js": "./js/combat-fx.js?v=20261220-1447",
-  "./js/combat.js": "./js/combat.js?v=20261220-1447",
-  "./js/combattant.js": "./js/combattant.js?v=20261220-1447",
-  "./js/creer.js": "./js/creer.js?v=20261220-1447",
-  "./js/deck.js": "./js/deck.js?v=20261220-1447",
-  "./js/duel-plan.js": "./js/duel-plan.js?v=20261220-1447",
-  "./js/effets.js": "./js/effets.js?v=20261220-1447",
-  "./js/esprit.js": "./js/esprit.js?v=20261220-1447",
-  "./js/frame.js": "./js/frame.js?v=20261220-1447",
-  "./js/gestes-base.js": "./js/gestes-base.js?v=20261220-1447",
-  "./js/jeu.js": "./js/jeu.js?v=20261220-1447",
-  "./js/menu-lien.js": "./js/menu-lien.js?v=20261220-1447",
-  "./js/menu.js": "./js/menu.js?v=20261220-1447",
-  "./js/planche.js": "./js/planche.js?v=20261220-1447",
-  "./js/pose.js": "./js/pose.js?v=20261220-1447",
-  "./js/pouvoir.js": "./js/pouvoir.js?v=20261220-1447",
-  "./js/regles.js": "./js/regles.js?v=20261220-1447",
-  "./js/similarity.js": "./js/similarity.js?v=20261220-1447",
-  "./js/son.js": "./js/son.js?v=20261220-1447",
-  "./js/sons.js": "./js/sons.js?v=20261220-1447",
-  "./js/store.js": "./js/store.js?v=20261220-1447",
-  "./js/styles.js": "./js/styles.js?v=20261220-1447",
-  "./js/ui.js": "./js/ui.js?v=20261220-1447",
-  "./js/voix.js": "./js/voix.js?v=20261220-1447"
+  "./js/app.js": "./js/app.js?v=20261220-1510",
+  "./js/arene.js": "./js/arene.js?v=20261220-1510",
+  "./js/attaque.js": "./js/attaque.js?v=20261220-1510",
+  "./js/avatar.js": "./js/avatar.js?v=20261220-1510",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261220-1510",
+  "./js/carte.js": "./js/carte.js?v=20261220-1510",
+  "./js/clip.js": "./js/clip.js?v=20261220-1510",
+  "./js/collection.js": "./js/collection.js?v=20261220-1510",
+  "./js/combat-fx.js": "./js/combat-fx.js?v=20261220-1510",
+  "./js/combat.js": "./js/combat.js?v=20261220-1510",
+  "./js/combattant.js": "./js/combattant.js?v=20261220-1510",
+  "./js/creer.js": "./js/creer.js?v=20261220-1510",
+  "./js/deck.js": "./js/deck.js?v=20261220-1510",
+  "./js/duel-plan.js": "./js/duel-plan.js?v=20261220-1510",
+  "./js/effets.js": "./js/effets.js?v=20261220-1510",
+  "./js/esprit.js": "./js/esprit.js?v=20261220-1510",
+  "./js/frame.js": "./js/frame.js?v=20261220-1510",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261220-1510",
+  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261220-1510",
+  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261220-1510",
+  "./js/jeu.js": "./js/jeu.js?v=20261220-1510",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261220-1510",
+  "./js/menu.js": "./js/menu.js?v=20261220-1510",
+  "./js/planche.js": "./js/planche.js?v=20261220-1510",
+  "./js/pose.js": "./js/pose.js?v=20261220-1510",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261220-1510",
+  "./js/regles.js": "./js/regles.js?v=20261220-1510",
+  "./js/similarity.js": "./js/similarity.js?v=20261220-1510",
+  "./js/son.js": "./js/son.js?v=20261220-1510",
+  "./js/sons.js": "./js/sons.js?v=20261220-1510",
+  "./js/store.js": "./js/store.js?v=20261220-1510",
+  "./js/styles.js": "./js/styles.js?v=20261220-1510",
+  "./js/ui.js": "./js/ui.js?v=20261220-1510",
+  "./js/voix.js": "./js/voix.js?v=20261220-1510"
 } }
 </script>
-<script type="module" src="js/combat.js?v=20261220-1447"></script>
+<script type="module" src="js/combat.js?v=20261220-1510"></script>
 </body>
 </html>

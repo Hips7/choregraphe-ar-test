@@ -20,3 +20,8 @@ inversions gauche/droite du détecteur non traitées ; non testé sur de vraies 
 - **Rareté** : commune <300 (gris), rare 300-449 (bleu), épique 450-599 (violet), légendaire 600 (or). Jamais d'orange.
 - **Outils** : `node tests/visuel.mjs [commune|rare|epique|legendaire|avatars]` enregistre des captures de contrôle dans %TEMP%/gibus-vis. Paramètres de test de la page : `?puissance=520` (voir une rareté sans refaire de geste), `?avatar=vache`, `?rapide=1`.
 - **Limites connues** : la torsion des poignets n'est pas reproduite ; le chapeau est posé d'après la taille du modèle (à revoir sur de vrais avatars importés) ; geste filmé de face seulement (le 3D de MediaPipe est estimé, pas mesuré) ; le nom est tiré d'une petite liste provisoire.
+
+## Outil « gestes finaux » (gestes-finaux.html)
+Enregistrement en série du geste final d'un pouvoir : placement (cadre vert) → 3-2-1 → geste de 5 s → l'avatar le rejoue → 2 bras levés 1,5 s = valider, 1 bras levé = refaire → geste suivant. « Terminer » donne un texte (un geste par ligne, ~6 Ko chacun) à coller dans le chat ; les gestes restent aussi dans le téléphone (`gibus.gestes-finaux.v1`).
+- `js/gestes-finaux.js` (page), `js/gestes-finaux-lib.js` (bras levés, décision, codage/décodage d'un geste : logique pure). Tests : `npm test`, et `node tests/gestes-finaux-e2e.mjs` (navigateur réel, joueur simulé, réseau requis).
+- Ligne de texte : `GIBUS-GESTE-1|nom|somme de contrôle|base64` ; `decodeGeste()` redonne le clip 3D (75 images) au format de `clip.js`, et refuse une ligne coupée ou abîmée.

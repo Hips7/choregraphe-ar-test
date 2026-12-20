@@ -26,7 +26,7 @@ export function makeDecor(scene, DIST) {
     g.save(); g.translate(w / 2, h * 0.62); for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, r0 = 70 + Math.random() * 120, r1 = r0 + 120 + Math.random() * 380; g.strokeStyle = `rgba(190,205,255,${0.03 + Math.random() * 0.07})`; g.lineWidth = 1 + Math.random() * 3; g.beginPath(); g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0 * 0.6); g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1 * 0.6); g.stroke(); } g.restore();
   }) }));
   fond.position.set(14, 5.5, DIST / 2); scene.add(fond);
-  return { rimA, rimB, key };
+  return { rimA, rimB, key, fond, ring };
 }
 
 export function makeFx(scene, camera, DIST) {
@@ -63,11 +63,36 @@ export function makeFx(scene, camera, DIST) {
       o.bo.scale.set(r * 3, r * 3, 1); o.co.scale.set(r * 1.3, r * 1.3, 1);
     }
   }
+  // sprites : toujours face à la caméra, même en gros plan
+  const sprite = (o) => new THREE.Sprite(new THREE.SpriteMaterial({ map: texLueur, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, ...o }));
   // boule d'énergie qui grossit dans les mains pendant la charge
-  const orbes = [0, 1].map(() => { const g = new THREE.Group(), a = new THREE.Mesh(geoYZ, additif({ map: texLueur })), b = new THREE.Mesh(geoYZ, additif({ map: texLueur, color: 0xffffff })); a.renderOrder = 8; b.renderOrder = 9; g.add(a, b); g.visible = false; scene.add(g); return { g, a, b }; });
+  const orbes = [0, 1].map(() => { const g = new THREE.Group(), a = sprite({}), b = sprite({ color: 0xffffff }); a.renderOrder = 8; b.renderOrder = 9; g.add(a, b); g.visible = false; scene.add(g); return { g, a, b }; });
   function orbe(i, pos, taille, couleur) {
     const o = orbes[i]; if (taille <= 0.001) { o.g.visible = false; return; }
     o.g.visible = true; o.g.position.copy(pos); o.a.material.color.set(couleur); o.a.scale.set(taille * 2.4, taille * 2.4, 1); o.b.scale.set(taille * 0.9, taille * 0.9, 1);
+  }
+
+  // aura derrière le combattant pendant l'incantation : grossit avec la charge
+  const auras = [0, 1].map(() => { const m = sprite({ opacity: 0 }); m.renderOrder = 2; m.visible = false; scene.add(m); return m; });
+  const dirCam = new THREE.Vector3();
+  function aura(i, pos, taille, couleur, alpha) {
+    const m = auras[i]; if (alpha <= 0.01) { m.visible = false; return; }
+    camera.getWorldDirection(dirCam); m.visible = true; m.position.copy(pos).addScaledVector(dirCam, 0.45);   // juste derrière le corps, vu de la caméra m.material.color.set(couleur); m.material.opacity = alpha; m.scale.set(taille * (1 + 0.04 * Math.sin(performance.now() / 70)), taille * 1.35, 1);
+  }
+  // traînées lumineuses derrière les mains (16 dernières positions, qui s'éteignent)
+  const NT = 18, trains = [0, 1, 2, 3].map(() => {
+    const g = new THREE.BufferGeometry(), p = new Float32Array(NT * 3), c = new Float32Array(NT * 3);
+    g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.09, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, map: texLueur }));
+    pts.frustumCulled = false; pts.renderOrder = 9; pts.visible = false; scene.add(pts); return { g, p, c, pts, n: 0, col: new THREE.Color() };
+  });
+  function trace(k, pos, couleur, actif) {
+    const t = trains[k]; t.pts.visible = actif || t.n > 0; if (!t.pts.visible) return;
+    t.p.copyWithin(3, 0, (NT - 1) * 3);
+    if (actif) { t.p[0] = pos.x; t.p[1] = pos.y; t.p[2] = pos.z; t.n = Math.min(NT, t.n + 1); } else { t.n = Math.max(0, t.n - 1); t.p[1] = -50; }
+    t.col.set(couleur);
+    for (let i = 0; i < NT; i++) { const a = i < t.n ? Math.pow(1 - i / NT, 1.6) : 0, w = i < 3 ? 0.6 : 0; t.c[i * 3] = t.col.r * a + w * a; t.c[i * 3 + 1] = t.col.g * a + w * a; t.c[i * 3 + 2] = t.col.b * a + w * a; }
+    t.g.attributes.position.needsUpdate = true; t.g.attributes.color.needsUpdate = true;
   }
 
   // ----- bouclier : dôme en 3 tranches (tête / ventre / jambes), plus ou moins visible selon la part défendue -----
@@ -126,5 +151,5 @@ export function makeFx(scene, camera, DIST) {
     pg.attributes.position.needsUpdate = true; pg.attributes.color.needsUpdate = true;
   }
   function vide() { for (const o of actifs) { o.g.visible = false; pool.push(o); } actifs.length = 0; orbes.forEach((o) => { o.g.visible = false; }); for (const e of planches) { scene.remove(e.p.mesh); } planches.length = 0; pl.fill(0); }
-  return { tir, orbe, bouclier, impact, etincelles, maj, vide };
+  return { tir, orbe, aura, trace, bouclier, impact, etincelles, maj, vide };
 }
