@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { rendreNaturelEnchaine, rendreNaturel, suréchantillonner, mesures, ecartGeste, longueurs } from '../js/naturel.js';
+import { mesuresJambes, ecartMains, rendreNaturelEnchaine, rendreNaturel, suréchantillonner, mesures, ecartGeste, longueurs } from '../js/naturel.js';
 import { decodeGeste } from '../js/gestes-finaux-lib.js';
 const lignes = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '../exemples/gestes-philippe.txt'), 'utf8').split(/\r?\n/).filter((l) => l.startsWith('GIBUS-GESTE-1'));
 const clips = lignes.map((l) => decodeGeste(l).clip);
@@ -29,11 +29,19 @@ test('main pliée de 50° au plus par rapport à l\'avant-bras', () => {
 });
 test('aucune valeur invalide, pieds au sol', () => { for (const c of clips) { const n = rendreNaturel(c); assert.ok(n.data.every(Number.isFinite)); for (let f = 0; f < n.n; f++) assert.ok(Math.min(...[27, 28, 31, 32].map((k) => n.data[f * 99 + k * 3 + 1])) < 1e-4); } });
 
-const lissePoignets = (a, b) => { let mx = 0, sm = 0, c = 0; for (let f = 0; f < Math.min(a.n, b.n); f++) for (const k of [15, 16]) { let d = 0; for (let q = 0; q < 3; q++) d += (a.data[f * 99 + k * 3 + q] - b.data[f * 99 + k * 3 + q]) ** 2; d = Math.sqrt(d) * 100; mx = Math.max(mx, d); sm += d; c++; } return { mx, moy: sm / c }; };
-test('enchaînement : les mains restent où elles sont (≤ 10 cm au pire, ≤ 3,5 cm en moyenne), os fixes, pas de valeur folle', () => {
-  clips.forEach((c, i) => { const { avec } = rendreNaturelEnchaine(c), e = lissePoignets(suréchantillonner(c), avec);
-    assert.ok(e.mx < 10 && e.moy < 3.5, `geste ${i + 1} : poignets ${e.mx.toFixed(1)} / ${e.moy.toFixed(1)} cm`);
+test('enchaînement + jambes : mains fidèles au geste (relatif au bassin : ≤ 13 cm au pire, ≤ 4 cm en moyenne), os fixes, valeurs valides', () => {
+  clips.forEach((c, i) => { const { avec } = rendreNaturelEnchaine(c), e = ecartMains(suréchantillonner(c), avec);
+    assert.ok(e.maxCm < 13 && e.moyenCm < 4, `geste ${i + 1} : mains ${e.maxCm.toFixed(1)} / ${e.moyenCm.toFixed(1)} cm`);
     assert.ok(mesures(avec).variationOs < 0.1 && avec.data.every(Number.isFinite)); });
+});
+test('jambes : pied posé qui ne glisse plus (< 0,05 m/s, avant 0,03 à 0,27), bassin au-dessus des pieds (≤ 13 cm, mieux qu\'avant)', () => {
+  clips.forEach((c, i) => { const a = mesuresJambes(suréchantillonner(c)), b = mesuresJambes(rendreNaturelEnchaine(c).avec);
+    assert.ok(b.glissement < 0.05, `geste ${i + 1} : glissement ${b.glissement.toFixed(2)}`);
+    assert.ok(b.aplombCm <= 13 && b.aplombCm < a.aplombCm, `geste ${i + 1} : aplomb ${a.aplombCm.toFixed(0)} → ${b.aplombCm.toFixed(0)} cm`); });
+});
+test('jambes : un vrai pas reste un pas (le pied bouge au moins sur le geste 4)', () => {
+  const r = rendreNaturelEnchaine(clips[3]).avec; let mx = 0; for (const k of [27, 28]) { const v = []; for (let f = 0; f < r.n; f++) v.push(r.data[f * 99 + k * 3] ); mx = Math.max(mx, Math.max(...v) - Math.min(...v)); }
+  assert.ok(mx > 0.02, 'pied immobile partout : ' + mx);
 });
 test('enchaînement : le bassin part en avance (de 1 à 3 images à 30 i/s) et les pieds ne glissent pas', () => {
   const { sans, avec } = rendreNaturelEnchaine(clips[3]);

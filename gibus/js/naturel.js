@@ -129,8 +129,92 @@ export function avancer(clip, av = AVANCES) {
   for (const k of [27, 28, 29, 30, 31, 32]) for (let f = 0; f < n; f++) for (let c = 0; c < 3; c++) out[f * STRIDE + k * 3 + c] = data[f * STRIDE + k * 3 + c];
   return { n, fps, data: out };
 }
-export function rendreNaturelEnchaine(clip, opts = {}, av = AVANCES) {
-  const L = longueurs(clip), lisse = lisser(suréchantillonner(clip), opts), base = rigidifier(lisse, L);
+// ---------- bas du corps ----------
+// (a) aplomb : la caméra place les pieds ~11-22 cm trop en arrière du bassin (sur de vraies captures, le bassin est à ~6 cm devant les chevilles).
+//     On ramène les pieds (et à moitié les genoux) sous le bassin, d'un décalage constant mesuré sur tout le geste.
+export const APLOMB_CIBLE = 0.06;
+export function biaisAplomb(clip) {
+  const { n, data } = clip, v = [];
+  for (let f = 0; f < n; f++) v.push((data[f * STRIDE + 23 * 3 + 2] + data[f * STRIDE + 24 * 3 + 2]) / 2 - (data[f * STRIDE + 27 * 3 + 2] + data[f * STRIDE + 28 * 3 + 2]) / 2);
+  return median(v) - APLOMB_CIBLE;
+}
+export function aplomb(clip, biais = biaisAplomb(clip)) {
+  const { n, fps, data } = clip, out = Float32Array.from(data);
+  for (let f = 0; f < n; f++) { for (const k of [27, 28, 29, 30, 31, 32]) out[f * STRIDE + k * 3 + 2] += biais; for (const k of [25, 26]) out[f * STRIDE + k * 3 + 2] += biais / 2; }
+  return { n, fps, data: out };
+}
+// (b) pieds ancrés : un pied qui ne bouge presque pas est un pied POSÉ. Sur la mesure il « glisse » parce que le bassin balance : on déplace donc tout le corps
+//     (le geste des bras reste intact, relatif au bassin) pour que le pied posé reste planté, puis on le verrouille. Un vrai pas reste un pas.
+export const SEUIL_POSE = 0.35;   // m/s
+function piedsPoses(clip) {
+  const { n, fps, data } = clip, res = [];
+  for (const [a, ...pts] of [[27, 29, 31], [28, 30, 32]]) {
+    const y = (f) => data[f * STRIDE + a * 3 + 1]; let ymin = Infinity; for (let f = 0; f < n; f++) ymin = Math.min(ymin, y(f));
+    const flag = new Array(n).fill(false);
+    for (let f = 0; f < n; f++) {
+      const f0 = Math.max(0, f - 2), f1 = Math.min(n - 1, f + 2), dt = (f1 - f0) / fps;
+      const v = Math.hypot(data[f1 * STRIDE + a * 3] - data[f0 * STRIDE + a * 3], data[f1 * STRIDE + a * 3 + 1] - data[f0 * STRIDE + a * 3 + 1], data[f1 * STRIDE + a * 3 + 2] - data[f0 * STRIDE + a * 3 + 2]) / dt;
+      flag[f] = v < SEUIL_POSE && y(f) < ymin + 0.07;
+    }
+    for (let f = 1; f < n - 1; f++) if (!flag[f] && flag[f - 1]) { let e = f; while (e < n && !flag[e]) e++; if (e < n && e - f <= 3) for (let q = f; q < e; q++) flag[q] = true; }   // petits trous comblés
+    for (let f = 0; f < n;) { if (!flag[f]) { f++; continue; } let e = f; while (e < n && flag[e]) e++; if (e - f < 5) for (let q = f; q < e; q++) flag[q] = false; f = e; }   // segments trop courts : pas un appui
+    res.push({ cheville: a, points: [a, ...pts], flag });
+  }
+  return res;
+}
+export function ancrer(clip) {
+  const { n, fps, data } = clip, out = Float32Array.from(data), pieds = piedsPoses(clip), T = new Array(n).fill(null).map(() => [0, 0]);
+  const anchor = pieds.map(() => null), seg = pieds.map(() => ({}));
+  for (let f = 0; f < n; f++) {
+    const diffs = [];
+    pieds.forEach((P, i) => {
+      if (!P.flag[f]) { anchor[i] = null; return; }
+      const a = P.cheville, pos = [data[f * STRIDE + a * 3], data[f * STRIDE + a * 3 + 2]];
+      if (!anchor[i]) anchor[i] = [pos[0] + (f ? T[f - 1][0] : 0), pos[1] + (f ? T[f - 1][1] : 0)];   // le pied se pose : sa place dans le monde = où il est, avec le corps tel qu'il est
+      diffs.push([anchor[i][0] - pos[0], anchor[i][1] - pos[1]]);
+    });
+    if (diffs.length) T[f] = [diffs.reduce((s, d) => s + d[0], 0) / diffs.length, diffs.reduce((s, d) => s + d[1], 0) / diffs.length];
+    else T[f] = f ? T[f - 1].slice() : [0, 0];
+  }
+  // le déplacement du corps est lissé (pas de saccade quand on passe d'un appui à deux)
+  const tx = new Float32Array(T.map((t) => t[0])), tz = new Float32Array(T.map((t) => t[1]));
+  const sx = (() => { const f = unEuro(tx, 1 / fps, 1.2, 0.5), r = unEuro(Float32Array.from(tx).reverse(), 1 / fps, 1.2, 0.5).reverse(); return f.map((v, i) => (v + r[i]) / 2); })();
+  const sz = (() => { const f = unEuro(tz, 1 / fps, 1.2, 0.5), r = unEuro(Float32Array.from(tz).reverse(), 1 / fps, 1.2, 0.5).reverse(); return f.map((v, i) => (v + r[i]) / 2); })();
+  // le corps ne s'éloigne pas de plus de ~10 cm de sa place (courbe douce) : au-delà, c'est la profondeur mal mesurée, pas un vrai déplacement
+  const MAXT = 0.10, doux = (x, z) => { const r = Math.hypot(x, z); if (r < 1e-9) return [0, 0]; const k = MAXT * Math.tanh(r / MAXT) / r; return [x * k, z * k]; };
+  for (let f = 0; f < n; f++) { const [dx, dz] = doux(sx[f], sz[f]); for (let k = 0; k < NL; k++) { out[f * STRIDE + k * 3] += dx; out[f * STRIDE + k * 3 + 2] += dz; } }
+  // verrouillage : sur chaque appui le pied reste à sa position moyenne (fondu de 3 images aux extrémités)
+  pieds.forEach((P) => {
+    for (let f = 0; f < n;) {
+      if (!P.flag[f]) { f++; continue; } let e = f; while (e < n && P.flag[e]) e++;
+      const mean = P.points.map((k) => { let a = 0, b = 0; for (let q = f; q < e; q++) { a += out[q * STRIDE + k * 3]; b += out[q * STRIDE + k * 3 + 2]; } return [a / (e - f), b / (e - f)]; });
+      for (let q = f; q < e; q++) { const w = Math.min(1, (q - f + 1) / 3, (e - q) / 3); P.points.forEach((k, j) => { out[q * STRIDE + k * 3] += (mean[j][0] - out[q * STRIDE + k * 3]) * w; out[q * STRIDE + k * 3 + 2] += (mean[j][1] - out[q * STRIDE + k * 3 + 2]) * w; }); }
+      f = e;
+    }
+  });
+  return { n, fps, data: out, appuis: pieds.map((P) => P.flag.filter(Boolean).length / n) };
+}
+// glissement du pied le plus bas (m/s, médiane) et aplomb (distance bassin – milieu des chevilles, cm, médiane) : pour comparer avant / après
+export function mesuresJambes(clip) {
+  const { n, fps, data } = clip, P = (f, k, q) => data[f * STRIDE + k * 3 + q], sl = [], ap = [];
+  for (let f = 0; f < n; f++) {
+    ap.push(Math.hypot((P(f, 23, 0) + P(f, 24, 0)) / 2 - (P(f, 27, 0) + P(f, 28, 0)) / 2, (P(f, 23, 2) + P(f, 24, 2)) / 2 - (P(f, 27, 2) + P(f, 28, 2)) / 2) * 100);
+    if (f) { const k = P(f, 27, 1) < P(f, 28, 1) ? 27 : 28; sl.push(Math.hypot(P(f, k, 0) - P(f - 1, k, 0), P(f, k, 2) - P(f - 1, k, 2)) * fps); }
+  }
+  return { glissement: median(sl), aplombCm: median(ap) };
+}
+// écart des mains avec le geste d'origine, mesuré par rapport au bassin (déplacer tout le corps ne change pas le geste)
+export function ecartMains(a, b) {
+  const base = a.fps === b.fps ? a : suréchantillonner(a, b.fps), m = Math.min(base.n, b.n); let mx = 0, sm = 0, c = 0;
+  const rel = (x, f, k, q) => x.data[f * STRIDE + k * 3 + q] - (x.data[f * STRIDE + 23 * 3 + q] + x.data[f * STRIDE + 24 * 3 + q]) / 2;
+  for (let f = 0; f < m; f++) for (const k of [15, 16]) { let d = 0; for (let q = 0; q < 3; q++) d += (rel(base, f, k, q) - rel(b, f, k, q)) ** 2; d = Math.sqrt(d) * 100; mx = Math.max(mx, d); sm += d; c++; }
+  return { maxCm: mx, moyenCm: sm / c };
+}
+
+export function rendreNaturelEnchaine(clip, opts = {}, av = AVANCES, bas = true) {
+  const L = longueurs(clip); let lisse = lisser(suréchantillonner(clip), opts);
+  if (bas) lisse = ancrer(aplomb(lisse));
+  const base = rigidifier(lisse, L);
   const dec = avancer(lisse, av); for (let f = 0; f < dec.n; f++) for (const k of [15, 16, 17, 18, 19, 20, 21, 22]) for (let c = 0; c < 3; c++) dec.data[f * STRIDE + k * 3 + c] = lisse.data[f * STRIDE + k * 3 + c];   // poignets et mains : inchangés
   return { sans: base, avec: rigidifier(dec, L) };
 }
