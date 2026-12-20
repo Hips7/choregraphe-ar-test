@@ -61,7 +61,6 @@ function kick(bus, g, t, vol, f0 = 220, f1 = 75, len = 0.22) {
 
 // ---------- montée : 7,1 s du bouton « Révéler » jusqu'au choc ----------
 export function charge(bus, g, t0, inten = 1, D = 7.1) {
-  const ac = bus.ac;
   // ambiance d'arène : grondement grave + murmure de foule
   { const o = osc(bus, 'sine', 55, t0, D), v = gain(bus, 0); adsr(v.gain, t0, [[0, 0.0001], [1.2, 0.03, 'l'], [D - 0.05, 0.05, 'l'], [D, 0.0001, 'e']]); o.connect(v); plug(bus, g, v, 0.1); }
   { const s = noiseSrc(bus, g, t0, D), f = filt(bus, 'bandpass', 520, 0.7), v = gain(bus, 0); adsr(v.gain, t0, [[0, 0.0001], [1.0, 0.022, 'l'], [D - 0.2, 0.04, 'l'], [D, 0.0001, 'e']]); s.connect(f); f.connect(v); plug(bus, g, v, 0.3); }

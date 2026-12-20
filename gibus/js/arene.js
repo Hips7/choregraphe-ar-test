@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import { loadVRM, makeAvatar, addOutline } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
+import { makeJeu } from './jeu.js';
 import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
-import { makeAttaque, DIST, TRAVEL, SAL, H_FIRST, H_LAST, setRafale } from './attaque.js';
+import { makeAttaque, DIST, SAL, H_FIRST, H_LAST, setRafale } from './attaque.js';
 import { makePlanche } from './planche.js';
 import { makeCarte } from './carte.js';
 import { STYLES, styleDe } from './styles.js';
 import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
-import { makeBus, makeGroup, charge as sonCharge, fire as sonFire, impact as sonImpact, reveal as sonReveal } from './son.js';
+import { makeBus, makeGroup, charge as sonCharge, impact as sonImpact, reveal as sonReveal } from './son.js';
 
 const $ = (id) => document.getElementById(id);
 const AVATARS = [
@@ -43,22 +44,29 @@ function say(msg, sub = '', actions = null) {
 }
 function fatal(msg, sub) {
   A.phase = 'error'; A.errors.push(msg);
-  const back = document.createElement('a'); back.className = 'btn'; back.href = 'index.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : '');   // le numéro de version suit : la page d'accueil se recharge aussi à jour back.textContent = 'Retour';
+  const back = document.createElement('a'); back.className = 'btn'; back.textContent = 'Retour';
+  back.href = 'index.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : '');   // le numéro de version suit : la page d'accueil se recharge aussi à jour
   say(msg, sub, [back]);
 }
 
 // ---------- données ----------
-const frozen = loadFrozen(), clip = loadClip();
-if (!frozen) { fatal('Aucun pouvoir à révéler.', 'Filme ton geste, puis appuie sur « Valider ».'); }
+// la carte à révéler : ?carte=<id> (collection) ; sinon l'ancien résultat figé (avant les cartes)
+const carteJeu = params.get('carte') ? makeJeu().parId(params.get('carte')) : null;
+const hashId = (t) => { let h = 2166136261; for (const c of t) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
+const frozen = carteJeu ? { power: carteJeu.points, percent: carteJeu.pourcent, moves: carteJeu.moves, tries: 1, at: carteJeu.cree, seed: hashId(carteJeu.id) } : loadFrozen();
+const clip = carteJeu ? makeJeu().clipDeCarte(carteJeu) : loadClip();
+if (params.get('carte') && !carteJeu) { fatal('Cette carte n\'existe plus.', 'Retourne à ta collection.'); }
+else if (!frozen) { fatal('Aucun pouvoir à révéler.', 'Crée une carte : filme ton geste, puis appuie sur « Valider ».'); }
 else if (!clip) { fatal('Ce résultat a été figé avant cette version.', 'Efface-le sur la page précédente et filme ton geste de nouveau pour voir ton pouvoir.'); }
 else boot().catch((e) => { console.error(e); fatal('Impossible de lancer l\'arène 3D.', String(e && e.message || e)); });
 
 async function boot() {
   const forced = LOCAL ? Number(params.get('puissance')) : NaN;           // tests visuels seulement : voir chaque rareté sans refaire de geste
   const power = makePower(Number.isFinite(forced) && params.has('puissance') ? { ...frozen, power: forced } : frozen, frozen.seed ?? hashClip(clip));
+  if (carteJeu) power.name = carteJeu.nom;
   A.power = power;
   { const bk = document.getElementById('back'); if (bk && params.get('v')) bk.href = 'index.html?v=' + encodeURIComponent(params.get('v')); }   // « Retour » garde le numéro de version
-  const ST = styleDe(params.get('style')); A.style = ST;                    // le style du pouvoir (carte + effets), ?style=<id>
+  const ST = styleDe(params.get('style') || (carteJeu && carteJeu.style)); A.style = ST;                    // le style du pouvoir (carte + effets), ?style=<id>
   // la force de la carte (0-600 points) donne le niveau 1-10 : couleur (bleu → rouge sang), son d'impact, et le nombre de mouvements donne le nombre de coups
   const NIV = niveauDe(power.power); A.niveau = NIV;
   { const n = power.moves >= 0.5 ? Math.max(1, Math.min(12, Math.round(power.moves))) : 0; setRafale(ST.rafale, n); T_HIT = T_IMPACT + H_FIRST; T_FLIP = T_IMPACT + H_LAST + 0.9; A.coups = SAL.length; }
@@ -115,11 +123,10 @@ async function boot() {
     const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, side, 6).rotateZ(Math.PI / 2), postMat);
     rail.position.set((p0.x + p1.x) / 2, 1.62, (p0.z + p1.z) / 2); rail.rotation.y = -Math.atan2(p1.z - p0.z, p1.x - p0.x); arena.add(rail);
   }
-  const cageNear = arena.children.filter((c) => c !== floor && c.position.x < -1.2);
   // décor « studio » sombre et élégant (demande de Philippe : pas de cage ni de ring) : seul le sol reste, presque noir et brillant,
   // avec une flaque de lumière douce sous les combattants et un halo chaud derrière eux (comme une figurine photographiée)
 
-  floor.geometry.dispose(); floor.geometry = new THREE.CylinderGeometry(30, 30, 0.12, 64, 1);   // assez grand pour que son bord se perde dans le noir floorMat.color.setHex(0x0b0b0f); floorMat.roughness = 0.32; floorMat.metalness = 0.55;
+  floor.geometry.dispose(); floor.geometry = new THREE.CylinderGeometry(30, 30, 0.12, 64, 1);   // assez grand pour que son bord se perde dans le noir
   const glowTexS = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
     r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
   const warm = new THREE.Color(0xe0a84a);   // or chaud (pas orange vif)
@@ -138,7 +145,7 @@ async function boot() {
   for (let i = 0; i < crowdN; i++) { const row = i % 3, a = (i / crowdN) * Math.PI * 2 + row * 0.07, r = 6.4 + row * 1.0 + Math.sin(i * 12.9) * 0.15; seats.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0.1 + row * 0.45, ph: i * 1.7, a }); seatQ.push(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a - Math.PI / 2, 0))); }
   arena.add(crowd, heads);
   for (const c of arena.children) if (c !== floor) c.visible = false;   // décor studio : on ne garde que le sol (cage, projecteurs, foule cachés)
-  const M4 = new THREE.Matrix4(), Q4 = new THREE.Quaternion(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1);
+  const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1);
   let cheer = 0;
   function updateCrowd(t) {
     for (let i = 0; i < crowdN; i++) {
@@ -175,7 +182,7 @@ async function boot() {
   const fx = makeEffets({ scene, camera, renderer, color: rc, inten, sobre: true });
   const atk = makeAttaque({ scene, color: rc, inten, projectile: false }); atk.setStop(ST.tir.stop ?? 1); A.atk = atk;
   // effets dessinés (planches d'images animées) : aura derrière le joueur, puis explosion / onde de choc / foudre sur l'adversaire
-  const gold = inten >= 3, FX = new URL('./fx/', location.href).href;
+  const FX = new URL('./fx/', location.href).href;
   const mkP = (c) => makePlanche({ url: FX + c.f, cols: c.c, rows: c.r, frames: c.n, fps: c.fps ?? 30, size: c.size + (c.grand ?? 0) * inten, aspect: c.a,
     color: c.couleur != null ? new THREE.Color(c.couleur) : rc, tint: c.tint ?? 0.5, gain: c.gain ?? 1.3, loop: !!c.loop, loopFrom: c.loopFrom ?? 0, loopTo: c.loopTo ?? 0,
     cercle: c.cercle ?? 0, cercleY: c.cercleY ?? 0.5, anchorY: c.sol ? 0.04 : 0.5, depthTest: !c.devant });   // devant : toujours visible, jamais caché par le corps
@@ -184,13 +191,13 @@ async function boot() {
 const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   // les coups alternent entre la couleur du niveau et sa version claire
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl; pl.dome.mesh.renderOrder = -3;   // dessinées avant la carte : elles restent derrière elle
   const imgEsprit = params.get('esprit') || new URL('./fx/' + ST.image, location.href).href;   // ?esprit=<adresse> pour essayer une autre illustration
-  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: ST.nom || A.power.name, hauteur: 1.65 }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
+  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: (carteJeu && carteJeu.nom) || ST.nom || A.power.name, hauteur: 1.65 }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
   document.getElementById('card').classList.add('tarot');
   A.fx = fx;
   const DEBUT = new THREE.Color(ST.debut ?? rc);
 
   // ----- avatar -----
-  let av = null, handNodes = [null, null], rest = null;
+  let av = null, handNodes = [null, null];
   A.avatarId = AVATARS.find((a) => a.id === ((LOCAL && params.get('avatar')) || localStorage.getItem(AVATAR_KEY)))?.id || AVATARS[(frozen.seed >>> 0) % AVATARS.length].id;
   async function loadAvatar(id) {
     const def = AVATARS.find((a) => a.id === id) || AVATARS[0];
@@ -232,7 +239,8 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
 
   // geste de « magicien » à la révélation : le combattant se tourne vers la caméra, une main présente la carte, l'autre fait un tour de passe-passe.
   // tr : secondes depuis la révélation. 0 à 0,5 : demi-tour et bras au repos ; 0,5 à 1,1 : le geste ; ensuite il tient la pose en bougeant à peine.
-  const ZONES = [{ n: 'Tête', part: 0.4, mult: 1.5 }, { n: 'Ventre', part: 0.4, mult: 1 }, { n: 'Jambes', part: 0.2, mult: 0.75 }];   // répartition de TEST (la règle : le joueur répartit 100 % par tranches de 10 %)
+  const rep0 = (carteJeu && carteJeu.repartition) || { tete: 40, ventre: 40, jambes: 20 }, defense = !!carteJeu && carteJeu.genre === 'defense';
+  const ZONES = [{ n: 'Tête', part: rep0.tete / 100, mult: defense ? 1 : 1.5 }, { n: 'Ventre', part: rep0.ventre / 100, mult: 1 }, { n: 'Jambes', part: rep0.jambes / 100, mult: defense ? 1 : 0.75 }];   // répartition de TEST (la règle : le joueur répartit 100 % par tranches de 10 %)
   const ez = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   function poseMagicien(tr, dt) {
     const L = (clip.n - 1) * 99; for (let m = 0; m < 99; m++) tmp[m] = clip.data[L + m];
@@ -269,7 +277,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
   try { ac = new (window.AudioContext || window.webkitAudioContext)(); sons = makeSons(ac); sons.prepare(NIV); } catch (e) { sons = null; }
   // instants (secondes de geste) où la main va le plus vite : un souffle de magie sur chacun
   function gestesFort() {
-    const out = [], F = clip.fps, v = [];
+    const F = clip.fps, v = [];
     for (let i = 1; i < clip.n; i++) { let s = 0; for (const k of [15, 16]) for (let c = 0; c < 3; c++) s += Math.abs(clip.data[i * 99 + k * 3 + c] - clip.data[(i - 1) * 99 + k * 3 + c]); v.push(s * F); }
     const sm = v.map((_, i) => (v[i - 1] ?? v[i]) * 0.25 + v[i] * 0.5 + (v[i + 1] ?? v[i]) * 0.25), mx = Math.max(...sm, 1e-6);
     const pics = [];
@@ -368,7 +376,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
-  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hAura = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx2 = new THREE.Vector3(), hFx3 = new THREE.Vector3(), hFx4 = new THREE.Vector3(), hEs = new THREE.Vector3(), hCol = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
+  const clock = new THREE.Clock(), hp0 = new THREE.Vector3(), hp1 = new THREE.Vector3(), hFx = new THREE.Vector3(), hFx4 = new THREE.Vector3(), hEs = new THREE.Vector3(), hCol = new THREE.Vector3(), hm = new THREE.Vector3(), hm2 = new THREE.Vector3();
   let perfAcc = 0, perfN = 0;
   function loop() { requestAnimationFrame(loop); if (!A.virtual) frame(); }
   A.step = (dt) => { A.vdt = dt; A.vnow += dt * 1000; frame(); };
@@ -402,7 +410,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
         // impact
         if (!played && t >= T_HIT) { played = true; cheer = 1; fx.impact(atk.target); }
         if (!flipped && t >= T_FLIP) reveal();
-        if (A.phase === 'reveal' && !counted) { const k = Math.min(1, (now - cheerT) / (T_COUNT * 1000 / speed)); $('cPow').textContent = String(Math.round(A.power.power * (1 - Math.pow(1 - k, 3)))); if (k >= 1) { counted = true; $('after').hidden = false; $('styles').hidden = false; setPhase('done'); } }
+        if (A.phase === 'reveal' && !counted) { const k = Math.min(1, (now - cheerT) / (T_COUNT * 1000 / speed)); $('cPow').textContent = String(Math.round(A.power.power * (1 - Math.pow(1 - k, 3)))); if (k >= 1) { counted = true; $('after').hidden = false; $('styles').hidden = !!carteJeu; setPhase('done'); } }
       } else if (A.phase === 'done') {
         $('cPow').textContent = String(Math.round(A.power.power));
       }

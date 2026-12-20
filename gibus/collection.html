@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#06070d">
+<link rel="icon" href="data:,">
+<title>Gibus – ma collection</title>
+<link rel="stylesheet" href="css/jeu.css?v=20261220-0235">
+</head>
+<body>
+<main>
+  <div class="top"><a class="btn ghost back" data-page="index.html">Menu</a><h1>Collection</h1><a class="btn att small" data-page="geste.html">+ Créer</a></div>
+  <div class="onglets" id="onglets" role="group" aria-label="Filtre">
+    <button class="btn" data-f="tout" aria-pressed="true">Toutes</button>
+    <button class="btn" data-f="attaque" aria-pressed="false">Attaques</button>
+    <button class="btn" data-f="defense" aria-pressed="false">Défenses</button>
+  </div>
+  <div class="grille" id="grille"></div>
+</main>
+<script type="importmap">
+{ "imports": {
+  "./js/app.js": "./js/app.js?v=20261220-0235",
+  "./js/arene.js": "./js/arene.js?v=20261220-0235",
+  "./js/attaque.js": "./js/attaque.js?v=20261220-0235",
+  "./js/avatar.js": "./js/avatar.js?v=20261220-0235",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261220-0235",
+  "./js/carte.js": "./js/carte.js?v=20261220-0235",
+  "./js/clip.js": "./js/clip.js?v=20261220-0235",
+  "./js/collection.js": "./js/collection.js?v=20261220-0235",
+  "./js/creer.js": "./js/creer.js?v=20261220-0235",
+  "./js/deck.js": "./js/deck.js?v=20261220-0235",
+  "./js/effets.js": "./js/effets.js?v=20261220-0235",
+  "./js/esprit.js": "./js/esprit.js?v=20261220-0235",
+  "./js/frame.js": "./js/frame.js?v=20261220-0235",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261220-0235",
+  "./js/jeu.js": "./js/jeu.js?v=20261220-0235",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261220-0235",
+  "./js/menu.js": "./js/menu.js?v=20261220-0235",
+  "./js/planche.js": "./js/planche.js?v=20261220-0235",
+  "./js/pose.js": "./js/pose.js?v=20261220-0235",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261220-0235",
+  "./js/regles.js": "./js/regles.js?v=20261220-0235",
+  "./js/similarity.js": "./js/similarity.js?v=20261220-0235",
+  "./js/son.js": "./js/son.js?v=20261220-0235",
+  "./js/sons.js": "./js/sons.js?v=20261220-0235",
+  "./js/store.js": "./js/store.js?v=20261220-0235",
+  "./js/styles.js": "./js/styles.js?v=20261220-0235",
+  "./js/ui.js": "./js/ui.js?v=20261220-0235"
+} }
+</script>
+<script type="module" src="js/collection.js?v=20261220-0235"></script>
+</body>
+</html>

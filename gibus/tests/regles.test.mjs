@@ -1,0 +1,93 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { repartitionValide, pointsParZone, echange, cartesJouables, mancheContinue, nouveauCombat, appliquer, verifier, choixOrdinateur, carteAuHasard, PLAFOND, VIE_MAX, MALUS_JAMBES, PROVISOIRE } from '../js/regles.js';
+
+const att = (points, r = { tete: 40, ventre: 40, jambes: 20 }) => ({ id: 'a' + points, genre: 'attaque', points, repartition: r });
+const def = (points, r = { tete: 40, ventre: 40, jambes: 20 }) => ({ id: 'd' + points, genre: 'defense', points, repartition: r });
+
+test('répartition : 100 % exactement, par tranches de 10 %', () => {
+  assert.ok(repartitionValide({ tete: 40, ventre: 40, jambes: 20 }));
+  assert.ok(repartitionValide({ tete: 100, ventre: 0, jambes: 0 }));
+  assert.ok(!repartitionValide({ tete: 45, ventre: 35, jambes: 20 }), 'pas de 5 %');
+  assert.ok(!repartitionValide({ tete: 40, ventre: 40, jambes: 30 }), 'total 110');
+  assert.ok(!repartitionValide({ tete: 40, ventre: 40 }), 'zone manquante');
+  assert.ok(!repartitionValide(null));
+});
+
+test('points par zone : puissance × part, malus appliqué', () => {
+  const z = pointsParZone(att(500, { tete: 20, ventre: 50, jambes: 30 }));
+  assert.deepEqual(z, { tete: 100, ventre: 250, jambes: 150 });
+  assert.equal(pointsParZone(att(500), 0.2).ventre, 160);
+});
+
+test('attaque seule : tête ×1,5, ventre ×1, jambes ×0,75', () => {
+  const r = echange(att(600, { tete: 30, ventre: 40, jambes: 30 }), null);
+  assert.deepEqual(r.surB.zones, { tete: Math.round(180 * 1.5), ventre: 240, jambes: Math.round(180 * 0.75) });
+  assert.equal(r.surA.total, 0);
+  assert.equal(r.type, 'seule');
+});
+
+test('attaque contre défense : dégâts = attaque − défense par zone, jamais négatif', () => {
+  const a = att(600, { tete: 50, ventre: 30, jambes: 20 }), d = def(500, { tete: 20, ventre: 60, jambes: 20 });
+  // attaque : 300 / 180 / 120 ; défense : 100 / 300 / 100
+  const r = echange(a, d);
+  assert.equal(r.type, 'attaque-defense');
+  assert.deepEqual(r.surB.zones, { tete: Math.round(200 * 1.5), ventre: 0, jambes: Math.round(20 * 0.75) });
+  assert.deepEqual(r.surB.absorbe, { tete: 100, ventre: 180, jambes: 100 });
+  assert.equal(r.surA.total, 0, 'la défense ne blesse pas');
+  const r2 = echange(d, a); assert.equal(r2.surB.total, 0); assert.equal(r2.surA.total, r.surB.total);   // symétrique : même dégâts, de l'autre côté
+});
+
+test('attaque contre attaque : choc, les deux subissent ; double KO possible', () => {
+  const r = echange(att(600), att(600));
+  assert.equal(r.type, 'choc');
+  assert.ok(r.surA.total > 0 && r.surB.total === r.surA.total);
+  const c = nouveauCombat(500, 500); appliquer(c, echange(att(600, { tete: 100, ventre: 0, jambes: 0 }), att(600, { tete: 100, ventre: 0, jambes: 0 })));
+  assert.equal(c.fini, true); assert.equal(c.vainqueur, 'nul');
+});
+
+test('défense contre défense : rien ne se passe (provisoire)', () => {
+  const r = echange(def(400), def(300));
+  assert.equal(r.type, 'defense-defense'); assert.equal(r.surA.total + r.surB.total, 0);
+  assert.equal(PROVISOIRE.defenseContreDefense, 'rien');
+});
+
+test('jambes touchées : −20 % sur la prochaine carte adverse ; sinon aucun malus', () => {
+  const r = echange(att(600, { tete: 50, ventre: 50, jambes: 0 }), null); assert.equal(r.surB.malusSuivant, 0);
+  const r2 = echange(att(600, { tete: 0, ventre: 0, jambes: 100 }), null); assert.equal(r2.surB.malusSuivant, MALUS_JAMBES);
+  const r3 = echange(att(100, { tete: 0, ventre: 0, jambes: 100 }), def(600, { tete: 0, ventre: 0, jambes: 100 })); assert.equal(r3.surB.malusSuivant, 0, 'jambes entièrement défendues : pas de malus');
+});
+
+test('malus sur la carte : la carte affaiblie fait moins de dégâts', () => {
+  const plein = echange(att(600), null).surB.total, faible = echange(att(600), null, 0.2).surB.total;   // malus du camp A : sa carte est affaiblie
+  assert.ok(faible < plein && Math.abs(faible - plein * 0.8) <= 3);
+});
+
+test('manche : plafond 1000, une carte une seule fois, la manche s\'arrête quand plus rien ne rentre', () => {
+  const main = [att(400), att(300), def(250), att(600), def(100)];
+  assert.equal(cartesJouables(main, [], 0).length, 5);
+  assert.deepEqual(cartesJouables(main, [], 500).map((c) => c.points), [400, 300, 250, 100]);
+  assert.deepEqual(cartesJouables(main, ['a400'], 500).map((c) => c.points), [300, 250, 100]);
+  assert.equal(cartesJouables(main, [], PLAFOND).length, 0);
+  assert.equal(mancheContinue(main, [], 0, main, [], 0), true);
+  assert.equal(mancheContinue(main, [], 1000, main, [], 0), false);
+});
+
+test('combat : vie seulement, KO, victoire', () => {
+  const c = nouveauCombat();
+  assert.deepEqual(c.vie, [VIE_MAX, VIE_MAX]);
+  appliquer(c, echange(null, att(600, { tete: 100, ventre: 0, jambes: 0 })));   // B attaque A
+  assert.equal(c.vie[0], VIE_MAX - 900); assert.equal(c.fini, false);
+  const k = nouveauCombat(100, 1000); appliquer(k, echange(null, att(600)));
+  assert.equal(k.fini, true); assert.equal(k.vainqueur, 1); assert.equal(k.vie[0], 0);
+  const m = nouveauCombat(50, 40); m.manche = PROVISOIRE.manchesMax; verifier(m, true); assert.equal(m.vainqueur, 0);
+});
+
+test('ordinateur : toujours une carte jouable ; ne joue jamais hors budget', () => {
+  const main = [att(400), def(300), att(500)];
+  const j = cartesJouables(main, [], 700);
+  for (let i = 0; i < 50; i++) { const c = choixOrdinateur(j, i % 2 ? att(100) : def(100)); assert.ok(j.includes(c)); }
+  assert.equal(choixOrdinateur([], null), null);
+  assert.equal(carteAuHasard([], Math.random), null);
+  assert.ok(main.includes(carteAuHasard(main, () => 0.99)));
+});

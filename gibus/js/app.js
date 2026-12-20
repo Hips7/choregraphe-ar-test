@@ -180,14 +180,14 @@ function finishCaptureInner() {
 
 function validateBest() {
   if (!S.best) return;
-  if (!window.confirm(`Valider le résultat ?\n\nPuissance ${fmt(S.best.power)} · ressemblance ${fmt(S.best.percent)} % · ${fm(S.best.moves)} mouvements.\n\nIl sera figé : plus d'essai possible.`)) return;
+  if (!window.confirm(`Valider le résultat ?\n\nPuissance ${fmt(S.best.power)} · ressemblance ${fmt(S.best.percent)} % · ${fm(S.best.moves)} mouvements.\n\nIl sera figé : plus d'essai possible. Tu régleras ensuite ta carte.`)) return;
   const frozen = { power: S.best.power, percent: S.best.percent, moves: S.best.moves, tries: S.attempts.length, at: new Date().toISOString(), seed: hashClip(S.orig.clip) };
   if (!saveFrozen(frozen) || !saveClip(S.orig.clip)) {       // mémoire pleine ou bloquée : on ne fige rien, le joueur peut réessayer
     clearFrozen(); showError('la mémoire du téléphone est pleine ou bloquée : je n\'ai pas pu garder ton résultat. Libère de la place (ou quitte la navigation privée) et appuie de nouveau sur « Valider ».'); return;
   }
   S.frozen = frozen; stopCamera(); S.phase = 'frozen'; render();
   const q = new URLSearchParams(location.search); q.delete('sim');
-  window.location.href = 'pouvoir.html' + (q.toString() ? '?' + q : '');   // la révélation du pouvoir
+  window.location.href = 'carte.html' + (q.toString() ? '?' + q : '');   // suite : régler la carte (attaque ou défense, répartition), puis la révélation du pouvoir
 }
 function stopCamera() { if (S.src) S.src.stop(); setBig(''); }
 function resetAll() {
@@ -429,7 +429,7 @@ function render() {
       A.append(btn('Annuler', 'ghost', cancelCapture)); break;
     case 'review': stepEl.textContent = 'Ton geste'; break;
     case 'processing': stepEl.textContent = 'Analyse…'; break;
-    case 'frozen': stepEl.textContent = 'Résultat figé'; setHint(''); A.append(btn('Voir mon pouvoir', 'main', () => { window.location.href = 'pouvoir.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); })); A.append(btn('Effacer et recommencer', 'ghost', resetAll)); break;
+    case 'frozen': stepEl.textContent = 'Résultat figé'; setHint(''); A.append(btn('Régler ma carte', 'main', () => { window.location.href = 'carte.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); })); A.append(btn('Effacer et recommencer', 'ghost', resetAll)); break;
   }
   renderResult(); renderHistory();
 }
@@ -491,6 +491,7 @@ document.addEventListener('visibilitychange', async () => {
     if (S.phase === 'idle' && S.src && !S.src.isLive()) { S.phase = 'off'; render(); showError('la caméra s\'est arrêtée. Redémarre-la.'); }
   }
 });
+document.querySelectorAll('a[data-page]').forEach((a) => { a.href = a.dataset.page + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); });   // le numéro de version suit les liens
 if (simSpecs) $('debug').textContent = ' · mode simulation';
 S.frozen = loadFrozen();
 if (S.frozen) S.phase = 'frozen';
