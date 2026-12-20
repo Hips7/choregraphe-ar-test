@@ -23,7 +23,8 @@ export async function loadVRM(url, onProgress) {
   return vrm;
 }
 
-export function makeAvatar(vrm, clip) {
+export function makeAvatar(vrm, clip, opts = {}) {
+  const vie = opts.vie ?? 1;   // intensité des petits mouvements automatiques (respiration, balancement du poids) : 0 = aucun
   const hum = vrm.humanoid;
   if (!hum.getNormalizedBoneNode('hips') || !hum.getNormalizedBoneNode('leftUpperArm')) throw new Error('Avatar VRM incomplet (pas de squelette humanoïde).');
   const flip = vrm.meta && vrm.meta.metaVersion === '0'; // VRM 0.x : le repère des os est retourné d'un demi-tour (vérifié sur les avatars Polygonal Mind) -> on retourne les points de la danse, pas le modèle
@@ -59,7 +60,8 @@ export function makeAvatar(vrm, clip) {
   let first = true;
   let refHipY = 0.9;   // hauteur moyenne des hanches dans le geste = hauteur de repos de l'avatar
   { let s = 0; for (let i = 0; i < clip.n; i++) s += (clip.data[i * NL * 3 + 23 * 3 + 1] + clip.data[i * NL * 3 + 24 * 3 + 1]) / 2; refHipY = Math.max(s / clip.n, 0.2); }
-  let alpha = 1;
+  let alpha = 1, tVie = 0;
+  const Bq = new THREE.Quaternion(), AX = new THREE.Vector3(1, 0, 0), UP = new THREE.Vector3(0, 1, 0);
 
   function setQ(name, q) {
     const n = node[name]; if (!n) return;
@@ -82,17 +84,22 @@ export function makeAvatar(vrm, clip) {
   }
 
   function update(p, dt) {
-    alpha = 1 - Math.exp(-Math.max(dt, 1 / 120) * 30); // lissage supplémentaire (~35 ms)
+    alpha = 1 - Math.exp(-Math.max(dt, 1 / 120) * 45); // lissage supplémentaire (~22 ms : moins mou qu'avant, 35 ms)
+    tVie += Math.min(dt, 0.1);
     for (let i = 0; i < NL; i++) { L[i].set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); if (flip) { L[i].x = -L[i].x; L[i].z = -L[i].z; } }
     // tronc
     const hipMid = T.addVectors(L[23], L[24]).multiplyScalar(0.5).clone();
     const shMid = new THREE.Vector3().addVectors(L[11], L[12]).multiplyScalar(0.5);
     const up = shMid.clone().sub(hipMid).normalize();
-    frame(Qh, L[23], L[24], up).multiply(R);
+    // bassin plus droit que les épaules : quand le joueur se penche, le DOS se plie (réparti sur la colonne) au lieu d'incliner le tout d'un bloc
+    frame(Qh, L[23], L[24], T.copy(up).lerp(UP, 0.45).normalize()).multiply(R);
     frame(Qc, L[11], L[12], up).multiply(R);
     setQ('hips', Qh);
     Dq.copy(Qh).invert().multiply(Qc);
     Tq.copy(I.identity()).slerp(Dq, 1 / mids.length);
+    // respiration : le buste se creuse / se gonfle de ~1° (≈ 0,3 cycle/s), réparti sur la colonne
+    Bq.setFromAxisAngle(AX, vie * 0.017 * Math.sin(tVie * 1.9) / mids.length);
+    Tq.multiply(Bq);
     for (const n of mids) setQ(n, Tq);
     // tête : oreilles = gauche/droite, nez = avant (le nez est ~4 cm sous les oreilles au repos : on compense)
     X.subVectors(L[7], L[8]).normalize();
@@ -134,7 +141,8 @@ export function makeAvatar(vrm, clip) {
     }
     // position du bassin : montée / descente proportionnelles à la taille de l'avatar
     const k = hipsRestY / refHipY;
-    node.hips.position.set(hipMid.x * k, Math.max(hipMid.y * k, 0.05), hipMid.z * k);
+    // balancement du poids : le bassin glisse de ±1,2 cm d'un pied sur l'autre (≈ 0,2 cycle/s)
+    node.hips.position.set(hipMid.x * k + vie * 0.012 * Math.sin(tVie * 1.3), Math.max(hipMid.y * k, 0.05), hipMid.z * k);
     // pieds au sol : la hauteur du bassin estimée par la caméra varie d'une image à l'autre (petits bonds parasites) ;
     // on recale le corps pour que le pied le plus bas touche toujours le sol, comme au repos
     if (soles.length) {

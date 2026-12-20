@@ -14,7 +14,8 @@ const REACT = {
   jambes: { lw: W(0.6, 0.95, 0.05), rw: W(-0.6, 0.95, 0.05), lean: 0.12, crouch: 0.4, twist: 0, kneeL: 0.28, kneeR: -0.12 },
 };
 const POSES = {
-  garde: (t) => ({ lw: W(0.2, 1.35 + 0.012 * Math.sin(t * 2.6), 0.28), rw: W(-0.2, 1.35 + 0.012 * Math.sin(t * 2.6 + 1), 0.28), crouch: 0.09 + 0.012 * Math.sin(t * 2.6), kneeL: 0.13, kneeR: -0.1, lean: 0.02 }),
+  // garde vivante : genoux fléchis, poids qui passe d'un pied à l'autre, buste qui tourne un peu, mains qui flottent
+  garde: (t) => ({ lw: W(0.2 + 0.015 * Math.sin(t * 1.4), 1.35 + 0.02 * Math.sin(t * 2.6), 0.28), rw: W(-0.2 + 0.015 * Math.sin(t * 1.4 + 1), 1.35 + 0.02 * Math.sin(t * 2.6 + 1), 0.28), crouch: 0.12 + 0.018 * Math.sin(t * 2.6), kneeL: 0.13 + 0.035 * Math.sin(t * 1.4), kneeR: -0.1 - 0.035 * Math.sin(t * 1.4), lean: 0.03 + 0.02 * Math.sin(t * 1.4 + 0.8), twist: 0.07 * Math.sin(t * 0.9) }),
   charge: (t, u) => ({ lw: W(0.16, 0.98, -0.12 - 0.06 * u), rw: W(-0.16, 0.98, -0.12 - 0.06 * u), crouch: 0.14 + 0.06 * u, lean: -0.05, twist: 0.2, kneeL: 0.14, kneeR: -0.12 }),
   tir: () => ({ lw: W(0.14, 1.22, 0.8), rw: W(-0.14, 1.22, 0.8), crouch: 0.12, lean: 0.14, kneeL: 0.2, kneeR: -0.14 }),
   victoire: (t) => ({ lw: W(0.3, 1.95 + 0.05 * Math.sin(t * 5), 0.05), rw: W(-0.3, 1.95 + 0.05 * Math.sin(t * 5 + 1), 0.05), crouch: 0.0, lean: -0.05 }),

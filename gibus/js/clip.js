@@ -6,7 +6,7 @@ const N = CLIP_FPS * CLIP_SEC;
 const MAX_GAP_S = 0.1;            // une image brute à plus de 0,1 s de l'instant voulu ne compte pas
 const MIN_VALID = 0.3;            // il faut avoir vu le corps sur au moins 30 % des images
 const FEET = [27, 28, 29, 30, 31, 32];
-const SMOOTH = [1, 2, 3, 2, 1];
+const SMOOTH = [1, 2, 1];   // moyenne sur 3 images (avant : 5) : moins de « mou », garde les petits mouvements
 
 // Sens des axes des points « monde » : on ne le suppose pas, on le lit sur le corps du joueur, qui fait face à la caméra.
 //  - profondeur : le nez est devant les oreilles et les pointes de pied devant les talons. Convention MediaPipe : petit Z = proche de la caméra.
@@ -53,7 +53,7 @@ export function buildClip(frames) {
   const data = new Float32Array(N * STRIDE);
   for (let i = 0; i < N; i++) for (let m = 0; m < STRIDE; m++) {
     let acc = 0, ws = 0;
-    for (let d = -2; d <= 2; d++) { const k = i + d; if (k < 0 || k >= N) continue; const w = SMOOTH[d + 2]; acc += raw[k][m] * w; ws += w; }
+    for (let d = -1; d <= 1; d++) { const k = i + d; if (k < 0 || k >= N) continue; const w = SMOOTH[d + 1]; acc += raw[k][m] * w; ws += w; }
     data[i * STRIDE + m] = acc / ws;
   }
   // 4. le sol : à chaque image le point le plus bas touche Y = 0. (Les points « monde » sont centrés sur les hanches : on ne voit
