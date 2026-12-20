@@ -302,6 +302,16 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
         if (b) { sons.joue(bus, showG, at(x), b, { gain: dernier ? 1 : 0.75, rate: 0.96 + 0.08 * ((k * 5) % 3) / 2, coupe: dernier ? 0 : Math.max(0.45, (SAL[k + 1].H - s.H) * 2.2) }); if (dernier && NIV >= 6) sons.joue(bus, showG, at(x), sons.tire(moyen), { gain: 0.6 }); }
         else sonImpact(bus, showG, at(x), inten * (dernier ? 1.5 : 0.55));
       });
+      // cris de l'adversaire touché (voix masculine ou féminine, au hasard) : un grognement léger de temps en temps, un cri sur le dernier coup
+      if (ok) {
+        const fem = Math.random() < 0.5;
+        SAL.forEach((s, k) => {
+          const dernier = k === SAL.length - 1; if (!dernier && k % 3 !== 0) return;
+          const b = dernier ? sons.tire(fem ? 'cfs' : 'cms') : (fem ? sons.tire('cfs') : sons.tire('cmg'));
+          if (b) sons.joue(bus, showG, at(T_IMPACT + s.H + 0.03), b, { gain: dernier ? 0.9 : 0.4, rate: dernier ? 1 : (fem ? 1.25 : 1), coupe: dernier ? 0 : 0.5 });
+        });
+        if (ST === STYLES.tigre) { const r = sons.tire('r'); if (r) sons.joue(bus, showG, at(T_IMPACT - 0.1), r, { gain: 0.95 }); }   // le tigre rugit au moment du tir
+      }
       sonReveal(bus, showG, at(T_FLIP), inten, T_COUNT / speed);
       { const mus = ok && sons.tire('m'); if (mus) sons.joue(bus, showG, at(T_FLIP + 0.3), mus, { gain: 0.5 }); }   // musique héroïque quand la carte se retourne
     } catch (e) { /* le son est un bonus */ }

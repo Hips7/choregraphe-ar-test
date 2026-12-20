@@ -75,3 +75,17 @@ Tous les sons viennent de Freesound.org, licence Creative Commons 0 (domaine pub
 - m/607407.mp3 : « Fanfare 3 - Rpg » par colorsCrimsonTears — https://freesound.org/people/colorsCrimsonTears/sounds/607407/
 - m/456966.mp3 : « Success Fanfare Trumpets.mp3 » par FunWithSound — https://freesound.org/people/FunWithSound/sounds/456966/
 - m/423293.mp3 : « FanFare.wav » par DylanTheFish — https://freesound.org/people/DylanTheFish/sounds/423293/
+- cmg/547209.mp3 : « Voice_AdultMale_PainGrunts_09.wav » par MrFossy — https://freesound.org/people/MrFossy/sounds/547209/
+- cmg/863709.mp3 : « Damage Hurt ooh! » par gunpowderstudios — https://freesound.org/people/gunpowderstudios/sounds/863709/
+- cmg/667697.mp3 : « Strong_Male_Grunt1(2).wav » par EvilOldScratch — https://freesound.org/people/EvilOldScratch/sounds/667697/
+- cmg/670857.mp3 : « WarriorPain1.wav » par EvilOldScratch — https://freesound.org/people/EvilOldScratch/sounds/670857/
+- cms/547208.mp3 : « Voice_AdultMale_PainGrunts_10.wav » par MrFossy — https://freesound.org/people/MrFossy/sounds/547208/
+- cms/885945.mp3 : « Male Pain Hurt Yell Sound » par HeyHowAreYouMyFriend — https://freesound.org/people/HeyHowAreYouMyFriend/sounds/885945/
+- cms/219654.mp3 : « Young Male Scream » par annatabernero — https://freesound.org/people/annatabernero/sounds/219654/
+- cfs/449702.mp3 : « Female Scream » par DigestContent — https://freesound.org/people/DigestContent/sounds/449702/
+- cfs/222545.mp3 : « WOMAN SCREAM » par queen_westeros — https://freesound.org/people/queen_westeros/sounds/222545/
+- cfs/261419.mp3 : « WomanScream.wav » par Archeos — https://freesound.org/people/Archeos/sounds/261419/
+- cfs/845164.mp3 : « Woman Screaming » par DanJFilms — https://freesound.org/people/DanJFilms/sounds/845164/
+- r/571288.mp3 : « tiger_roar.wav » par Vaporpup — https://freesound.org/people/Vaporpup/sounds/571288/
+- r/446792.mp3 : « Tigre.wav » par IanLyanx — https://freesound.org/people/IanLyanx/sounds/446792/
+- r/420466.mp3 : « Roar.m4a » par tahirahg1991 — https://freesound.org/people/tahirahg1991/sounds/420466/

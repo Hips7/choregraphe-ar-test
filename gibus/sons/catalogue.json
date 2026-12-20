@@ -628,5 +628,125 @@
    "d": 14,
    "ko": 164
   }
+ ],
+ "cmg": [
+  {
+   "f": "cmg/547209.mp3",
+   "t": "Voice_AdultMale_PainGrunts_09.wav",
+   "a": "MrFossy",
+   "id": "547209",
+   "d": 0.32,
+   "ko": 4
+  },
+  {
+   "f": "cmg/863709.mp3",
+   "t": "Damage Hurt ooh!",
+   "a": "gunpowderstudios",
+   "id": "863709",
+   "d": 1.06,
+   "ko": 10
+  },
+  {
+   "f": "cmg/667697.mp3",
+   "t": "Strong_Male_Grunt1(2).wav",
+   "a": "EvilOldScratch",
+   "id": "667697",
+   "d": 1.05,
+   "ko": 10
+  },
+  {
+   "f": "cmg/670857.mp3",
+   "t": "WarriorPain1.wav",
+   "a": "EvilOldScratch",
+   "id": "670857",
+   "d": 1.25,
+   "ko": 11
+  }
+ ],
+ "cms": [
+  {
+   "f": "cms/547208.mp3",
+   "t": "Voice_AdultMale_PainGrunts_10.wav",
+   "a": "MrFossy",
+   "id": "547208",
+   "d": 0.41,
+   "ko": 5
+  },
+  {
+   "f": "cms/885945.mp3",
+   "t": "Male Pain Hurt Yell Sound",
+   "a": "HeyHowAreYouMyFriend",
+   "id": "885945",
+   "d": 0.7,
+   "ko": 8
+  },
+  {
+   "f": "cms/219654.mp3",
+   "t": "Young Male Scream",
+   "a": "annatabernero",
+   "id": "219654",
+   "d": 2.11,
+   "ko": 25
+  }
+ ],
+ "cfs": [
+  {
+   "f": "cfs/449702.mp3",
+   "t": "Female Scream",
+   "a": "DigestContent",
+   "id": "449702",
+   "d": 1.49,
+   "ko": 17
+  },
+  {
+   "f": "cfs/222545.mp3",
+   "t": "WOMAN SCREAM",
+   "a": "queen_westeros",
+   "id": "222545",
+   "d": 2.17,
+   "ko": 26
+  },
+  {
+   "f": "cfs/261419.mp3",
+   "t": "WomanScream.wav",
+   "a": "Archeos",
+   "id": "261419",
+   "d": 1.84,
+   "ko": 21
+  },
+  {
+   "f": "cfs/845164.mp3",
+   "t": "Woman Screaming",
+   "a": "DanJFilms",
+   "id": "845164",
+   "d": 3.0,
+   "ko": 31
+  }
+ ],
+ "r": [
+  {
+   "f": "r/571288.mp3",
+   "t": "tiger_roar.wav",
+   "a": "Vaporpup",
+   "id": "571288",
+   "d": 1.25,
+   "ko": 15
+  },
+  {
+   "f": "r/446792.mp3",
+   "t": "Tigre.wav",
+   "a": "IanLyanx",
+   "id": "446792",
+   "d": 2.03,
+   "ko": 21
+  },
+  {
+   "f": "r/420466.mp3",
+   "t": "Roar.m4a",
+   "a": "tahirahg1991",
+   "id": "420466",
+   "d": 1.86,
+   "ko": 21
+  }
  ]
 }
