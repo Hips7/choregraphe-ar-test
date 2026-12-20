@@ -1,4 +1,5 @@
 // Gibus – prototype « geste 5 s + score ». Écrans, caméra, prises, essais, validation.
+import { parler } from './voix.js';
 import { buildClip } from './clip.js';
 import { loadFrozen, saveFrozen, saveClip, clearFrozen } from './store.js';
 import { hashClip } from './pouvoir.js';
@@ -44,12 +45,7 @@ window.addEventListener('unhandledrejection', (e) => showError(String((e.reason 
 function say(text) {
   S.said.push(text);
   if (!S.voice || !('speechSynthesis' in window)) return;
-  try {
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(text); u.lang = 'fr-FR'; u.rate = 1.05;
-    const v = speechSynthesis.getVoices().find((x) => /^fr/i.test(x.lang)); if (v) u.voice = v;
-    speechSynthesis.speak(u);
-  } catch (e) { /* la voix est un bonus */ }
+  parler(text);                                   // même voix de narrateur que la découverte de la carte
 }
 let actx = null;
 function beep(freq, ms) {

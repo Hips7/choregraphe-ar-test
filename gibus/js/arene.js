@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { loadVRM, makeAvatar, addOutline } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
 import { makeJeu } from './jeu.js';
+import { parler } from './voix.js';
 import { makePower, hashClip } from './pouvoir.js';
 import { makeEffets } from './effets.js';
 import { makeAttaque, DIST, SAL, H_FIRST, H_LAST, setRafale } from './attaque.js';
@@ -332,7 +333,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
     } catch (e) { /* idem */ }
   }
   let voiceOn = true;
-  function speak(txt) { if (A.muted || !voiceOn || !('speechSynthesis' in window)) return; try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(txt); u.lang = 'fr-FR'; u.rate = 0.82; u.pitch = 0.55; const fr = speechSynthesis.getVoices().filter((x) => /^fr/i.test(x.lang)), v = fr.find((x) => /thomas|paul|male|homme|henri|claude|antoine|nicolas|google fran/i.test(x.name) && !/amelie|marie|female|femme|audrey|julie|hortense|denise/i.test(x.name)) || fr[0]; if (v) u.voice = v; /* voix grave de narrateur : on baisse la hauteur et le débit de la voix du téléphone */ speechSynthesis.speak(u); } catch (e) { /* idem */ } }
+  function speak(txt) { if (A.muted || !voiceOn) return; parler(txt); }   // voix du narrateur : js/voix.js (la même partout)
   A.said = [];
 
   // ----- déroulé -----
