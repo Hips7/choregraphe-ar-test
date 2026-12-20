@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const BASE = process.argv[2] || 'http://localhost:8123/gibus/index.html';
+const BASE = process.argv[2] || 'http://localhost:8123/gibus/geste.html';
 const OUT = process.env.SHOTS || path.join(process.env.TEMP || '.', 'gibus-shots');
 fs.mkdirSync(OUT, { recursive: true });
 const CHROME = process.env.CHROME || path.join(process.env.LOCALAPPDATA || '', 'ms-playwright/chromium-1255/chrome-win64/chrome.exe');

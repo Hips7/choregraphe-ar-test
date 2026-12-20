@@ -308,14 +308,14 @@ async function init() {
   try { await charger(); } catch (e) { console.error(e); return fatal('Impossible de charger les combattants.', String(e.message || e)); }
   F[0].garde(); F[1].garde(); camera.lookAt(0, camBase.y, camBase.z); camera.position.copy(camBase);
   majVie(0); majVie(1); traAff[0] = traAff[1] = 1; renderMain(); majBudget();
-  charge.hidden = true; $('debut').hidden = false; hud.hidden = false;
+  charge.hidden = true; $('debut').hidden = false;
   if (AUTO) commencer();
 }
 function commencer() {
   if (G.demarre) return;
   try { if (!MUET) { ac = new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); bus = makeBus(ac); grp = makeGroup(bus, 0.35); sons = makeSons(ac); prepareSons(); } } catch (e) { console.warn('pas de son', e); }
   try { const r = document.documentElement.requestFullscreen && document.documentElement.requestFullscreen(); if (r && r.then) r.then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {}), () => {}); } catch (e) { /* plein écran refusé : sans importance */ }
-  document.body.classList.add('joue'); $('debut').hidden = true; G.demarre = true;
+  document.body.classList.add('joue'); $('debut').hidden = true; hud.hidden = false; G.demarre = true;
   bandeau('Manche 1');
   apres(now + 1.6, () => ouvrirChoix(FIRST_PICK, true));
 }

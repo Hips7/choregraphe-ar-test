@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const exe = process.env.LOCALAPPDATA + '/ms-playwright/chromium-1255/chrome-win64/chrome.exe';
 const base = process.argv[2] || 'http://localhost:8123/gibus/';
 const out = process.env.TEMP + '/gibus-pages'; fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ executablePath: exe, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] });
 const ctx = await b.newContext({ viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 }), page = await ctx.newPage();
 const erreurs = []; page.on('pageerror', (e) => erreurs.push(e.message)); page.on('console', (m) => { if (m.type() === 'error') erreurs.push(m.text()); });
 let fails = 0; const step = async (n, f) => { try { await f(); console.log('✔', n); } catch (e) { fails++; console.log('✖', n, '\n   ', e.message.split('\n')[0]); } };

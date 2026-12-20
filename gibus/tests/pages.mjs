@@ -5,7 +5,7 @@ import fs from 'node:fs';
 const exe = process.env.LOCALAPPDATA + '/ms-playwright/chromium-1255/chrome-win64/chrome.exe';
 const base = process.argv[2] || 'http://localhost:8123/gibus/';
 const out = process.env.TEMP + '/gibus-pages'; fs.mkdirSync(out, { recursive: true });
-const b = await chromium.launch({ executablePath: exe, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+const b = await chromium.launch({ executablePath: exe, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--disable-gpu-watchdog'] });
 let erreurs = 0;
 for (const [nom, vue] of [['p', { width: 360, height: 780 }], ['l', { width: 800, height: 360 }]]) {
   const ctx = await b.newContext({ viewport: vue, deviceScaleFactor: 2 }), page = await ctx.newPage();
