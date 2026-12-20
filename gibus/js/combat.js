@@ -34,10 +34,11 @@ function fatal(titre, sous = '') { chargeTxt.textContent = titre; chargeSub.text
 // ---------- 3D ----------
 const canvas = $('gl'); let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { fatal('Ton navigateur ne peut pas afficher la 3D.', 'Essaie avec Chrome à jour.'); throw e; }
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+const PR = [Math.min(window.devicePixelRatio || 1, 1.35), 1, 0.75]; let qualite = 0;        // qualité adaptative : 0 normale, 1 résolution réduite, 2 + sans contours noirs, 3 + résolution minimale
+renderer.setPixelRatio(PR[0]); renderer.outputColorSpace = THREE.SRGBColorSpace;
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); fatal('L\'affichage 3D s\'est arrêté.', 'Recharge la page.'); });
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 2, 0.1, 80);
-const camBase = new THREE.Vector3();
+const camBase = new THREE.Vector3(); let camK = 1, camKc = 1, camZ = DIST / 2, camZc = DIST / 2;      // plan serré sur le K.O. : camK = distance, camZ = point regardé
 function resize() {
   const w = window.innerWidth, h = window.innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
   const t = Math.tan((camera.fov * Math.PI) / 360), d = Math.max(3.2 / (2 * t), 4.6 / (camera.aspect * 2 * t));   // 3,2 m de haut et 4,6 m de large, au moins
@@ -208,7 +209,7 @@ function toucher(ex, i, vers, tr, pos, c, niv) {
   son('n' + pad(Math.max(1, niv - (tr.k < plan_n(ex, i) - 1 ? 2 : 0))), { gain: tr.k === plan_n(ex, i) - 1 ? 1 : 0.7, rate: 0.95 + Math.random() * 0.1, coupe: tr.k === plan_n(ex, i) - 1 ? 0 : 0.4 });
   shake = Math.max(shake, 0.03 + Math.min(0.12, force * 1.4)); if (tr.k === plan_n(ex, i) - 1 || force > 0.05) flash(0.1 + Math.min(0.5, force * 3));
   if (tr.zone === 'jambes' && dmg >= 1) { /* le −20 % est déjà noté dans G.malus ; message dans le budget */ }
-  if (G.combat.vie[vers] <= 0) { G.mort[vers] = true; F[vers].ko(); son('cms', { gain: 1 }); ko(); }
+  if (G.combat.vie[vers] <= 0) { G.mort[vers] = true; F[vers].ko(); if (!G.mort[1 - vers]) { camK = 0.8; camZ = vers === 0 ? -0.35 : DIST + 0.35; } son('cms', { gain: 1 }); ko(); }
 }
 const plan_n = (ex, i) => ex.plan.cotes[i].tirs.length;
 
@@ -276,13 +277,29 @@ function finCombat() {
   apres(now + (G.mort.some(Boolean) ? 1.4 : 0.4), () => { $('fin').hidden = false; lierPages(); });
 }
 
+// ---------- qualité adaptative : si le téléphone peine (moins de ~28 images/s), on baisse la résolution puis on retire les contours noirs ----------
+let ech = 0, nEch = 0;
+function surveillerFluidite(dtR) {
+  if (dtR <= 0 || dtR >= 0.2) return;                       // pause d'onglet ou premières images : ignorées
+  ech += dtR; nEch++;
+  if (nEch < 90) return;
+  const moy = ech / nEch; ech = 0; nEch = 0;
+  if (moy > 0.036 && qualite < 3) {
+    qualite++;
+    if (qualite === 2) F.forEach((f) => f && f.vrm.scene.traverse((o) => { if (o.userData && o.userData.outline) o.visible = false; }));
+    renderer.setPixelRatio(PR[Math.min(2, qualite === 3 ? 2 : qualite === 2 ? 1 : 1)]); resize();
+    console.info('qualité réduite : niveau', qualite, 'images/s', Math.round(1 / moy));
+  }
+}
+window.__gibus.qualite = () => qualite;
+
 // ---------- boucle ----------
 const clock = new THREE.Clock(), vecM = new THREE.Vector3();
 function boucle() {
   requestAnimationFrame(boucle);
   const dtR = Math.min(0.05, clock.getDelta()), dt = dtR * TS * slow;
   if (!G.demarre) { F.forEach((f) => f && f.update(dt)); renderer.render(scene, camera); return; }
-  now += dt;
+  surveillerFluidite(dtR); now += dt;
   while (agenda.length && agenda[0].t <= now) { const e = agenda.shift(); try { e.fn(); } catch (err) { console.error(err); } }
   F.forEach((f) => f.update(dt));
   // énergie qui s'amasse dans les mains pendant la charge
@@ -295,8 +312,10 @@ function boucle() {
   }
   verifierChocs(); fx.maj(now, dt); trainee(dt); majAide();
   shake = Math.max(0, shake - dt * 0.35);
-  camera.position.set(camBase.x + (Math.random() - 0.5) * shake * 0.6, camBase.y + (Math.random() - 0.5) * shake, camBase.z + (Math.random() - 0.5) * shake);
-  camera.lookAt(0, camBase.y, camBase.z); camera.position.y = camBase.y + (Math.random() - 0.5) * shake;
+  camKc += (camK - camKc) * Math.min(1, dtR * 3); camZc += (camZ - camZc) * Math.min(1, dtR * 3);
+  const yc = camBase.y + (camKc < 0.99 ? (1 - camKc) * 0.9 : 0);
+  camera.position.set(camBase.x * camKc + (Math.random() - 0.5) * shake * 0.6, yc + (Math.random() - 0.5) * shake, camZc + (Math.random() - 0.5) * shake);
+  camera.lookAt(0, yc, camZc);
   renderer.render(scene, camera);
 }
 
