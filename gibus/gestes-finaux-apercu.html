@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0f1c">
+<link rel="icon" href="data:,">
+<title>Gibus – aperçu des gestes finaux</title>
+<style>
+  html, body { height: 100%; margin: 0; overflow: hidden; background: #0a0f1c; color: #f2f5fa; font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  #gl { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #title { position: fixed; left: 0; right: 0; top: calc(10px + env(safe-area-inset-top)); text-align: center; font-weight: 900; font-size: clamp(22px, 6.5vw, 38px); color: #7df9ff; text-shadow: 0 2px 12px #000; pointer-events: none; }
+  #sub { position: fixed; left: 0; right: 0; top: calc(52px + env(safe-area-inset-top)); text-align: center; color: #9fb0c6; font-weight: 700; pointer-events: none; }
+  #bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; padding: 12px 10px calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(rgba(10,15,28,0), rgba(10,15,28,.94) 35%); }
+  button { font: inherit; font-weight: 800; border: 2px solid #26324a; border-radius: 14px; padding: 10px 12px; min-height: 48px; color: #f2f5fa; background: #1d2a44; cursor: pointer; flex: 1 1 42%; }
+  button.on { border-color: #7df9ff; color: #7df9ff; } button.hasard { background: #7df9ff; color: #06222a; border-color: #7df9ff; flex-basis: 100%; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="title"></div><div id="sub"></div>
+<div id="bar"></div>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+  "@pixiv/three-vrm": "https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js",
+  "./js/app.js": "./js/app.js?v=20261220-2347",
+  "./js/arene.js": "./js/arene.js?v=20261220-2347",
+  "./js/attaque.js": "./js/attaque.js?v=20261220-2347",
+  "./js/avatar.js": "./js/avatar.js?v=20261220-2347",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261220-2347",
+  "./js/carte.js": "./js/carte.js?v=20261220-2347",
+  "./js/clip.js": "./js/clip.js?v=20261220-2347",
+  "./js/collection.js": "./js/collection.js?v=20261220-2347",
+  "./js/combat-fx.js": "./js/combat-fx.js?v=20261220-2347",
+  "./js/combat.js": "./js/combat.js?v=20261220-2347",
+  "./js/combattant.js": "./js/combattant.js?v=20261220-2347",
+  "./js/creer.js": "./js/creer.js?v=20261220-2347",
+  "./js/deck.js": "./js/deck.js?v=20261220-2347",
+  "./js/duel-plan.js": "./js/duel-plan.js?v=20261220-2347",
+  "./js/effets.js": "./js/effets.js?v=20261220-2347",
+  "./js/esprit.js": "./js/esprit.js?v=20261220-2347",
+  "./js/frame.js": "./js/frame.js?v=20261220-2347",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261220-2347",
+  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261220-2347",
+  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261220-2347",
+  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261220-2347",
+  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261220-2347",
+  "./js/jeu.js": "./js/jeu.js?v=20261220-2347",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261220-2347",
+  "./js/menu.js": "./js/menu.js?v=20261220-2347",
+  "./js/planche.js": "./js/planche.js?v=20261220-2347",
+  "./js/pose.js": "./js/pose.js?v=20261220-2347",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261220-2347",
+  "./js/regles.js": "./js/regles.js?v=20261220-2347",
+  "./js/similarity.js": "./js/similarity.js?v=20261220-2347",
+  "./js/son.js": "./js/son.js?v=20261220-2347",
+  "./js/sons.js": "./js/sons.js?v=20261220-2347",
+  "./js/store.js": "./js/store.js?v=20261220-2347",
+  "./js/styles.js": "./js/styles.js?v=20261220-2347",
+  "./js/ui.js": "./js/ui.js?v=20261220-2347",
+  "./js/voix.js": "./js/voix.js?v=20261220-2347"
+} }
+</script>
+<script type="module" src="js/gestes-finaux-apercu.js?v=20261220-2347"></script>
+</body>
+</html>

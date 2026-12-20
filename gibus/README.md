@@ -25,3 +25,6 @@ inversions gauche/droite du détecteur non traitées ; non testé sur de vraies 
 Enregistrement en série du geste final d'un pouvoir : placement (cadre vert) → 3-2-1 → geste de 5 s → l'avatar le rejoue → 2 bras levés 1,5 s = valider, 1 bras levé = refaire → geste suivant. « Terminer » donne un texte (un geste par ligne, ~6 Ko chacun) à coller dans le chat ; les gestes restent aussi dans le téléphone (`gibus.gestes-finaux.v1`).
 - `js/gestes-finaux.js` (page), `js/gestes-finaux-lib.js` (bras levés, décision, codage/décodage d'un geste : logique pure). Tests : `npm test`, et `node tests/gestes-finaux-e2e.mjs` (navigateur réel, joueur simulé, réseau requis).
 - Ligne de texte : `GIBUS-GESTE-1|nom|somme de contrôle|base64` ; `decodeGeste()` redonne le clip 3D (75 images) au format de `clip.js`, et refuse une ligne coupée ou abîmée.
+
+## Gestes finaux générés (js/gestes-finaux-gen.js, gestes-finaux-apercu.html)
+5 recettes inspirées des 9 gestes de Philippe (20/12) : poussée à deux mains, bras en V, lancer à une main, bras croisés qui s'ouvrent, mains jointes qui montent. Rythme commun : repos → préparation 0,5 s → jaillissement 0,25-0,6 s → pose tenue (1,5 s au total). Variations : côté, hauteur, force. Aperçu : `gestes-finaux-apercu.html` (avatar en boucle) ; captures : `node tests/gestes-finaux-apercu.mjs`. Pas encore branché à `poseFinal` d'`arene.js`.
