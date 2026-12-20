@@ -17,7 +17,7 @@ const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
 const TS = LOCAL ? Math.max(0.2, Math.min(8, +params.get('ts') || 1)) : 1;   // vitesse du jeu (tests seulement)
 const AUTO = LOCAL && params.get('auto') === '1';                             // le joueur est joué automatiquement (tests)
 const MUET = LOCAL && params.get('muet') === '1';
-const FIRST_PICK = 15;                                                        // secondes pour poser la première carte d'une manche
+const FIRST_PICK = 15, TOUR_PICK = 10;                                        // secondes pour choisir : 1re carte d'une manche, puis après chaque coup                                                        // secondes pour poser la première carte d'une manche
 lierPages();
 
 const jeu = makeJeu(), deckJ = jeu.deck(), pret = jeu.deckPret(deckJ);
@@ -93,31 +93,39 @@ function typeEchange(txt) { const t = $('typeEchange'); t.textContent = txt; t.c
 function jouables(i) { return cartesJouables(G.mains[i], G.jouees[i], G.depense[i]); }
 function renderMain() {
   const m = $('main'); m.textContent = '';
-  const jou = jouables(0), peut = !!G.pick && !G.choix[0];
+  const jou = jouables(0), peut = !!G.pick && !G.choix[0], reste = resteManche(G.depense[0]);
+  m.classList.toggle('tour', peut); m.classList.toggle('attente', !peut);
+  if (!peut) G.sel = null;
   for (const c of G.mains[0]) {
-    const jouee = G.jouees[0].includes(c.id), ok = jou.includes(c), choisie = G.choix[0] === c;
+    const jouee = G.jouees[0].includes(c.id), ok = jou.includes(c), choisie = G.choix[0] === c, sel = G.sel === c;
     const e = carteElement(c, { zones: true, choisie, grise: !jouee && !ok && !choisie, badge: !jouee && G.malus[0] > 0 ? '−20 %' : '' });
-    if (jouee) e.classList.add('jouee'); if (choisie) e.classList.add('verrou');
+    if (jouee) e.classList.add('jouee'); if (choisie) e.classList.add('verrou'); if (sel) e.classList.add('selection');
+    if (jouee) e.append(el('div', { class: 'raison' }, 'Jouée'));
+    else if (!ok && !choisie) e.append(el('div', { class: 'raison' }, `Trop chère : ${reste} pts restants`));
     e.dataset.id = c.id;
-    if (ok && peut) { e.addEventListener('click', () => choisirJoueur(c)); e.style.cursor = 'pointer'; e.classList.add('jouable'); }
+    if (ok && peut) { e.addEventListener('click', () => selectionner(c)); e.style.cursor = 'pointer'; e.classList.add('jouable'); }
     m.append(e);
   }
+  const j = $('jouer'); j.hidden = !(peut && G.sel); if (G.sel) j.querySelector('span').textContent = G.sel.nom;
 }
+// 1er toucher : la carte monte et grossit ; « Jouer » la lance
+function selectionner(c) { if (!G.pick || G.choix[0]) return; G.sel = G.sel === c ? null : c; renderMain(); son('i1', { gain: 0.35 }); }
 function choisirJoueur(c) {
   if (!G.pick || G.choix[0] || !jouables(0).includes(c)) return;
-  G.choix[0] = c; renderMain(); majAide(); son('i2', { gain: 0.6 });
-  if (G.pick.premiere) apres(now + 0.5, demarrerEchange);
+  G.choix[0] = c; G.sel = null; renderMain(); majAide(); son('i2', { gain: 0.6 });
+  if (!G.choix[1]) G.choix[1] = choixOrdinateur(jouables(1), G.dernier[0], Math.random);   // l'ordinateur a « réfléchi » pendant ce temps
+  $('aTon').classList.remove('on'); apres(now + 0.5, demarrerEchange);
 }
 function majAide() {
   const b = $('bulle'), p = G.pick;
   b.hidden = !p; if (!p) return;
   const reste = Math.max(0, p.t0 + p.duree - now), r = reste / p.duree;
-  $('consigne').textContent = G.choix[0] ? 'Carte prête' : (p.premiere ? 'Ta première carte' : 'Ta prochaine carte');
+  $('consigne').textContent = G.choix[0] ? 'Carte prête' : G.sel ? 'Appuie sur Jouer' : 'Choisis ta carte';
   const t = $('temps'); t.textContent = Math.ceil(reste) + ' s'; t.classList.toggle('urgent', reste <= 3 && !G.choix[0]);
   const h = Math.max(0, 21 * r), bas = Math.max(0, 21 - h);
   const sh = $('sableH'), sb = $('sableB'); sh.setAttribute('y', 4 + 21 - h); sh.setAttribute('height', h); sb.setAttribute('y', 46 - bas); sb.setAttribute('height', bas); $('filet').setAttribute('opacity', r > 0.02 && !G.choix[0] ? 0.9 : 0);
   if (r <= 0 && !G.choix[0] && !p.fini) {                                    // temps écoulé : carte au hasard
-    p.fini = true; const c = carteAuHasard(jouables(0)); if (c) choisirJoueur(c);
+    p.fini = true; const c = G.sel || carteAuHasard(jouables(0)); if (c) choisirJoueur(c);   // la carte touchée si elle existe, sinon au hasard
   }
 }
 
@@ -154,9 +162,9 @@ function demarrerEchange() {
   for (const i of [0, 1]) {
     const c = cartes[i], vers = 1 - i;
     if (c.genre === 'defense') {
-      const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); b.montre(false); ex['app' + i] = 0;
-      apres(t0 + T.FIRE - 1.5, () => { b.montre(true); ex['app' + i] = 0.001; });
-      apres(t0 + plan.duree - 0.1, () => b.montre(false));
+      const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); b.montre(false);
+      apres(t0 + T.FIRE - 1.5, () => b.montre(true));
+      apres(t0 + Math.max(T.FIRE + 1.5, plan.finTirs + 1.2), () => b.montre(false));
     } else {
       apres(t0 + T.FIRE - T.CHARGE, () => F[i].charge(now));
       apres(t0 + T.FIRE, () => F[i].tir(now));
@@ -164,13 +172,8 @@ function demarrerEchange() {
     }
   }
   apres(t0 + plan.finTirs + 0.7, () => { if (!G.fini) for (const i of [0, 1]) if (!F[i].estKo) F[i].garde(); });
-  // choix suivant : pendant la cinématique
-  if (suite) {
-    const t1 = t0 + 2.0, dur = plan.duree - 2.0 - 0.3;
-    apres(t1, () => { if (G.fini || G.ex !== ex) return; ouvrirChoix(dur, false); });
-    apres(t0 + plan.duree - 0.05, () => { if (G.ex === ex && !G.fini) forcerChoix(); });
-  }
-  apres(t0 + plan.duree, () => finEchange(ex));
+  // tour par tour : le choix suivant s'ouvre APRÈS le coup (demande de Philippe 20/12), l'échange se termine dès que les coups sont retombés
+  apres(t0 + Math.max(T.FIRE + 1.6, plan.finTirs + 1.3), () => finEchange(ex));
 }
 
 function programmerTirs(ex, i, vers) {
@@ -234,12 +237,10 @@ function ouvrirChoix(duree, premiere) {
   const delai = premiere ? 0.4 + Math.random() * 1.4 : duree * (0.25 + Math.random() * 0.5);
   apres(now + delai, () => { if (G.fini || !G.pick || G.choix[1]) return; G.choix[1] = choixOrdinateur(jouables(1), G.dernier[0], Math.random); });
   if (AUTO) apres(now + 0.9, () => { const j = jouables(0); if (G.pick && !G.choix[0] && j.length) choisirJoueur(j[Math.floor(Math.random() * j.length)]); });
+  const at = $('aTon'); at.classList.remove('on'); void at.offsetWidth; at.classList.add('on'); son('i3', { gain: 0.5 });   // relance l'animation à chaque tour
 }
-function forcerChoix() {
-  if (!G.choix[0]) { const c = carteAuHasard(jouables(0)); if (c) { G.choix[0] = c; } }
-  if (!G.choix[1]) G.choix[1] = choixOrdinateur(jouables(1), G.dernier[0], Math.random);
-  if (G.pick) { G.pick.fini = true; renderMain(); majAide(); }
-}
+// bilan d'un échange, quelques secondes au centre de l'écran
+function bilan(html, ms = 2200) { const b = $('bilan'); b.innerHTML = html; b.classList.add('on'); clearTimeout(bilan.t); bilan.t = setTimeout(() => b.classList.remove('on'), ms); }
 
 function finEchange(ex) {
   if (G.ex !== ex || G.fini) return;
@@ -248,16 +249,21 @@ function finEchange(ex) {
   majVie(0); majVie(1); verifier(G.combat);
   G.dernier = [ex.cartes[0], ex.cartes[1]]; G.ex = null; typeEchange('');
   if (G.combat.fini) return finCombat();
-  if (ex.suite && G.choix[0] && G.choix[1]) { G.pick = { t0: now, duree: 1, premiere: false, fini: true }; demarrerEchange(); return; }
-  G.pick = null; $('bulle').hidden = true; finDeManche();
+  const fait = ex.res.surB.total, recu = ex.res.surA.total;
+  bilan(`<b>Tu infliges ${fait}</b><i>·</i><b class="r">Tu reçois ${recu}</b>` + (!ex.suite ? '' : ex.res.surA.malusSuivant ? '<small>Jambes touchées : ta prochaine carte −20 %</small>' : ex.res.surB.malusSuivant ? '<small>Jambes de l\'adversaire touchées : sa prochaine carte −20 %</small>' : ''));
+  G.pick = null; $('bulle').hidden = true;
+  if (ex.suite) { apres(now + 2.0, () => { if (!G.fini) ouvrirChoix(TOUR_PICK, false); }); return; }
+  apres(now + 2.2, finDeManche);
 }
 function finDeManche() {
+  const jPrec = G.jouees, dPrec = G.depense;
   G.combat.manche++; verifier(G.combat, true); G.malus = [0, 0]; G.jouees = [[], []]; G.depense = [0, 0]; G.choix = [null, null];
   if (G.combat.fini) return finCombat();
   for (const i of [0, 1]) F[i].garde();
-  majBudget(); renderMain(); bandeau('Fin de manche');
-  apres(now + 2.0, () => { bandeau('Manche ' + G.combat.manche); majBudget(); });
-  apres(now + 3.4, () => ouvrirChoix(FIRST_PICK, true));
+  const pourquoi = cartesJouables(G.mains[0], jPrec[0], dPrec[0]).length === 0 ? `Tu n'as plus de carte jouable (${resteManche(dPrec[0])} points restants sur ${PLAFOND}).` : `L'ordinateur n'a plus de carte jouable.`;
+  majBudget(); renderMain(); bandeau('Fin de manche'); bilan(`<small>${pourquoi} Toutes les cartes reviennent, budget remis à ${PLAFOND}.</small>`, 3200);
+  apres(now + 3.0, () => { bandeau('Manche ' + G.combat.manche); majBudget(); });
+  apres(now + 4.4, () => ouvrirChoix(FIRST_PICK, true));
 }
 
 // ---------- fin du combat ----------
@@ -339,6 +345,7 @@ function commencer() {
   apres(now + 1.6, () => ouvrirChoix(FIRST_PICK, true));
 }
 $('commencer').addEventListener('click', commencer);
+$('jouer').addEventListener('click', () => { if (G.sel) choisirJoueur(G.sel); });
 $('quitter').addEventListener('click', async () => { if (G.finEcran || await confirmer({ titre: 'Quitter le combat ?', texte: 'Le combat en cours sera perdu.', oui: 'Quitter', non: 'Continuer' })) aller('index.html'); });
 $('rejouer').addEventListener('click', () => location.reload());
 init(); requestAnimationFrame(boucle);
