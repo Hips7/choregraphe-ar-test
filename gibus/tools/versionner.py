@@ -8,7 +8,7 @@ ver = sys.argv[1] if len(sys.argv) > 1 else time.strftime('%Y%m%d-%H%M')
 mods = sorted(os.path.basename(f) for f in glob.glob('js/*.js'))
 CDN = {'three': 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js', 'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/',
        '@pixiv/three-vrm': 'https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.6.1/lib/three-vrm.module.min.js'}
-THREE_PAGES = {'pouvoir.html', 'combat.html', 'gestes-finaux.html', 'gestes-finaux-apercu.html'}
+THREE_PAGES = {'mocap-test.html', 'pouvoir.html', 'combat.html', 'gestes-finaux.html', 'gestes-finaux-apercu.html'}
 n = 0
 for page in sorted(glob.glob('*.html')):
     s = open(page, encoding='utf-8').read()
