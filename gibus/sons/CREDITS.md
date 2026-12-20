@@ -1,0 +1,69 @@
+# Sons : sources et licences
+
+Tous les sons viennent de Freesound.org, licence Creative Commons 0 (domaine public : usage commercial libre, aucun crédit obligatoire). Crédits donnés par courtoisie.
+
+- i1/523204.mp3 : « Magic Spell 09.wav » par LilMati — https://freesound.org/people/LilMati/sounds/523204/
+- i1/659596.mp3 : « Magic Spell 07, Remastered 02.wav » par LilMati — https://freesound.org/people/LilMati/sounds/659596/
+- i1/515731.mp3 : « Magic Spell 08.wav » par LilMati — https://freesound.org/people/LilMati/sounds/515731/
+- i2/843330.mp3 : « Power_Up » par gulfstreamav — https://freesound.org/people/gulfstreamav/sounds/843330/
+- i2/878599.mp3 : « Power Up Charge » par Qvantor — https://freesound.org/people/Qvantor/sounds/878599/
+- i3/843330.mp3 : « Power_Up » par gulfstreamav — https://freesound.org/people/gulfstreamav/sounds/843330/
+- i3/478343.mp3 : « Bouncing Power Up 1_4 » par Joao_Janz — https://freesound.org/people/Joao_Janz/sounds/478343/
+- i4/144129.mp3 : « charging machine.wav » par EvelX — https://freesound.org/people/EvelX/sounds/144129/
+- i4/581433.mp3 : « Heavy Charging Effect » par Milky0519 — https://freesound.org/people/Milky0519/sounds/581433/
+- i4/878599.mp3 : « Power Up Charge » par Qvantor — https://freesound.org/people/Qvantor/sounds/878599/
+- i5/500913.mp3 : « Spell charge spin down » par Bertsz — https://freesound.org/people/Bertsz/sounds/500913/
+- i5/519415.mp3 : « Magical focus energy » par Iridiuss — https://freesound.org/people/Iridiuss/sounds/519415/
+- n01/844540.mp3 : « Gun (Pistol) Shot » par synth2 — https://freesound.org/people/synth2/sounds/844540/
+- n01/163456.mp3 : « Pistol Shot » par LeMudCrab — https://freesound.org/people/LeMudCrab/sounds/163456/
+- n01/668348.mp3 : « handgun-one-shot.wav » par DeltaCode — https://freesound.org/people/DeltaCode/sounds/668348/
+- n02/385785.mp3 : « Rifle Shot (M1 Garand) » par Rijam — https://freesound.org/people/Rijam/sounds/385785/
+- n02/433858.mp3 : « Rifle Gun Shot 01.wav » par LilMati — https://freesound.org/people/LilMati/sounds/433858/
+- n02/484036.mp3 : « Rifle Gun Shot 02.wav » par LilMati — https://freesound.org/people/LilMati/sounds/484036/
+- n02/450853.mp3 : « gun lee enfield 303 rifle clean shot.wav » par kyles — https://freesound.org/people/kyles/sounds/450853/
+- n03/564483.mp3 : « Shotgun hit » par lumikon — https://freesound.org/people/lumikon/sounds/564483/
+- n03/318973.mp3 : « Shotgun - Fire.wav » par AbuNijmeh — https://freesound.org/people/AbuNijmeh/sounds/318973/
+- n03/455916.mp3 : « Shotgun Magazine #2 » par bolkmar — https://freesound.org/people/bolkmar/sounds/455916/
+- n05/563010.mp3 : « Explosion.mp3 » par florianreichelt — https://freesound.org/people/florianreichelt/sounds/563010/
+- n05/693421.mp3 : « CTS 7290.wav » par areniporgen — https://freesound.org/people/areniporgen/sounds/693421/
+- n05/667659.mp3 : « crunchy-explosion2.wav » par DeltaCode — https://freesound.org/people/DeltaCode/sounds/667659/
+- n06/870743.mp3 : « Cannon Fires, Take 2, Half Speed, Debris » par CHallSmith — https://freesound.org/people/CHallSmith/sounds/870743/
+- n06/807664.mp3 : « 08 - Weaponry - Ultra-Heavy Cannon A » par Snoops_Audio1 — https://freesound.org/people/Snoops_Audio1/sounds/807664/
+- n06/758072.mp3 : « Cannon boom » par Quassorr — https://freesound.org/people/Quassorr/sounds/758072/
+- n06/675611.mp3 : « S20-14 Cannon fire; shells fall nearby.wav » par craigsmith — https://freesound.org/people/craigsmith/sounds/675611/
+- n07/446624.mp3 : « explosion2.wav » par IdkMrGarcia — https://freesound.org/people/IdkMrGarcia/sounds/446624/
+- n07/621003.mp3 : « Cannon explosion sound 4 » par SamsterBirdies — https://freesound.org/people/SamsterBirdies/sounds/621003/
+- n08/147876.mp3 : « DepthBomb_01.aif » par ZeSoundResearchInc. — https://freesound.org/people/ZeSoundResearchInc./sounds/147876/
+- n08/621003.mp3 : « Cannon explosion sound 4 » par SamsterBirdies — https://freesound.org/people/SamsterBirdies/sounds/621003/
+- n08/563010.mp3 : « Explosion.mp3 » par florianreichelt — https://freesound.org/people/florianreichelt/sounds/563010/
+- n08/719426.mp3 : « Missile or bomb, incoming whoosh and explosion » par zapsplat.com — https://freesound.org/people/zapsplat.com/sounds/719426/
+- n09/446625.mp3 : « explosion.wav » par IdkMrGarcia — https://freesound.org/people/IdkMrGarcia/sounds/446625/
+- n09/587887.mp3 : « Explosion in a can » par SamsterBirdies — https://freesound.org/people/SamsterBirdies/sounds/587887/
+- n09/350604.mp3 : « 2Ship_Hit_Shields.wav » par Lambich — https://freesound.org/people/Lambich/sounds/350604/
+- n09/186949.mp3 : « cannon_boom9.wav » par ReadeOnly — https://freesound.org/people/ReadeOnly/sounds/186949/
+- n10/877853.mp3 : « nuclear explosion (acapella) » par ezerito — https://freesound.org/people/ezerito/sounds/877853/
+- n10/366088.mp3 : « Huge Explosion Part 2 - Impact » par bevibeldesign — https://freesound.org/people/bevibeldesign/sounds/366088/
+- n10/568877.mp3 : « Self Destruct/Alpha-11 Warhead Explosion » par FusionWolf3740 — https://freesound.org/people/FusionWolf3740/sounds/568877/
+- n10/741173.mp3 : « Big Explosion » par qubodup — https://freesound.org/people/qubodup/sounds/741173/
+- p1/219836.mp3 : « Cymbal Swell 3.wav » par rubberduckie — https://freesound.org/people/rubberduckie/sounds/219836/
+- p1/344886.mp3 : « soneproject__rise-crashandreverse.wav » par escortmarius — https://freesound.org/people/escortmarius/sounds/344886/
+- p1/334525.mp3 : « rise5.wav » par soneproject — https://freesound.org/people/soneproject/sounds/334525/
+- p1/877966.mp3 : « Reverse Swell 2.5s » par Qvantor — https://freesound.org/people/Qvantor/sounds/877966/
+- p2/880769.mp3 : « Magic Shimmer Swell » par Qvantor — https://freesound.org/people/Qvantor/sounds/880769/
+- p2/558155.mp3 : « Magical Glowing » par pgameart — https://freesound.org/people/pgameart/sounds/558155/
+- p2/351408.mp3 : « GLEAM-GLOW-SFX-CHIME.wav » par newagesoup — https://freesound.org/people/newagesoup/sounds/351408/
+- p3/148048.mp3 : « Fairy FlyBy 1.aif » par timgormly — https://freesound.org/people/timgormly/sounds/148048/
+- p3/148047.mp3 : « Fairy FlyBy 2.aif » par timgormly — https://freesound.org/people/timgormly/sounds/148047/
+- p3/880770.mp3 : « Cartoon Wink Sparkle » par Qvantor — https://freesound.org/people/Qvantor/sounds/880770/
+- p3/878614.mp3 : « Gem Sparkle » par Qvantor — https://freesound.org/people/Qvantor/sounds/878614/
+- p4/715784.mp3 : « Magic Whoosh » par DustyWind — https://freesound.org/people/DustyWind/sounds/715784/
+- p4/876167.mp3 : « Soft Magic Spell Cast Whoosh (Fantasy RPG) » par Assetsmith — https://freesound.org/people/Assetsmith/sounds/876167/
+- p4/877983.mp3 : « Whoosh Swirl Spinning » par Qvantor — https://freesound.org/people/Qvantor/sounds/877983/
+- p4/880777.mp3 : « Magic Vortex Swirl » par Qvantor — https://freesound.org/people/Qvantor/sounds/880777/
+- p5/423301.mp3 : « VisceralBulletImpacts.wav » par u1769092 — https://freesound.org/people/u1769092/sounds/423301/
+- p5/685909.mp3 : « Pow1.wav » par elliottdj — https://freesound.org/people/elliottdj/sounds/685909/
+- p5/337166.mp3 : « beefy-gunshot » par newagesoup — https://freesound.org/people/newagesoup/sounds/337166/
+- p7/788610.mp3 : « Sand and Stone Slash » par el_boss — https://freesound.org/people/el_boss/sounds/788610/
+- p8/171255.mp3 : « Sliding Trailer Woosh » par qubodup — https://freesound.org/people/qubodup/sounds/171255/
+- p8/714257.mp3 : « Puff of Smoke » par qubodup — https://freesound.org/people/qubodup/sounds/714257/
+- p8/880778.mp3 : « Magic Vanish Disappear » par Qvantor — https://freesound.org/people/Qvantor/sounds/880778/

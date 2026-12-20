@@ -8,9 +8,12 @@ export const TRAVEL = 0.69;
 // rafale : liste des coups (S = départ, v = vitesse, H = instant du choc, en secondes depuis le tir). Chaque pouvoir règle la sienne : nombre, vitesses, écarts.
 export const SAL = [];
 export let H_FIRST = TRAVEL / 9, H_LAST = TRAVEL / 9;
-export function setRafale({ v = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9], gap = [0, 0.1, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05] } = {}) {
+// n : nombre de coups voulu (= nombre de mouvements du geste) ; le profil du pouvoir (vitesses, écarts) est étiré ou resserré pour s'y adapter
+const reechant = (arr, n) => Array.from({ length: n }, (_, i) => { if (arr.length === 1 || n === 1) return arr[0]; const f = (i / (n - 1)) * (arr.length - 1), a0 = Math.floor(f), a1 = Math.min(arr.length - 1, a0 + 1); return arr[a0] + (arr[a1] - arr[a0]) * (f - a0); });
+export function setRafale({ v = [9, 9, 9, 9, 9, 9, 9, 9, 9, 9], gap = [0, 0.1, 0.05] } = {}, n = 0) {
+  const vv = n > 0 ? reechant(v, n) : v, gg = n > 0 ? reechant(gap.slice(1).length ? gap.slice(1) : [0.05], Math.max(1, n - 1)) : null;
   SAL.length = 0; let prev = 0;
-  v.forEach((x, i) => { const g = gap[Math.min(i, gap.length - 1)], S = i ? prev + (i < gap.length ? g : gap[gap.length - 1]) : 0, H = S + TRAVEL / x; prev = H; SAL.push({ S, v: x, H }); });
+  vv.forEach((x, i) => { const g = i === 0 ? 0 : gg ? gg[i - 1] : gap[Math.min(i, gap.length - 1)], S = i ? prev + g : 0, H = S + TRAVEL / x; prev = H; SAL.push({ S, v: x, H }); });
   H_FIRST = SAL[0].H; H_LAST = SAL[SAL.length - 1].H;
 }
 setRafale();

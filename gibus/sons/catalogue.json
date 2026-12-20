@@ -1,0 +1,566 @@
+{
+ "n01": [
+  {
+   "f": "n01/844540.mp3",
+   "t": "Gun (Pistol) Shot",
+   "a": "synth2",
+   "id": "844540",
+   "d": 0.68,
+   "ko": 8
+  },
+  {
+   "f": "n01/163456.mp3",
+   "t": "Pistol Shot",
+   "a": "LeMudCrab",
+   "id": "163456",
+   "d": 0.37,
+   "ko": 5
+  },
+  {
+   "f": "n01/668348.mp3",
+   "t": "handgun-one-shot.wav",
+   "a": "DeltaCode",
+   "id": "668348",
+   "d": 0.45,
+   "ko": 6
+  }
+ ],
+ "n02": [
+  {
+   "f": "n02/385785.mp3",
+   "t": "Rifle Shot (M1 Garand)",
+   "a": "Rijam",
+   "id": "385785",
+   "d": 2.74,
+   "ko": 32
+  },
+  {
+   "f": "n02/433858.mp3",
+   "t": "Rifle Gun Shot 01.wav",
+   "a": "LilMati",
+   "id": "433858",
+   "d": 0.97,
+   "ko": 11
+  },
+  {
+   "f": "n02/484036.mp3",
+   "t": "Rifle Gun Shot 02.wav",
+   "a": "LilMati",
+   "id": "484036",
+   "d": 1.03,
+   "ko": 12
+  },
+  {
+   "f": "n02/450853.mp3",
+   "t": "gun lee enfield 303 rifle clean shot.wav",
+   "a": "kyles",
+   "id": "450853",
+   "d": 1.13,
+   "ko": 14
+  }
+ ],
+ "n03": [
+  {
+   "f": "n03/564483.mp3",
+   "t": "Shotgun hit",
+   "a": "lumikon",
+   "id": "564483",
+   "d": 0.49,
+   "ko": 6
+  },
+  {
+   "f": "n03/318973.mp3",
+   "t": "Shotgun - Fire.wav",
+   "a": "AbuNijmeh",
+   "id": "318973",
+   "d": 1.05,
+   "ko": 13
+  },
+  {
+   "f": "n03/455916.mp3",
+   "t": "Shotgun Magazine #2",
+   "a": "bolkmar",
+   "id": "455916",
+   "d": 0.41,
+   "ko": 5
+  }
+ ],
+ "n04": [],
+ "n05": [
+  {
+   "f": "n05/563010.mp3",
+   "t": "Explosion.mp3",
+   "a": "florianreichelt",
+   "id": "563010",
+   "d": 4.75,
+   "ko": 56
+  },
+  {
+   "f": "n05/693421.mp3",
+   "t": "CTS 7290.wav",
+   "a": "areniporgen",
+   "id": "693421",
+   "d": 0.84,
+   "ko": 10
+  },
+  {
+   "f": "n05/667659.mp3",
+   "t": "crunchy-explosion2.wav",
+   "a": "DeltaCode",
+   "id": "667659",
+   "d": 1.4,
+   "ko": 17
+  }
+ ],
+ "n06": [
+  {
+   "f": "n06/870743.mp3",
+   "t": "Cannon Fires, Take 2, Half Speed, Debris",
+   "a": "CHallSmith",
+   "id": "870743",
+   "d": 3.19,
+   "ko": 38
+  },
+  {
+   "f": "n06/807664.mp3",
+   "t": "08 - Weaponry - Ultra-Heavy Cannon A",
+   "a": "Snoops_Audio1",
+   "id": "807664",
+   "d": 3.42,
+   "ko": 40
+  },
+  {
+   "f": "n06/758072.mp3",
+   "t": "Cannon boom",
+   "a": "Quassorr",
+   "id": "758072",
+   "d": 0.99,
+   "ko": 12
+  },
+  {
+   "f": "n06/675611.mp3",
+   "t": "S20-14 Cannon fire; shells fall nearby.wav",
+   "a": "craigsmith",
+   "id": "675611",
+   "d": 3.45,
+   "ko": 41
+  }
+ ],
+ "n07": [
+  {
+   "f": "n07/446624.mp3",
+   "t": "explosion2.wav",
+   "a": "IdkMrGarcia",
+   "id": "446624",
+   "d": 1.72,
+   "ko": 20
+  },
+  {
+   "f": "n07/621003.mp3",
+   "t": "Cannon explosion sound 4",
+   "a": "SamsterBirdies",
+   "id": "621003",
+   "d": 2.05,
+   "ko": 24
+  }
+ ],
+ "n08": [
+  {
+   "f": "n08/147876.mp3",
+   "t": "DepthBomb_01.aif",
+   "a": "ZeSoundResearchInc.",
+   "id": "147876",
+   "d": 4.61,
+   "ko": 54
+  },
+  {
+   "f": "n08/621003.mp3",
+   "t": "Cannon explosion sound 4",
+   "a": "SamsterBirdies",
+   "id": "621003",
+   "d": 2.05,
+   "ko": 24
+  },
+  {
+   "f": "n08/563010.mp3",
+   "t": "Explosion.mp3",
+   "a": "florianreichelt",
+   "id": "563010",
+   "d": 4.75,
+   "ko": 56
+  },
+  {
+   "f": "n08/719426.mp3",
+   "t": "Missile or bomb, incoming whoosh and explosion",
+   "a": "zapsplat.com",
+   "id": "719426",
+   "d": 6.63,
+   "ko": 78
+  }
+ ],
+ "n09": [
+  {
+   "f": "n09/446625.mp3",
+   "t": "explosion.wav",
+   "a": "IdkMrGarcia",
+   "id": "446625",
+   "d": 2.73,
+   "ko": 32
+  },
+  {
+   "f": "n09/587887.mp3",
+   "t": "Explosion in a can",
+   "a": "SamsterBirdies",
+   "id": "587887",
+   "d": 2.46,
+   "ko": 29
+  },
+  {
+   "f": "n09/350604.mp3",
+   "t": "2Ship_Hit_Shields.wav",
+   "a": "Lambich",
+   "id": "350604",
+   "d": 3.95,
+   "ko": 47
+  },
+  {
+   "f": "n09/186949.mp3",
+   "t": "cannon_boom9.wav",
+   "a": "ReadeOnly",
+   "id": "186949",
+   "d": 3.88,
+   "ko": 46
+  }
+ ],
+ "n10": [
+  {
+   "f": "n10/877853.mp3",
+   "t": "nuclear explosion (acapella)",
+   "a": "ezerito",
+   "id": "877853",
+   "d": 4.23,
+   "ko": 50
+  },
+  {
+   "f": "n10/366088.mp3",
+   "t": "Huge Explosion Part 2 - Impact",
+   "a": "bevibeldesign",
+   "id": "366088",
+   "d": 8.07,
+   "ko": 95
+  },
+  {
+   "f": "n10/568877.mp3",
+   "t": "Self Destruct/Alpha-11 Warhead Explosion",
+   "a": "FusionWolf3740",
+   "id": "568877",
+   "d": 5.03,
+   "ko": 59
+  },
+  {
+   "f": "n10/741173.mp3",
+   "t": "Big Explosion",
+   "a": "qubodup",
+   "id": "741173",
+   "d": 8.72,
+   "ko": 102
+  }
+ ],
+ "i1": [
+  {
+   "f": "i1/523204.mp3",
+   "t": "Magic Spell 09.wav",
+   "a": "LilMati",
+   "id": "523204",
+   "d": 1.31,
+   "ko": 16
+  },
+  {
+   "f": "i1/659596.mp3",
+   "t": "Magic Spell 07, Remastered 02.wav",
+   "a": "LilMati",
+   "id": "659596",
+   "d": 1.45,
+   "ko": 17
+  },
+  {
+   "f": "i1/515731.mp3",
+   "t": "Magic Spell 08.wav",
+   "a": "LilMati",
+   "id": "515731",
+   "d": 2.74,
+   "ko": 32
+  }
+ ],
+ "i2": [
+  {
+   "f": "i2/843330.mp3",
+   "t": "Power_Up",
+   "a": "gulfstreamav",
+   "id": "843330",
+   "d": 2.63,
+   "ko": 31
+  },
+  {
+   "f": "i2/878599.mp3",
+   "t": "Power Up Charge",
+   "a": "Qvantor",
+   "id": "878599",
+   "d": 1.49,
+   "ko": 18
+  }
+ ],
+ "i3": [
+  {
+   "f": "i3/843330.mp3",
+   "t": "Power_Up",
+   "a": "gulfstreamav",
+   "id": "843330",
+   "d": 2.63,
+   "ko": 31
+  },
+  {
+   "f": "i3/478343.mp3",
+   "t": "Bouncing Power Up 1_4",
+   "a": "Joao_Janz",
+   "id": "478343",
+   "d": 0.42,
+   "ko": 5
+  }
+ ],
+ "i4": [
+  {
+   "f": "i4/144129.mp3",
+   "t": "charging machine.wav",
+   "a": "EvelX",
+   "id": "144129",
+   "d": 5.0,
+   "ko": 59
+  },
+  {
+   "f": "i4/581433.mp3",
+   "t": "Heavy Charging Effect",
+   "a": "Milky0519",
+   "id": "581433",
+   "d": 2.64,
+   "ko": 31
+  },
+  {
+   "f": "i4/878599.mp3",
+   "t": "Power Up Charge",
+   "a": "Qvantor",
+   "id": "878599",
+   "d": 1.49,
+   "ko": 18
+  }
+ ],
+ "i5": [
+  {
+   "f": "i5/500913.mp3",
+   "t": "Spell charge spin down",
+   "a": "Bertsz",
+   "id": "500913",
+   "d": 3.43,
+   "ko": 41
+  },
+  {
+   "f": "i5/519415.mp3",
+   "t": "Magical focus energy",
+   "a": "Iridiuss",
+   "id": "519415",
+   "d": 4.55,
+   "ko": 54
+  }
+ ],
+ "p1": [
+  {
+   "f": "p1/219836.mp3",
+   "t": "Cymbal Swell 3.wav",
+   "a": "rubberduckie",
+   "id": "219836",
+   "d": 5.45,
+   "ko": 64
+  },
+  {
+   "f": "p1/344886.mp3",
+   "t": "soneproject__rise-crashandreverse.wav",
+   "a": "escortmarius",
+   "id": "344886",
+   "d": 6.1,
+   "ko": 72
+  },
+  {
+   "f": "p1/334525.mp3",
+   "t": "rise5.wav",
+   "a": "soneproject",
+   "id": "334525",
+   "d": 7.99,
+   "ko": 94
+  },
+  {
+   "f": "p1/877966.mp3",
+   "t": "Reverse Swell 2.5s",
+   "a": "Qvantor",
+   "id": "877966",
+   "d": 1.64,
+   "ko": 19
+  }
+ ],
+ "p2": [
+  {
+   "f": "p2/880769.mp3",
+   "t": "Magic Shimmer Swell",
+   "a": "Qvantor",
+   "id": "880769",
+   "d": 3.99,
+   "ko": 47
+  },
+  {
+   "f": "p2/558155.mp3",
+   "t": "Magical Glowing",
+   "a": "pgameart",
+   "id": "558155",
+   "d": 3.6,
+   "ko": 42
+  },
+  {
+   "f": "p2/351408.mp3",
+   "t": "GLEAM-GLOW-SFX-CHIME.wav",
+   "a": "newagesoup",
+   "id": "351408",
+   "d": 2.0,
+   "ko": 24
+  }
+ ],
+ "p3": [
+  {
+   "f": "p3/148048.mp3",
+   "t": "Fairy FlyBy 1.aif",
+   "a": "timgormly",
+   "id": "148048",
+   "d": 1.57,
+   "ko": 19
+  },
+  {
+   "f": "p3/148047.mp3",
+   "t": "Fairy FlyBy 2.aif",
+   "a": "timgormly",
+   "id": "148047",
+   "d": 2.35,
+   "ko": 28
+  },
+  {
+   "f": "p3/880770.mp3",
+   "t": "Cartoon Wink Sparkle",
+   "a": "Qvantor",
+   "id": "880770",
+   "d": 0.71,
+   "ko": 9
+  },
+  {
+   "f": "p3/878614.mp3",
+   "t": "Gem Sparkle",
+   "a": "Qvantor",
+   "id": "878614",
+   "d": 1.49,
+   "ko": 18
+  }
+ ],
+ "p4": [
+  {
+   "f": "p4/715784.mp3",
+   "t": "Magic Whoosh",
+   "a": "DustyWind",
+   "id": "715784",
+   "d": 0.87,
+   "ko": 11
+  },
+  {
+   "f": "p4/876167.mp3",
+   "t": "Soft Magic Spell Cast Whoosh (Fantasy RPG)",
+   "a": "Assetsmith",
+   "id": "876167",
+   "d": 1.15,
+   "ko": 14
+  },
+  {
+   "f": "p4/877983.mp3",
+   "t": "Whoosh Swirl Spinning",
+   "a": "Qvantor",
+   "id": "877983",
+   "d": 2.09,
+   "ko": 25
+  },
+  {
+   "f": "p4/880777.mp3",
+   "t": "Magic Vortex Swirl",
+   "a": "Qvantor",
+   "id": "880777",
+   "d": 2.02,
+   "ko": 24
+  }
+ ],
+ "p5": [
+  {
+   "f": "p5/423301.mp3",
+   "t": "VisceralBulletImpacts.wav",
+   "a": "u1769092",
+   "id": "423301",
+   "d": 2.45,
+   "ko": 29
+  },
+  {
+   "f": "p5/685909.mp3",
+   "t": "Pow1.wav",
+   "a": "elliottdj",
+   "id": "685909",
+   "d": 3.11,
+   "ko": 37
+  },
+  {
+   "f": "p5/337166.mp3",
+   "t": "beefy-gunshot",
+   "a": "newagesoup",
+   "id": "337166",
+   "d": 1.88,
+   "ko": 22
+  }
+ ],
+ "p6": [],
+ "p7": [
+  {
+   "f": "p7/788610.mp3",
+   "t": "Sand and Stone Slash",
+   "a": "el_boss",
+   "id": "788610",
+   "d": 0.62,
+   "ko": 8
+  }
+ ],
+ "p8": [
+  {
+   "f": "p8/171255.mp3",
+   "t": "Sliding Trailer Woosh",
+   "a": "qubodup",
+   "id": "171255",
+   "d": 1.52,
+   "ko": 18
+  },
+  {
+   "f": "p8/714257.mp3",
+   "t": "Puff of Smoke",
+   "a": "qubodup",
+   "id": "714257",
+   "d": 0.44,
+   "ko": 5
+  },
+  {
+   "f": "p8/880778.mp3",
+   "t": "Magic Vanish Disappear",
+   "a": "Qvantor",
+   "id": "880778",
+   "d": 1.87,
+   "ko": 22
+  }
+ ]
+}

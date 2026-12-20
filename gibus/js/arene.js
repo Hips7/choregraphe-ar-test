@@ -9,6 +9,7 @@ import { makeAttaque, DIST, TRAVEL, SAL, H_FIRST, H_LAST, setRafale } from './at
 import { makePlanche } from './planche.js';
 import { makeCarte } from './carte.js';
 import { STYLES, styleDe } from './styles.js';
+import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
 import { makeBus, makeGroup, charge as sonCharge, fire as sonFire, impact as sonImpact, reveal as sonReveal } from './son.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,8 +25,9 @@ const T_INTRO = 1.2, T_CLIP = 5, T_CHARGE = 0.9;      // T_CLIP : durée du gest
 const REPLAY_SPEED = 1.2, T_REPLAY = T_CLIP / REPLAY_SPEED;   // le geste est rejoué 20 % plus vite : T_REPLAY = sa durée à l'écran
 setRafale(styleDe(new URLSearchParams(location.search).get('style')).rafale);   // chaque pouvoir a sa rafale (avant les minutages qui en dépendent)
 const T_IMPACT = T_INTRO + T_REPLAY + T_CHARGE;     // 7,1 s : le rayon part
-const T_HIT = T_IMPACT + H_FIRST;                     // la boule frappe l'adversaire
-const T_FLIP = T_IMPACT + H_LAST + 0.9, T_COUNT = 1.3;
+let T_HIT = T_IMPACT + H_FIRST;                     // la boule frappe l'adversaire
+let T_FLIP = T_IMPACT + H_LAST + 0.9;
+const T_COUNT = 1.3;   // T_HIT et T_FLIP sont recalculés dès qu'on connaît le nombre de mouvements
 
 const params = new URLSearchParams(location.search);
 const LOCAL = ['localhost', '127.0.0.1'].includes(location.hostname);      // les réglages de test n'existent qu'en local : en ligne, la rareté ne se choisit pas
@@ -57,8 +59,11 @@ async function boot() {
   A.power = power;
   { const bk = document.getElementById('back'); if (bk && params.get('v')) bk.href = 'index.html?v=' + encodeURIComponent(params.get('v')); }   // « Retour » garde le numéro de version
   const ST = styleDe(params.get('style')); A.style = ST;                    // le style du pouvoir (carte + effets), ?style=<id>
-  const rc = new THREE.Color(ST.couleur ?? power.rarity.color);
-  document.documentElement.style.setProperty('--rc', '#' + rc.getHexString());
+  // la force de la carte (0-600 points) donne le niveau 1-10 : couleur (bleu → rouge sang), son d'impact, et le nombre de mouvements donne le nombre de coups
+  const NIV = niveauDe(power.power); A.niveau = NIV;
+  { const n = power.moves >= 0.5 ? Math.max(1, Math.min(12, Math.round(power.moves))) : 0; setRafale(ST.rafale, n); T_HIT = T_IMPACT + H_FIRST; T_FLIP = T_IMPACT + H_LAST + 0.9; A.coups = SAL.length; }
+  const rc = new THREE.Color(COULEURS_NIVEAU[NIV - 1]);
+  document.documentElement.style.setProperty('--rc', '#' + new THREE.Color(ST.couleur ?? power.rarity.color).getHexString());   // la carte garde la couleur de sa rareté ; les effets prennent celle du niveau
   const inten = power.rarity.intensity;
 
   // ----- moteur -----
@@ -176,7 +181,7 @@ async function boot() {
     cercle: c.cercle ?? 0, cercleY: c.cercleY ?? 0.5, anchorY: c.sol ? 0.04 : 0.5, depthTest: !c.devant });   // devant : toujours visible, jamais caché par le corps
   const pl = { dome: mkP(ST.dome), tir: mkP(ST.tir) }, imp = ST.impact.map(mkP);   // dôme derrière la carte, tir, couches de l'impact
   imp.forEach((p, i) => { pl['impact' + i] = p; });
-const PAL = (ST.couleurs || [ST.couleur ?? power.rarity.color]).map((h) => new THREE.Color(h));
+const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   // les coups alternent entre la couleur du niveau et sa version claire
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl; pl.dome.mesh.renderOrder = -3;   // dessinées avant la carte : elles restent derrière elle
   const imgEsprit = params.get('esprit') || new URL('./fx/' + ST.image, location.href).href;   // ?esprit=<adresse> pour essayer une autre illustration
   const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: ST.nom || A.power.name, hauteur: 1.65 }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
@@ -259,7 +264,20 @@ const PAL = (ST.couleurs || [ST.couleur ?? power.rarity.color]).map((h) => new T
   }
 
   // ----- son : tout est programmé d'avance sur l'horloge audio (précis), voir son.js -----
-  let ac = null, bus = null, showG = null;
+  let ac = null, bus = null, showG = null, sons = null;
+  // les sons d'échantillons du niveau de ce pouvoir sont chargés dès l'ouverture de la page (pas de son avant le geste de l'utilisateur : le contexte audio reste suspendu)
+  try { ac = new (window.AudioContext || window.webkitAudioContext)(); sons = makeSons(ac); sons.prepare(NIV); } catch (e) { sons = null; }
+  // instants (secondes de geste) où la main va le plus vite : un souffle de magie sur chacun
+  function gestesFort() {
+    const out = [], F = clip.fps, v = [];
+    for (let i = 1; i < clip.n; i++) { let s = 0; for (const k of [15, 16]) for (let c = 0; c < 3; c++) s += Math.abs(clip.data[i * 99 + k * 3 + c] - clip.data[(i - 1) * 99 + k * 3 + c]); v.push(s * F); }
+    const sm = v.map((_, i) => (v[i - 1] ?? v[i]) * 0.25 + v[i] * 0.5 + (v[i + 1] ?? v[i]) * 0.25), mx = Math.max(...sm, 1e-6);
+    const pics = [];
+    for (let i = 1; i < sm.length - 1; i++) if (sm[i] > sm[i - 1] && sm[i] >= sm[i + 1] && sm[i] > 0.3 * mx) pics.push({ t: (i + 1) / F, f: sm[i] / mx });
+    pics.sort((a, b) => b.f - a.f); const gardes = [];
+    for (const p of pics) if (gardes.every((q) => Math.abs(q.t - p.t) > 0.35)) gardes.push(p);
+    return gardes.slice(0, 12).sort((a, b) => a.t - b.t);
+  }
   const applyMute = () => { if (bus) bus.master.gain.value = A.muted ? 0 : 0.85; };
   function audioStart() {
     try {
@@ -268,7 +286,23 @@ const PAL = (ST.couleurs || [ST.couleur ?? power.rarity.color]).map((h) => new T
       bus = bus || makeBus(ac); applyMute();
       const t = ac.currentTime + 0.03, D = T_IMPACT / speed;
       showG = makeGroup(bus, 0.55);
-      sonCharge(bus, showG, t, inten, D); sonImpact(bus, showG, t + T_HIT / speed, inten); SAL.slice(1).forEach((s, k, all) => sonImpact(bus, showG, t + (T_IMPACT + s.H) / speed, inten * (k === all.length - 1 ? 1.5 : 0.55))); sonReveal(bus, showG, t + T_FLIP / speed, inten, T_COUNT / speed);
+      // x = secondes de jeu depuis l'appui ; l'arrêt sur image (110 ms) décale tout ce qui suit le 1er choc : le son est décalé pareil, donc pile sur l'image
+      const at = (x) => t + x / speed + (x > T_HIT ? STOP_MS / 1000 : 0);
+      sonCharge(bus, showG, t, inten, D);
+      const ok = sons && sons.pret;
+      const lourd = 'n' + String(NIV).padStart(2, '0'), moyen = 'n' + String(Math.max(1, NIV - 1)).padStart(2, '0'), leger = 'n' + String(Math.max(1, NIV - 2)).padStart(2, '0');
+      // incantation : une montée de cymbale qui s'étire pour finir EXACTEMENT au tir, + un souffle de magie sur chaque geste fort
+      const swell = ok && sons.tire('p1');
+      if (swell) { const fen = T_IMPACT - T_INTRO - 0.05, rate = Math.max(0.5, Math.min(2, swell.duration / fen)), d = swell.duration / rate; sons.joue(bus, showG, at(T_IMPACT - d), swell, { gain: 0.8, rate }); }
+      if (ok) gestesFort().forEach((g, i) => { const b = sons.tire('p4'); if (b) sons.joue(bus, showG, at(T_INTRO + g.t / REPLAY_SPEED - 0.05), b, { gain: 0.35 + 0.4 * g.f, rate: 0.9 + 0.2 * ((i * 7) % 5) / 4 }); });
+      // les coups : chaque choc de la rafale a son bruit, calé sur l'image du choc ; le dernier est le gros (niveau de la carte)
+      SAL.forEach((s, k) => {
+        const dernier = k === SAL.length - 1, x = T_IMPACT + s.H;
+        const b = ok && sons.tire(dernier ? lourd : leger);
+        if (b) { sons.joue(bus, showG, at(x), b, { gain: dernier ? 1 : 0.75, rate: 0.96 + 0.08 * ((k * 5) % 3) / 2, coupe: dernier ? 0 : Math.max(0.45, (SAL[k + 1].H - s.H) * 2.2) }); if (dernier && NIV >= 6) sons.joue(bus, showG, at(x), sons.tire(moyen), { gain: 0.6 }); }
+        else sonImpact(bus, showG, at(x), inten * (dernier ? 1.5 : 0.55));
+      });
+      sonReveal(bus, showG, at(T_FLIP), inten, T_COUNT / speed);
     } catch (e) { /* le son est un bonus */ }
   }
   function audioSkip() {                 // « Passer » : on coupe la montée et on joue le choc tout de suite
