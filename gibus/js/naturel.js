@@ -22,6 +22,16 @@ const median = (v) => { const s = [...v].sort((a, b) => a - b); return s[s.lengt
 // Rodrigues : tourne v autour de l'axe unitaire ax de l'angle ang
 const rot = (v, ax, ang) => { const c = Math.cos(ang), s = Math.sin(ang); return add(add(mul(v, c), mul(cross(ax, v), s)), mul(ax, dot(ax, v) * (1 - c))); };
 
+// Deux os (L1, L2) entre une racine et une cible : le bout reste sur la cible (s'il est à portée), le milieu (coude / genou) se plie du côté du « pôle » mesuré
+function ik2(racine, cible, L1, L2, milieu0) {
+  const v = sub(cible, racine); let d = len(v); const u = nrm(v);
+  const dmax = (L1 + L2) * 0.999, dmin = Math.abs(L1 - L2) + 1e-3; d = Math.max(dmin, Math.min(dmax, d));
+  const a = (L1 * L1 - L2 * L2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, L1 * L1 - a * a));
+  let pole = sub(milieu0, racine); pole = sub(pole, mul(u, dot(pole, u)));
+  if (len(pole) < 1e-4) pole = [0, 0, 1]; pole = nrm(pole);
+  return { milieu: add(racine, add(mul(u, a), mul(pole, h))), bout: add(racine, mul(u, d)) };
+}
+
 // 1. de 15 à 30 images/s : courbe de Catmull-Rom (passe par les points mesurés, sans les « escaliers » ni les coins)
 export function suréchantillonner(clip, fps = FPS_SORTIE) {
   const { n, data } = clip, m = Math.round((n - 1) * fps / clip.fps) + 1, out = new Float32Array(m * STRIDE);
@@ -80,20 +90,18 @@ export function rigidifier(clip, L = longueurs(clip), maxMain = MAX_MAIN_DEG) {
     for (const k of [0, 7, 8, 1, 2, 3, 4, 5, 6, 9, 10]) place(k, add(get(data, f, k), dS));       // la tête suit les épaules
     ARMS.forEach((A, i) => {
       const sh = get(out, f, A.sh), el0 = get(data, f, A.el), wr0 = get(data, f, A.wr);
-      const el = add(sh, mul(nrm(sub(el0, get(data, f, A.sh))), L['bras' + i]));
-      const wr = add(el, mul(nrm(sub(wr0, el0)), L['avbras' + i]));
+      const { milieu: el, bout: wr } = ik2(sh, wr0, L['bras' + i], L['avbras' + i], el0);   // la main reste où tu l'as mise ; seul le coude s'adapte
       place(A.el, el); place(A.wr, wr);
-      // main : même forme qu'à la mesure, posée sur le poignet corrigé ; pliée de 50° au plus par rapport à l'avant-bras
+      // main : même forme qu'à la mesure, posée sur le poignet ; pliée de 50° au plus par rapport à l'avant-bras
       const fa = nrm(sub(wr, el)), offs = A.hand.map((k) => sub(get(data, f, k), wr0));
       const hm = nrm(mid(offs[0], offs[1]));
-      let ang = Math.acos(Math.max(-1, Math.min(1, dot(hm, fa)))), turn = 0, ax = [0, 1, 0];
-      if (ang > maxRad) { ax = nrm(cross(hm, fa)); turn = ang - maxRad; if (len(cross(hm, fa)) < 1e-9) turn = 0; }
+      const ang = Math.acos(Math.max(-1, Math.min(1, dot(hm, fa)))), cr = cross(hm, fa);
+      const turn = ang > maxRad && len(cr) > 1e-9 ? ang - maxRad : 0, ax = turn ? nrm(cr) : [0, 1, 0];
       A.hand.forEach((k, j) => place(k, add(wr, turn ? rot(offs[j], ax, turn) : offs[j])));
     });
-    LEGS.forEach((A, i) => {
+    LEGS.forEach((A, i) => {   // les pieds restent posés où ils sont : seul le genou s'adapte
       const hp = get(out, f, A.hp), kn0 = get(data, f, A.kn), an0 = get(data, f, A.an);
-      const kn = add(hp, mul(nrm(sub(kn0, get(data, f, A.hp))), L['cuisse' + i]));
-      const an = add(kn, mul(nrm(sub(an0, kn0)), L['jambe' + i])), dA = sub(an, an0);
+      const { milieu: kn, bout: an } = ik2(hp, an0, L['cuisse' + i], L['jambe' + i], kn0), dA = sub(an, an0);
       place(A.kn, kn); place(A.an, an); for (const k of A.foot) place(k, add(get(data, f, k), dA));
     });
     // pieds au sol (comme à la création du geste)
@@ -104,6 +112,28 @@ export function rigidifier(clip, L = longueurs(clip), maxMain = MAX_MAIN_DEG) {
 }
 
 // tout : 30 images/s → lissage → squelette rigide
+// Couche 2 : enchaînement. Dans un vrai geste, le corps part avant la main : bassin, puis buste, puis coude, puis main (chaque articulation atteint
+// sa vitesse maximale un peu après la précédente ; voir l'étude de 2024 sur la chaîne cinétique). Les mains sont déjà justes : on avance donc un peu
+// le bassin, les jambes, les épaules et les coudes dans le temps. Les poignets, eux, ne bougent pas (rigidifier les garde à leur place).
+export const AVANCES = { bassin: 0.09, epaules: 0.06, coudes: 0.03 };   // secondes
+export function avancer(clip, av = AVANCES) {
+  const { n, fps, data } = clip, out = Float32Array.from(data), lead = new Array(NL).fill(0);
+  for (const k of [23, 24, 25, 26, 27, 28, 29, 30, 31, 32]) lead[k] = av.bassin;
+  for (const k of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) lead[k] = av.epaules;
+  lead[13] = lead[14] = av.coudes;
+  for (let k = 0; k < NL; k++) if (lead[k]) for (let f = 0; f < n; f++) {
+    const t = Math.min(n - 1, f + lead[k] * fps), i = Math.floor(t), j = Math.min(n - 1, i + 1), u = t - i;
+    for (let c = 0; c < 3; c++) out[f * STRIDE + k * 3 + c] = data[i * STRIDE + k * 3 + c] * (1 - u) + data[j * STRIDE + k * 3 + c] * u;
+  }
+  // les pieds ne glissent pas : ils restent à leur place mesurée (seul le bassin avance)
+  for (const k of [27, 28, 29, 30, 31, 32]) for (let f = 0; f < n; f++) for (let c = 0; c < 3; c++) out[f * STRIDE + k * 3 + c] = data[f * STRIDE + k * 3 + c];
+  return { n, fps, data: out };
+}
+export function rendreNaturelEnchaine(clip, opts = {}, av = AVANCES) {
+  const L = longueurs(clip), lisse = lisser(suréchantillonner(clip), opts), base = rigidifier(lisse, L);
+  const dec = avancer(lisse, av); for (let f = 0; f < dec.n; f++) for (const k of [15, 16, 17, 18, 19, 20, 21, 22]) for (let c = 0; c < 3; c++) dec.data[f * STRIDE + k * 3 + c] = lisse.data[f * STRIDE + k * 3 + c];   // poignets et mains : inchangés
+  return { sans: base, avec: rigidifier(dec, L) };
+}
 export function rendreNaturel(clip, opts = {}) { return rigidifier(lisser(suréchantillonner(clip), opts), longueurs(clip)); }
 
 // ---------- mesures (pour comparer avant / après) ----------
