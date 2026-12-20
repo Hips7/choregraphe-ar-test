@@ -23,6 +23,7 @@ const S = {
   clip: null, gestes: [], numero: 1, hint: '', hintErr: false, review: null, avatar: null, avatarErr: null, deciding: false,
 };
 window.__ge = S;
+S.avatarPour = (c) => avatarPour(c);   // pour les tests
 const gate = new FrameGate();
 const decider = new ArmsDecider();
 
@@ -109,6 +110,7 @@ async function chargerAvatar() {
 function avatarPour(clip) {
   if (!vrm) return null;
   if (S.avatar) scene.remove(S.avatar.group);
+  vrm.scene.removeFromParent(); vrm.humanoid.resetNormalizedPose();   // retour au repos : makeAvatar lit la pose de repos, sinon il prend la pose du geste précédent pour « normale »
   S.avatar = makeAvatar(vrm, clip); scene.add(S.avatar.group); return S.avatar;
 }
 const tmp = new Float32Array(99);
@@ -151,7 +153,7 @@ function fin(now) {
   if (inFrameRatio(frames) < MIN_VU) return echec('Je ne t\'ai pas assez vu en entier. On refait.');
   const clip = buildClip(frames.filter((f) => f.w));
   if (!clip) return echec('Je n\'ai pas bien vu ton corps. On refait.');
-  S.clip = clip; revoir();
+  S.clip = clip; S.stats = { images: frames.length, avecMonde: frames.filter((f) => f.w).length, vues: Math.round(100 * inFrameRatio(frames)), cam: S.src.size, miroir: !!S.src.mirror, ua: navigator.userAgent.slice(0, 80) }; revoir();
 }
 
 function revoir() {
@@ -171,6 +173,15 @@ function valider() {
 function refaire() {
   buzz([80, 60, 80]); flash('On refait', 'bad', 900); say('On refait.');
   S.phase = 'transit'; ui(); S.clip = null; setHint(''); setTimeout(placer, 700);
+}
+
+// ---------- diagnostic : le geste en cours (même raté) + quelques mesures, à coller dans le chat ----------
+async function copierDiag() {
+  if (!S.clip) return;
+  const t = encodeGeste(S.clip, 'DIAG') + '\nSTATS|' + JSON.stringify(S.stats || {});
+  let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch (e) { /* repli */ }
+  if (!ok) { $('out').value = t; $('panelInfo').textContent = 'Copie refusée : sélectionne tout le texte, copie, colle dans le chat.'; S.panelFrom = 'review'; $('panel').style.display = 'flex'; }
+  setHint(ok ? '✓ Copié : colle-le dans le chat' : 'Copie refusée'); flash(ok ? '✓ Copié' : 'Copie refusée', ok ? 'ok' : 'bad', 700);
 }
 
 // ---------- envoi ----------
@@ -208,6 +219,7 @@ function ui() {
   else if (p === 'wait-avatar') { setMsg('Un instant…', S.avatarErr || 'Je charge l\'avatar (une seule fois).'); setHint(''); }
   else if (p === 'review') {
     setMsg(''); setHint('2 bras levés 1,5 s = VALIDER · 1 bras levé = REFAIRE');
+    A.append(btn('Copier pour Claude', 'ghost', copierDiag));
     A.append(btn('Refaire', 'no', () => { if (!S.deciding) { S.deciding = true; refaire(); } }), btn('Valider ✓', 'ok', () => { if (!S.deciding) { S.deciding = true; valider(); } }));
   }
   head();

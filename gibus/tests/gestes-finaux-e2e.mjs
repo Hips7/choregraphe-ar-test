@@ -19,7 +19,13 @@ const shot = (n) => page.screenshot({ path: path.join(OUT, n + '.png') });
 let failed = 0;
 const step = async (name, fn) => { try { await fn(); console.log('✔', name); } catch (e) { failed++; console.log('✖', name, '\n   ', e.message); await shot('echec-' + name.slice(0, 12).replace(/\W/g, '')); } };
 
-await page.goto(BASE + '?sim=wave,jacks,wave,combo');
+const MESURE = async (page) => page.evaluate(async () => {            // hauteur de la tête et des mains de l'avatar sur une image fixe du geste en cours
+  const THREE = await import('three'), S = window.__ge, vrm = S.avatar.vrm; const c = S.clip; S.avatarPour(c);
+  const f = c.data.slice(40 * 99, 41 * 99); for (let k = 0; k < 6; k++) S.avatar.update(f, 0.05); S.avatar.group.updateMatrixWorld(true);
+  return ['head', 'leftHand', 'rightHand'].map((n) => vrm.humanoid.getNormalizedBoneNode(n).getWorldPosition(new THREE.Vector3()).y);
+});
+let mesure1 = null;
+await page.goto(BASE + (BASE.includes('?') ? '&' : '?') + 'sim=wave,jacks,wave,combo');
 await shot('01-accueil');
 await step('démarrage : placement vert puis compte à rebours puis prise', async () => {
   await page.getByRole('button', { name: 'Démarrer la caméra' }).click();
@@ -29,6 +35,7 @@ await step('démarrage : placement vert puis compte à rebours puis prise', asyn
 });
 await step('rejeu : avatar affiché, bras baissés = rien ne se décide', async () => {
   await wait("S.phase==='review'", 20000); await page.waitForTimeout(1500); await shot('05-rejeu');
+  mesure1 = await MESURE(page); await page.evaluate(() => { window.__clip1 = window.__ge.clip; });
   assert.equal(await page.evaluate(() => window.__ge.gestes.length), 0);
   const px = await page.evaluate(() => { const c = document.getElementById('gl'); return c.width > 0 && c.style.display !== 'none'; }); assert.ok(px);
 });
@@ -50,6 +57,8 @@ await step('1 bras levé = refaire (rien n\'est gardé)', async () => {
 });
 await step('3e prise : validée avec les boutons tactiles', async () => {
   await wait("S.phase==='review'", 40000); await page.waitForTimeout(700);
+  await page.evaluate(() => { window.__ge.clip = window.__clip1; });          // même geste qu'au 1er rejeu : l'avatar doit avoir exactement la même pose
+  const m3 = await MESURE(page); mesure1.forEach((v, i) => assert.ok(Math.abs(v - m3[i]) < 0.01, `pose différente au 3e rejeu (${mesure1} / ${m3})`));
   await page.getByRole('button', { name: /Valider/ }).click();
   await wait('S.gestes.length===2', 5000); await wait("S.phase==='place'", 8000);
 });
