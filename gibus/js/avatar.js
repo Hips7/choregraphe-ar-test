@@ -83,7 +83,7 @@ export function makeAvatar(vrm, clip, opts = {}) {
     return true;
   }
 
-  function update(p, dt) {
+  function update(p, dt, libre = false) {   // libre : pas de recalage « pied le plus bas au sol » (chute, corps allongé)
     alpha = 1 - Math.exp(-Math.max(dt, 1 / 120) * 45); // lissage supplémentaire (~22 ms : moins mou qu'avant, 35 ms)
     tVie += Math.min(dt, 0.1);
     for (let i = 0; i < NL; i++) { L[i].set(p[i * 3], p[i * 3 + 1], p[i * 3 + 2]); if (flip) { L[i].x = -L[i].x; L[i].z = -L[i].z; } }
@@ -145,7 +145,7 @@ export function makeAvatar(vrm, clip, opts = {}) {
     node.hips.position.set(hipMid.x * k + vie * 0.012 * Math.sin(tVie * 1.3), Math.max(hipMid.y * k, 0.05), hipMid.z * k);
     // pieds au sol : la hauteur du bassin estimée par la caméra varie d'une image à l'autre (petits bonds parasites) ;
     // on recale le corps pour que le pied le plus bas touche toujours le sol, comme au repos
-    if (soles.length) {
+    if (soles.length && !libre) {
       vrm.scene.updateMatrixWorld(true);
       let lo = Infinity; for (const n of soles) { node[n].getWorldPosition(F); vrm.scene.worldToLocal(F); lo = Math.min(lo, F.y); }
       node.hips.position.y += restSole - lo;
