@@ -12,6 +12,7 @@ import { makeAttaque, DIST, SAL, H_FIRST, H_LAST, setRafale } from './attaque.js
 import { makePlanche } from './planche.js';
 import { makeCarte } from './carte.js';
 import { infoCarte } from './mots.js';
+import { role } from './echecs-mages.js';
 import { illustrer } from './illustration.js';
 import { STYLES, styleDe } from './styles.js';
 import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
@@ -247,8 +248,8 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
 
   // geste de « magicien » à la révélation : le combattant se tourne vers la caméra, une main présente la carte, l'autre fait un tour de passe-passe.
   // tr : secondes depuis la révélation. 0 à 0,5 : demi-tour et bras au repos ; 0,5 à 1,1 : le geste ; ensuite il tient la pose en bougeant à peine.
-  const rep0 = (carteJeu && carteJeu.repartition) || { tete: 40, ventre: 40, jambes: 20 }, defense = !!carteJeu && carteJeu.genre === 'defense';
-  const ZONES = [{ n: 'Tête', part: rep0.tete / 100, mult: defense ? 1 : 1.5 }, { n: 'Ventre', part: rep0.ventre / 100, mult: 1 }, { n: 'Jambes', part: rep0.jambes / 100, mult: defense ? 1 : 0.75 }];   // répartition de TEST (la règle : le joueur répartit 100 % par tranches de 10 %)
+  // ce que la carte donne sur le plateau d'échecs : sa pièce, sa vie, ses dégâts (part = longueur de la barre)
+  const RL = role(carteJeu || { id: 'essai', style: ST.id || 'tigre', genre: 'attaque', points: power.power }), LIGNES = [{ n: 'Ton mage', txt: RL.piece, part: 1 }, { n: 'Vie', v: RL.vie, part: RL.vie / 1500 }, { n: 'Dégâts', v: RL.degats, part: RL.degats / 510 }];
   const ez = (x) => { x = Math.min(1, Math.max(0, x)); return x * x * (3 - 2 * x); };
   function poseMagicien(tr, dt) {
     const L = (clip.n - 1) * 99; for (let m = 0; m < 99; m++) tmp[m] = clip.data[L + m];
@@ -270,13 +271,12 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
     }
     av.update(tmp, dt);
   }
-  // les chiffres par zone : dégâts = puissance × part × multiplicateur ; la barre est proportionnelle au maximum possible (tête à 60 %)
   const zEls = [...document.querySelectorAll('#zones .z')];
-  ZONES.forEach((z, i) => { z.dmg = Math.round(power.power * z.part * z.mult); zEls[i].querySelector('.zl').textContent = z.n; zEls[i].querySelector('.zm').textContent = '×' + String(z.mult).replace('.', ','); });
+  LIGNES.forEach((z, i) => { zEls[i].querySelector('.zl').textContent = z.n; });
   function showZones(p) {                    // p : 0..1 (apparition des lignes l'une après l'autre, puis les barres se remplissent)
     $('zones').hidden = p <= 0;
-    ZONES.forEach((z, i) => { const k = ez((p * 3 - i * 0.8) / 1.4), el = zEls[i]; el.style.opacity = String(Math.min(1, k * 2)); el.style.transform = `translateX(${(1 - k) * 36}px)`;
-      el.querySelector('.zb i').style.width = (100 * k * Math.min(1, z.dmg / (power.power * 0.6 || 1))) + '%'; el.querySelector('.zv').textContent = String(Math.round(z.dmg * k)); });
+    LIGNES.forEach((z, i) => { const k = ez((p * 3 - i * 0.8) / 1.4), el = zEls[i]; el.style.opacity = String(Math.min(1, k * 2)); el.style.transform = `translateX(${(1 - k) * 36}px)`;
+      el.querySelector('.zb i').style.width = (100 * k * Math.min(1, z.part)) + '%'; el.querySelector('.zv').textContent = z.txt || String(Math.round(z.v * k)); });
   }
 
   // ----- son : tout est programmé d'avance sur l'horloge audio (précis), voir son.js -----

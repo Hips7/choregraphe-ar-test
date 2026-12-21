@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#06070d">
 <link rel="icon" href="data:,">
 <title>Gibus – régler ma carte</title>
-<link rel="stylesheet" href="css/jeu.css?v=20261221-1733">
+<link rel="stylesheet" href="css/jeu.css?v=20261221-2213">
 </head>
 <body>
 <main>
@@ -19,86 +19,92 @@
   <div id="page" class="stack" hidden>
     <div class="apercu" id="apercu"></div>
     <section class="panel">
+      <h2>Le mot de ton pouvoir</h2>
+      <div><label for="nom" class="mut small">Il donne le nom, l'image, les effets, et la façon de bouger de ton mage</label><input type="text" id="nom" maxlength="28" autocomplete="off" spellcheck="false" placeholder="tigre, météore, horloge, miroir…"></div>
+      <p class="mut small" id="motInfo" role="status" style="margin:10px 0 0"></p>
+      <details style="margin-top:12px"><summary class="btn ghost small" style="display:flex">Des idées de mots</summary><div class="mots" id="mots"></div></details>
+    </section>
+    <section class="panel">
+      <h2>Ton mage sur le plateau</h2>
+      <div id="mage"></div>
+    </section>
+    <section class="panel">
       <h2>Ton geste</h2>
       <div class="row" id="geste"></div>
     </section>
     <section class="panel">
-      <h2>Type de carte</h2>
+      <h2>Attaquant ou défenseur</h2>
       <div class="choix" id="genre">
         <button class="btn att" data-genre="attaque" aria-pressed="true">Attaque</button>
-        <button class="btn def" data-genre="defense" aria-pressed="false">Défense</button>
-      </div>
-      <div class="choix" id="defense" hidden style="margin-top:10px">
-        <button class="btn def small" data-defense="parade" aria-pressed="true">Parade</button>
-        <button class="btn def small" data-defense="esquive" aria-pressed="false">Esquive</button>
+        <button class="btn def" data-genre="defense" aria-pressed="false">Défenseur</button>
       </div>
       <p class="mut small" id="genreAide" style="margin:12px 0 0"></p>
-    </section>
-    <section class="panel">
-      <h2>Répartition de la force</h2>
-      <div id="zones"></div>
-      <div class="reste" id="reste" role="status"></div>
-    </section>
-    <section class="panel">
-      <h2>Apparence</h2>
-      <div><label for="nom" class="mut small">Le mot de ton pouvoir : il donne le nom, l'image et les effets de la carte</label><input type="text" id="nom" maxlength="28" autocomplete="off" spellcheck="false" placeholder="tigre, météore, horloge, miroir…"></div>
-      <p class="mut small" id="motInfo" role="status" style="margin:10px 0 0"></p>
     </section>
     <div class="deckbar"><button class="btn go" id="figer">Figer ma carte</button><a class="btn ghost small" data-page="geste.html">Refaire mon geste</a><p class="mut small" style="margin:0;text-align:center">Une fois figée, la carte ne se modifie plus.</p></div>
   </div>
 </main>
 <script type="importmap">
 { "imports": {
-  "./js/app.js": "./js/app.js?v=20261221-1733",
-  "./js/arene.js": "./js/arene.js?v=20261221-1733",
-  "./js/attaque.js": "./js/attaque.js?v=20261221-1733",
-  "./js/avatar.js": "./js/avatar.js?v=20261221-1733",
-  "./js/captation-crop.js": "./js/captation-crop.js?v=20261221-1733",
-  "./js/captation-test.js": "./js/captation-test.js?v=20261221-1733",
-  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261221-1733",
-  "./js/carte.js": "./js/carte.js?v=20261221-1733",
-  "./js/clip.js": "./js/clip.js?v=20261221-1733",
-  "./js/collection.js": "./js/collection.js?v=20261221-1733",
-  "./js/combat-fx.js": "./js/combat-fx.js?v=20261221-1733",
-  "./js/combat.js": "./js/combat.js?v=20261221-1733",
-  "./js/combattant.js": "./js/combattant.js?v=20261221-1733",
-  "./js/creer.js": "./js/creer.js?v=20261221-1733",
-  "./js/deck.js": "./js/deck.js?v=20261221-1733",
-  "./js/duel-plan.js": "./js/duel-plan.js?v=20261221-1733",
-  "./js/effets.js": "./js/effets.js?v=20261221-1733",
-  "./js/esprit.js": "./js/esprit.js?v=20261221-1733",
-  "./js/frame.js": "./js/frame.js?v=20261221-1733",
-  "./js/fx-familles.js": "./js/fx-familles.js?v=20261221-1733",
-  "./js/gestes-base.js": "./js/gestes-base.js?v=20261221-1733",
-  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261221-1733",
-  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261221-1733",
-  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261221-1733",
-  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261221-1733",
-  "./js/illustration.js": "./js/illustration.js?v=20261221-1733",
-  "./js/jambes-deduites.js": "./js/jambes-deduites.js?v=20261221-1733",
-  "./js/jambes-test.js": "./js/jambes-test.js?v=20261221-1733",
-  "./js/jambes.js": "./js/jambes.js?v=20261221-1733",
-  "./js/jeu.js": "./js/jeu.js?v=20261221-1733",
-  "./js/menu-lien.js": "./js/menu-lien.js?v=20261221-1733",
-  "./js/menu.js": "./js/menu.js?v=20261221-1733",
-  "./js/mocap-test.js": "./js/mocap-test.js?v=20261221-1733",
-  "./js/mots.js": "./js/mots.js?v=20261221-1733",
-  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261221-1733",
-  "./js/naturel.js": "./js/naturel.js?v=20261221-1733",
-  "./js/planche.js": "./js/planche.js?v=20261221-1733",
-  "./js/pose.js": "./js/pose.js?v=20261221-1733",
-  "./js/pouvoir.js": "./js/pouvoir.js?v=20261221-1733",
-  "./js/profil.js": "./js/profil.js?v=20261221-1733",
-  "./js/regles.js": "./js/regles.js?v=20261221-1733",
-  "./js/similarity.js": "./js/similarity.js?v=20261221-1733",
-  "./js/son.js": "./js/son.js?v=20261221-1733",
-  "./js/sons.js": "./js/sons.js?v=20261221-1733",
-  "./js/store.js": "./js/store.js?v=20261221-1733",
-  "./js/styles.js": "./js/styles.js?v=20261221-1733",
-  "./js/ui.js": "./js/ui.js?v=20261221-1733",
-  "./js/voix.js": "./js/voix.js?v=20261221-1733"
+  "./js/app.js": "./js/app.js?v=20261221-2213",
+  "./js/arene.js": "./js/arene.js?v=20261221-2213",
+  "./js/attaque.js": "./js/attaque.js?v=20261221-2213",
+  "./js/avatar.js": "./js/avatar.js?v=20261221-2213",
+  "./js/captation-crop.js": "./js/captation-crop.js?v=20261221-2213",
+  "./js/captation-test.js": "./js/captation-test.js?v=20261221-2213",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261221-2213",
+  "./js/carte.js": "./js/carte.js?v=20261221-2213",
+  "./js/clip.js": "./js/clip.js?v=20261221-2213",
+  "./js/collection.js": "./js/collection.js?v=20261221-2213",
+  "./js/combat-fx.js": "./js/combat-fx.js?v=20261221-2213",
+  "./js/combat.js": "./js/combat.js?v=20261221-2213",
+  "./js/combattant.js": "./js/combattant.js?v=20261221-2213",
+  "./js/coup-fatal.js": "./js/coup-fatal.js?v=20261221-2213",
+  "./js/creer.js": "./js/creer.js?v=20261221-2213",
+  "./js/deck.js": "./js/deck.js?v=20261221-2213",
+  "./js/duel-plan.js": "./js/duel-plan.js?v=20261221-2213",
+  "./js/echecs-fx.js": "./js/echecs-fx.js?v=20261221-2213",
+  "./js/echecs-ia.js": "./js/echecs-ia.js?v=20261221-2213",
+  "./js/echecs-mages.js": "./js/echecs-mages.js?v=20261221-2213",
+  "./js/echecs-plateau.js": "./js/echecs-plateau.js?v=20261221-2213",
+  "./js/echecs-regles.js": "./js/echecs-regles.js?v=20261221-2213",
+  "./js/echecs-rivaux.js": "./js/echecs-rivaux.js?v=20261221-2213",
+  "./js/echecs-video.js": "./js/echecs-video.js?v=20261221-2213",
+  "./js/echecs.js": "./js/echecs.js?v=20261221-2213",
+  "./js/effets.js": "./js/effets.js?v=20261221-2213",
+  "./js/equipe.js": "./js/equipe.js?v=20261221-2213",
+  "./js/esprit.js": "./js/esprit.js?v=20261221-2213",
+  "./js/frame.js": "./js/frame.js?v=20261221-2213",
+  "./js/fx-familles.js": "./js/fx-familles.js?v=20261221-2213",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261221-2213",
+  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261221-2213",
+  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261221-2213",
+  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261221-2213",
+  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261221-2213",
+  "./js/illustration.js": "./js/illustration.js?v=20261221-2213",
+  "./js/jambes-deduites.js": "./js/jambes-deduites.js?v=20261221-2213",
+  "./js/jambes-test.js": "./js/jambes-test.js?v=20261221-2213",
+  "./js/jambes.js": "./js/jambes.js?v=20261221-2213",
+  "./js/jeu.js": "./js/jeu.js?v=20261221-2213",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261221-2213",
+  "./js/menu.js": "./js/menu.js?v=20261221-2213",
+  "./js/mocap-test.js": "./js/mocap-test.js?v=20261221-2213",
+  "./js/mots.js": "./js/mots.js?v=20261221-2213",
+  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261221-2213",
+  "./js/naturel.js": "./js/naturel.js?v=20261221-2213",
+  "./js/planche.js": "./js/planche.js?v=20261221-2213",
+  "./js/pose.js": "./js/pose.js?v=20261221-2213",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261221-2213",
+  "./js/profil.js": "./js/profil.js?v=20261221-2213",
+  "./js/regles.js": "./js/regles.js?v=20261221-2213",
+  "./js/similarity.js": "./js/similarity.js?v=20261221-2213",
+  "./js/son.js": "./js/son.js?v=20261221-2213",
+  "./js/sons.js": "./js/sons.js?v=20261221-2213",
+  "./js/store.js": "./js/store.js?v=20261221-2213",
+  "./js/styles.js": "./js/styles.js?v=20261221-2213",
+  "./js/ui.js": "./js/ui.js?v=20261221-2213",
+  "./js/voix.js": "./js/voix.js?v=20261221-2213"
 } }
 </script>
-<script type="module" src="js/creer.js?v=20261221-1733"></script>
+<script type="module" src="js/creer.js?v=20261221-2213"></script>
 </body>
 </html>

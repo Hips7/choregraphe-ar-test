@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#06070d">
 <link rel="icon" href="data:,">
 <title>Gibus – menu</title>
-<link rel="stylesheet" href="css/jeu.css?v=20261221-1733">
+<link rel="stylesheet" href="css/jeu.css?v=20261221-2213">
 </head>
 <body>
 <main>
@@ -27,11 +27,11 @@
   </div>
   <div class="profil" id="profil" role="region" aria-label="Ma progression"></div>
   <nav class="menu" aria-label="Menu principal">
-    <a class="btn energy" id="jouer" data-page="combat.html"><span class="t">Combattre<small id="jouerSub">Contre l'ordinateur</small></span><svg class="ico" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M20 4L10 14M7 17l-3 3M17 17l3 3M6 14l4 4M18 14l-4 4"/></svg></a>
+    <a class="btn energy" id="jouer" data-page="echecs.html"><span class="t">Jouer<small id="jouerSub">Contre l'ordinateur</small></span><svg class="ico" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M20 4L10 14M7 17l-3 3M17 17l3 3M6 14l4 4M18 14l-4 4"/></svg></a>
     <div class="tuiles">
       <a class="btn att" data-page="geste.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/><path d="M19 3v3M17.5 4.5h3"/></svg>Créer<small>Filme ton geste</small></a>
       <a class="btn" data-page="collection.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="9" height="14" rx="1.5" transform="rotate(-10 7.5 12)"/><rect x="11" y="4" width="9" height="14" rx="1.5" transform="rotate(8 15.5 11)"/></svg>Collection<small><span class="count" id="nbCartes">–</span></small></a>
-      <a class="btn" data-page="deck.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="17" rx="1.5"/><path d="M4 6v14a1 1 0 001 1h11"/><path d="M12 8l1.5 3 3 .4-2.2 2 .6 3-2.9-1.6-2.9 1.6.6-3-2.2-2 3-.4z"/></svg>Mon deck<small><span class="count" id="nbDeck">–</span></small></a>
+      <a class="btn" data-page="equipe.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="17" rx="1.5"/><path d="M4 6v14a1 1 0 001 1h11"/><path d="M12 8l1.5 3 3 .4-2.2 2 .6 3-2.9-1.6-2.9 1.6.6-3-2.2-2 3-.4z"/></svg>Mon équipe<small><span class="count" id="nbDeck">–</span></small></a>
     </div>
   </nav>
   <p class="mut small" id="deckSub" style="text-align:center;margin:10px 0 0"></p>
@@ -42,11 +42,13 @@
   <details class="panel" id="regles">
     <summary class="btn ghost small" style="display:flex">Comment jouer</summary>
     <div class="stack" style="margin-top:14px;font-weight:500">
-      <p>Chaque carte vient d'un geste que tu as filmé (ou d'une carte de base). C'est une <b>attaque</b>, une <b>parade</b> ou une <b>esquive</b>, et sa force se répartit sur la <b>tête</b>, le <b>ventre</b> et les <b>jambes</b>.</p>
-      <p>Au combat, ton deck de <b>10 cartes</b>, composé librement, affronte celui de l'ordinateur. Le combat se joue en <b>2 manches de 5 échanges</b> : chacun choisit une carte en secret, puis les deux sont révélées en même temps. Chaque carte ne sert qu'une fois.</p>
-      <p><b>Attaque contre parade</b> : dégâts = attaque − parade, zone par zone (tête ×1,5, ventre ×1, jambes ×0,75). Si la parade est plus forte, la moitié du surplus revient à l'attaquant, et l'énergie bloquée renforce ta prochaine attaque (<b>élan</b>).</p>
-      <p><b>Esquive</b> : tout ou rien. Plus forte que l'attaque, tu évites tout ; sinon tu prends tout. <b>Ventre</b> touché : ta prochaine attaque −20 %. <b>Jambes</b> touchées : ta prochaine défense −20 %. Deux attaques se choquent : les deux encaissent.</p>
-      <p class="note">Valeurs provisoires, à confirmer : vie 2000, élan 40 % de l'énergie bloquée.</p>
+      <p>Chaque carte vient d'un geste que tu as filmé, ou du jeu de base. Sur le plateau, <b>une carte est un mage</b> : plus la carte est forte, plus il a de vie et de puissance.</p>
+      <p>Vous jouez chacun votre tour, avec 4 mages chacun. À ton tour, <b>déplace un mage</b> : son pouvoir part dès qu'il arrive. Touche un mage puis une case, ou fais-le glisser.</p>
+      <p>Le mot de la carte décide de tout. Un tigre saute comme un cavalier et griffe devant lui. Une épée glisse comme un fou et tire droit. Un volcan avance d'une case et touche tout le monde autour.</p>
+      <p>Tes pouvoirs ne blessent jamais tes mages. Pose un mage sur un allié pour un <b>combo</b> : les deux tirent, mais les deux peuvent être touchés ensemble ensuite.</p>
+      <p>Quand un mage tombe, son vainqueur l'achève en <b>coup fatal</b>. Élimine les 4 mages adverses pour gagner. Après 60 coups, l'équipe qui a le plus de vie l'emporte.</p>
+      <p>Tu as 20 secondes par tour. Le tout premier pouvoir de la partie est à moitié.</p>
+      <p class="mut small">L'ancien combat est toujours là : <a data-page="combat.html">y jouer</a>.</p>
     </div>
   </details>
   <button class="btn ghost small" id="raz" style="display:flex;margin:18px auto 0">Recommencer comme un nouveau joueur</button>
@@ -54,56 +56,66 @@
 </main>
 <script type="importmap">
 { "imports": {
-  "./js/app.js": "./js/app.js?v=20261221-1733",
-  "./js/arene.js": "./js/arene.js?v=20261221-1733",
-  "./js/attaque.js": "./js/attaque.js?v=20261221-1733",
-  "./js/avatar.js": "./js/avatar.js?v=20261221-1733",
-  "./js/captation-crop.js": "./js/captation-crop.js?v=20261221-1733",
-  "./js/captation-test.js": "./js/captation-test.js?v=20261221-1733",
-  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261221-1733",
-  "./js/carte.js": "./js/carte.js?v=20261221-1733",
-  "./js/clip.js": "./js/clip.js?v=20261221-1733",
-  "./js/collection.js": "./js/collection.js?v=20261221-1733",
-  "./js/combat-fx.js": "./js/combat-fx.js?v=20261221-1733",
-  "./js/combat.js": "./js/combat.js?v=20261221-1733",
-  "./js/combattant.js": "./js/combattant.js?v=20261221-1733",
-  "./js/creer.js": "./js/creer.js?v=20261221-1733",
-  "./js/deck.js": "./js/deck.js?v=20261221-1733",
-  "./js/duel-plan.js": "./js/duel-plan.js?v=20261221-1733",
-  "./js/effets.js": "./js/effets.js?v=20261221-1733",
-  "./js/esprit.js": "./js/esprit.js?v=20261221-1733",
-  "./js/frame.js": "./js/frame.js?v=20261221-1733",
-  "./js/fx-familles.js": "./js/fx-familles.js?v=20261221-1733",
-  "./js/gestes-base.js": "./js/gestes-base.js?v=20261221-1733",
-  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261221-1733",
-  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261221-1733",
-  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261221-1733",
-  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261221-1733",
-  "./js/illustration.js": "./js/illustration.js?v=20261221-1733",
-  "./js/jambes-deduites.js": "./js/jambes-deduites.js?v=20261221-1733",
-  "./js/jambes-test.js": "./js/jambes-test.js?v=20261221-1733",
-  "./js/jambes.js": "./js/jambes.js?v=20261221-1733",
-  "./js/jeu.js": "./js/jeu.js?v=20261221-1733",
-  "./js/menu-lien.js": "./js/menu-lien.js?v=20261221-1733",
-  "./js/menu.js": "./js/menu.js?v=20261221-1733",
-  "./js/mocap-test.js": "./js/mocap-test.js?v=20261221-1733",
-  "./js/mots.js": "./js/mots.js?v=20261221-1733",
-  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261221-1733",
-  "./js/naturel.js": "./js/naturel.js?v=20261221-1733",
-  "./js/planche.js": "./js/planche.js?v=20261221-1733",
-  "./js/pose.js": "./js/pose.js?v=20261221-1733",
-  "./js/pouvoir.js": "./js/pouvoir.js?v=20261221-1733",
-  "./js/profil.js": "./js/profil.js?v=20261221-1733",
-  "./js/regles.js": "./js/regles.js?v=20261221-1733",
-  "./js/similarity.js": "./js/similarity.js?v=20261221-1733",
-  "./js/son.js": "./js/son.js?v=20261221-1733",
-  "./js/sons.js": "./js/sons.js?v=20261221-1733",
-  "./js/store.js": "./js/store.js?v=20261221-1733",
-  "./js/styles.js": "./js/styles.js?v=20261221-1733",
-  "./js/ui.js": "./js/ui.js?v=20261221-1733",
-  "./js/voix.js": "./js/voix.js?v=20261221-1733"
+  "./js/app.js": "./js/app.js?v=20261221-2213",
+  "./js/arene.js": "./js/arene.js?v=20261221-2213",
+  "./js/attaque.js": "./js/attaque.js?v=20261221-2213",
+  "./js/avatar.js": "./js/avatar.js?v=20261221-2213",
+  "./js/captation-crop.js": "./js/captation-crop.js?v=20261221-2213",
+  "./js/captation-test.js": "./js/captation-test.js?v=20261221-2213",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261221-2213",
+  "./js/carte.js": "./js/carte.js?v=20261221-2213",
+  "./js/clip.js": "./js/clip.js?v=20261221-2213",
+  "./js/collection.js": "./js/collection.js?v=20261221-2213",
+  "./js/combat-fx.js": "./js/combat-fx.js?v=20261221-2213",
+  "./js/combat.js": "./js/combat.js?v=20261221-2213",
+  "./js/combattant.js": "./js/combattant.js?v=20261221-2213",
+  "./js/coup-fatal.js": "./js/coup-fatal.js?v=20261221-2213",
+  "./js/creer.js": "./js/creer.js?v=20261221-2213",
+  "./js/deck.js": "./js/deck.js?v=20261221-2213",
+  "./js/duel-plan.js": "./js/duel-plan.js?v=20261221-2213",
+  "./js/echecs-fx.js": "./js/echecs-fx.js?v=20261221-2213",
+  "./js/echecs-ia.js": "./js/echecs-ia.js?v=20261221-2213",
+  "./js/echecs-mages.js": "./js/echecs-mages.js?v=20261221-2213",
+  "./js/echecs-plateau.js": "./js/echecs-plateau.js?v=20261221-2213",
+  "./js/echecs-regles.js": "./js/echecs-regles.js?v=20261221-2213",
+  "./js/echecs-rivaux.js": "./js/echecs-rivaux.js?v=20261221-2213",
+  "./js/echecs-video.js": "./js/echecs-video.js?v=20261221-2213",
+  "./js/echecs.js": "./js/echecs.js?v=20261221-2213",
+  "./js/effets.js": "./js/effets.js?v=20261221-2213",
+  "./js/equipe.js": "./js/equipe.js?v=20261221-2213",
+  "./js/esprit.js": "./js/esprit.js?v=20261221-2213",
+  "./js/frame.js": "./js/frame.js?v=20261221-2213",
+  "./js/fx-familles.js": "./js/fx-familles.js?v=20261221-2213",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261221-2213",
+  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261221-2213",
+  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261221-2213",
+  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261221-2213",
+  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261221-2213",
+  "./js/illustration.js": "./js/illustration.js?v=20261221-2213",
+  "./js/jambes-deduites.js": "./js/jambes-deduites.js?v=20261221-2213",
+  "./js/jambes-test.js": "./js/jambes-test.js?v=20261221-2213",
+  "./js/jambes.js": "./js/jambes.js?v=20261221-2213",
+  "./js/jeu.js": "./js/jeu.js?v=20261221-2213",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261221-2213",
+  "./js/menu.js": "./js/menu.js?v=20261221-2213",
+  "./js/mocap-test.js": "./js/mocap-test.js?v=20261221-2213",
+  "./js/mots.js": "./js/mots.js?v=20261221-2213",
+  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261221-2213",
+  "./js/naturel.js": "./js/naturel.js?v=20261221-2213",
+  "./js/planche.js": "./js/planche.js?v=20261221-2213",
+  "./js/pose.js": "./js/pose.js?v=20261221-2213",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261221-2213",
+  "./js/profil.js": "./js/profil.js?v=20261221-2213",
+  "./js/regles.js": "./js/regles.js?v=20261221-2213",
+  "./js/similarity.js": "./js/similarity.js?v=20261221-2213",
+  "./js/son.js": "./js/son.js?v=20261221-2213",
+  "./js/sons.js": "./js/sons.js?v=20261221-2213",
+  "./js/store.js": "./js/store.js?v=20261221-2213",
+  "./js/styles.js": "./js/styles.js?v=20261221-2213",
+  "./js/ui.js": "./js/ui.js?v=20261221-2213",
+  "./js/voix.js": "./js/voix.js?v=20261221-2213"
 } }
 </script>
-<script type="module" src="js/menu.js?v=20261221-1733"></script>
+<script type="module" src="js/menu.js?v=20261221-2213"></script>
 </body>
 </html>

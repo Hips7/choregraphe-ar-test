@@ -105,6 +105,7 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
     esquive(dur = 1.0) { esq = { t0: t, dur }; },
     ko() { ko = { t0: t }; rea.push({ zone: 'tete', w: 1, t0: t }); vrecul += chute ? 1.5 : 3.5; },
     get estKo() { return !!ko; },
+    get heure() { return t; },   // horloge interne : départ des gestes (échecs magiques)
     reset() { dep = null; holder.position.z = z; ko = null; esq = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.set(0, 0, 0); tilt.position.set(0, 0, 0); rot = vrot = rz = vrz = 0; expr = null; },
     // position monde de l'énergie : milieu des deux mains
     mains(out = new THREE.Vector3()) {

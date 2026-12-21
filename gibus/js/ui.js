@@ -78,7 +78,7 @@ export function carteCanvas(c, dos = false) {
 export function carteElement(c, { zones = true, choisie = false, grise = false, badge = '' } = {}) {
   const d = el('div', { class: 'carte' + (c.genre === 'defense' ? ' arg' : ' orc') + (choisie ? ' choisie' : '') + (grise ? ' grise' : ''), role: 'img', 'aria-label': `${c.nom}, ${genreNom(c).toLowerCase()}, ${c.points} points` });
   d.style.setProperty('--rc', lueurCarte(c));
-  d.append(carteCanvas(c), el('div', { class: 'pts' }, String(Math.round(c.points))), el('div', { class: 'gn ' + (c.genre === 'attaque' ? 'att' : 'def') }, genreNom(c)));
+  d.append(carteCanvas(c), el('div', { class: 'pts' }, String(Math.round(c.points))), el('div', { class: 'gn ' + (c.genre === 'attaque' ? 'att' : 'def') }, zones || c.genre === 'attaque' ? genreNom(c) : 'Défenseur'));
   if (zones) d.append(el('div', { class: 'zn' }, ZONES.map((z) => el('i', {}, el('b', {}, z.nom.slice(0, 3)), c.repartition[z.id] + '%'))));
   if (badge) d.append(el('div', { class: 'tag' }, el('span', { class: 'badge deck' }, badge)));
   return d;

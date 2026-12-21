@@ -26,6 +26,11 @@ export function makeSons(ac, base = './sons/') {
     const codes = new Set([lourd, leger, moyen, 'n' + pad(Math.max(1, niveau - 3)), 'p1', 'p4', 'm', 'cmg', 'cms', 'cfs', 'r']);
     await Promise.all([...codes].flatMap((c) => banque(c).map((x) => charge(x.f))));
   }
+  // banques demandées par leur nom (échecs magiques : sorts, souffles, cris…)
+  async function prepareCodes(codes) {
+    try { cat = cat || await (await fetch(base + 'catalogue.json')).json(); } catch (e) { cat = {}; return; }
+    await Promise.all(codes.flatMap((c) => banque(c).map((x) => charge(x.f))));
+  }
   // un son au hasard dans la banque ; si elle est vide (ex. n04), on prend le niveau voisin le plus proche
   const tire = (code) => {
     const m = /^([np])(\d+)$/.exec(code), base = m ? +m[2] : 0;
@@ -45,5 +50,5 @@ export function makeSons(ac, base = './sons/') {
     s.connect(v); v.connect(g.dry); v.connect(g.send);
     s.start(Math.max(t, bus.ac.currentTime)); return s;
   }
-  return { prepare, tire, joue, get pret() { return !!cat; }, duree: (b) => (b ? b.duration : 0) };
+  return { prepare, prepareCodes, tire, joue, get pret() { return !!cat; }, duree: (b) => (b ? b.duration : 0) };
 }

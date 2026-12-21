@@ -5,8 +5,9 @@ import { packClip, unpackClip } from './clip.js';
 import { clipDe, GESTES } from './gestes-base.js';
 import { avecJambesDeduites } from './jambes-deduites.js';
 import { repartitionValide, REPARTITION_DEFAUT, NB_DECK, PUISSANCE_MAX } from './regles.js';
+import { completer, equipeValide, MAGES } from './echecs-regles.js';
 
-export const KEYS = { cartes: 'gibus.cartes.v1', deck: 'gibus.deck.v2', deckV1: 'gibus.deck.v1', clip: (id) => 'gibus.clip.' + id, avatar: 'gibus.avatar.v1' };
+export const KEYS = { cartes: 'gibus.cartes.v1', deck: 'gibus.deck.v2', deckV1: 'gibus.deck.v1', clip: (id) => 'gibus.clip.' + id, avatar: 'gibus.avatar.v1', equipe: 'gibus.equipe.v1' };
 // personnages de style anime (VRoid, licence lue dans les fichiers : tout usage autorisé), allégés par tools/alleger-vrm.py
 export const AVATARS = [
   { id: 'vita', url: '../avatars/anime-F.vrm', label: 'Vita' },
@@ -69,7 +70,7 @@ export function makeJeu(storage = stockageLocal()) {
   function supprimerCarte(id) {
     const c = cartesJoueur().find((x) => x.id === id); if (!c) return false;
     ecrire(KEYS.cartes, (Array.isArray(lire(KEYS.cartes)) ? lire(KEYS.cartes) : []).filter((x) => !x || x.id !== id)); retirer(KEYS.clip(id));   // liste brute : une carte devenue illisible n'est jamais effacée en silence
-    ecrire(KEYS.deck, deckIds().filter((x) => x !== id));
+    ecrire(KEYS.deck, deckIds().filter((x) => x !== id)); if (Array.isArray(lire(KEYS.equipe))) ecrire(KEYS.equipe, lire(KEYS.equipe).filter((x) => x !== id));
     return true;
   }
 
@@ -85,6 +86,11 @@ export function makeJeu(storage = stockageLocal()) {
     return { ok: true, raison: '' };
   }
 
+  // équipe des échecs magiques : 4 identifiants dans l'ordre de placement (de gauche à droite). Jamais choisie : les 4 meilleures cartes permises.
+  function equipe() { const l = lire(KEYS.equipe); return Array.isArray(l) ? [...new Set(l)].map(parId).filter(Boolean).slice(0, MAGES) : completer([], toutes()); }
+  const setEquipe = (ids) => ecrire(KEYS.equipe, [...new Set(ids)].filter((id) => parId(id)).slice(0, MAGES));
+  const equipePrete = (cartes = equipe()) => equipeValide(cartes);
+
   // deck de l'ordinateur : 4 ou 5 attaques et des défenses, tirées dans les cartes de base
   function deckOrdinateur(alea = Math.random) {
     const mel = (l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -93,7 +99,7 @@ export function makeJeu(storage = stockageLocal()) {
   }
 
   const avatar = () => { try { return storage.getItem(KEYS.avatar); } catch (e) { return null; } };
-  return { cartesJoueur, toutes, parId, clipDeCarte, creerCarte, supprimerCarte, deck, deckIds, setDeck, deckPret, deckOrdinateur, avatar };
+  return { cartesJoueur, toutes, parId, clipDeCarte, creerCarte, supprimerCarte, deck, deckIds, setDeck, deckPret, deckOrdinateur, avatar, equipe, setEquipe, equipePrete };
 }
 
 export { REPARTITION_DEFAUT };
