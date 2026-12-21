@@ -11,7 +11,7 @@ const imgs = [];
 for (let i = 0; i < 75; i++) { const t = i / 15, s = t < 1.2 ? 0 : t < 2.4 ? (t - 1.2) / 1.2 : t < 3.6 ? 1 : Math.max(0, 1 - (t - 3.6) / 1.2); imgs.push(await r.evaluate((x) => window.__rendre(x), s)); }
 for (const [i, n] of [[5, 'debout'], [45, 'accroupi']]) fs.writeFileSync(path.join(OUT, 'image-' + n + '.jpg'), Buffer.from(imgs[i].split(',')[1], 'base64'));
 const p = await b.newPage({ viewport: { width: 400, height: 760 } }); suivre(p);
-await p.goto(base + 'jambes-test.html'); await p.evaluate((u) => window.__analyserImages(u), imgs);
+await p.goto(base + 'jambes-test.html'); await p.waitForFunction(() => window.__analyserImages, null, { timeout: 60000 }); await p.evaluate((u) => window.__analyserImages(u), imgs);
 await p.waitForFunction(() => window.__capt && window.__capt.phase === 'res', null, { timeout: 280000 }); await p.waitForTimeout(1500);
 const res = await p.evaluate(() => Object.fromEntries(Object.entries(window.__capt.res).map(([k, v]) => [k, v.stats || v.erreur])));
 console.log(JSON.stringify(res, null, 1));
