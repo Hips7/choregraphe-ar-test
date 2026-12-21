@@ -17,13 +17,17 @@ const REACT = {
 const PROC = {
   para: () => ({ lw: W(0.12, 1.5, 0.3), rw: W(-0.12, 1.5, 0.3), crouch: 0.2, lean: -0.06, twist: 0.15, kneeL: 0.15, kneeR: -0.1 }),
   plie: (u) => ({ lw: W(0.25, 0.75, 0.3), rw: W(-0.25, 0.75, 0.3), lean: 0.7 * ss(u / 0.12), crouch: 0.4, kneeL: 0.25, kneeR: -0.1 }),
+  pousse: (u) => ({ lw: W(0.2, 1.3 + 0.02 * Math.sin(u * 31), 0.55 + 0.03 * Math.sin(u * 23)), rw: W(-0.2, 1.3 + 0.02 * Math.sin(u * 29 + 1), 0.55 + 0.03 * Math.sin(u * 19 + 2)), crouch: 0.26 + 0.07 * Math.sin(u * 4), lean: 0.12 + 0.07 * Math.sin(u * 3), twist: 0.16 * Math.sin(u * 2.5), kneeL: 0.3 + 0.1 * Math.sin(u * 2.5), kneeR: -0.18 + 0.1 * Math.sin(u * 2.5 + 1.5) }),
+  course: () => ({ lw: W(0.3, 1.0, -0.35), rw: W(-0.3, 1.0, -0.35), lean: 0.45, crouch: 0.25, twist: 0, kneeL: 0.35, kneeR: -0.25 }),
+  bond: () => ({ lw: W(0.4, 1.4, 0.15), rw: W(-0.4, 1.4, 0.15), lean: -0.15, crouch: 0.35, kneeL: 0.3, kneeR: 0.1 }),
   baisse: (u) => ({ lw: W(0.2, 1.1, 0.3), rw: W(-0.2, 1.1, 0.3), lean: 0.4 * ss(u / 0.1), crouch: 0.45, twist: -0.3, kneeL: 0.2, kneeR: -0.15 }),
 };
 const POSES = {
   // garde vivante : genoux fléchis, poids qui passe d'un pied à l'autre, buste qui tourne un peu, mains qui flottent
-  garde: (t) => ({ lw: W(0.2 + 0.015 * Math.sin(t * 1.4), 1.35 + 0.02 * Math.sin(t * 2.6), 0.28), rw: W(-0.2 + 0.015 * Math.sin(t * 1.4 + 1), 1.35 + 0.02 * Math.sin(t * 2.6 + 1), 0.28), crouch: 0.12 + 0.018 * Math.sin(t * 2.6), kneeL: 0.13 + 0.035 * Math.sin(t * 1.4), kneeR: -0.1 - 0.035 * Math.sin(t * 1.4), lean: 0.03 + 0.02 * Math.sin(t * 1.4 + 0.8), twist: 0.07 * Math.sin(t * 0.9) }),
+  garde: (t) => ({ lw: W(0.2 + 0.03 * Math.sin(t * 1.4), 1.35 + 0.04 * Math.sin(t * 5.2), 0.28 + 0.04 * Math.sin(t * 1.9)), rw: W(-0.2 + 0.03 * Math.sin(t * 1.4 + 1), 1.35 + 0.04 * Math.sin(t * 5.2 + 1), 0.28 + 0.04 * Math.sin(t * 1.7 + 2)), crouch: 0.12 + 0.035 * Math.sin(t * 5.2), kneeL: 0.13 + 0.035 * Math.sin(t * 1.4), kneeR: -0.1 - 0.035 * Math.sin(t * 1.4), lean: 0.03 + 0.02 * Math.sin(t * 1.4 + 0.8), twist: 0.07 * Math.sin(t * 0.9) }),
   charge: (t, u) => ({ lw: W(0.16, 0.98, -0.12 - 0.06 * u), rw: W(-0.16, 0.98, -0.12 - 0.06 * u), crouch: 0.14 + 0.06 * u, lean: -0.05, twist: 0.2, kneeL: 0.14, kneeR: -0.12 }),
-  tir: () => ({ lw: W(0.14, 1.22, 0.8), rw: W(-0.14, 1.22, 0.8), crouch: 0.12, lean: 0.14, kneeL: 0.2, kneeR: -0.14 }),
+  // tir vivant : les bras pompent l'énergie (aller-retour ~3 fois par seconde, mains décalées), le buste se balance, les genoux rebondissent
+  tir: (t) => { const a = Math.sin(t * 19), b = Math.sin(t * 19 + 1.6); return { lw: W(0.14 + 0.03 * b, 1.22 + 0.04 * a, 0.68 + 0.12 * a), rw: W(-0.14 + 0.03 * a, 1.22 + 0.04 * b, 0.68 + 0.12 * b), crouch: 0.16 + 0.04 * Math.sin(t * 9.5), lean: 0.16 + 0.05 * a, twist: 0.12 * Math.sin(t * 4.7), kneeL: 0.24, kneeR: -0.16 }; },
   victoire: (t) => ({ lw: W(0.3, 1.95 + 0.05 * Math.sin(t * 5), 0.05), rw: W(-0.3, 1.95 + 0.05 * Math.sin(t * 5 + 1), 0.05), crouch: 0.0, lean: -0.05 }),
   defaite: () => ({ lw: W(0.35, 0.9, 0.1), rw: W(-0.35, 0.9, 0.1), crouch: 0.3, lean: 0.25 }),
 };
@@ -106,7 +110,12 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
     centre(y = 1.0, out = new THREE.Vector3()) { return out.set(0, y, holder.position.z - dir * recul); },
     update(dt) {
       t += dt;
-      if (dep) { const u = ss((t - dep.t0) / dep.dur); holder.position.z = dep.z0 + (dep.z1 - dep.z0) * u; if (u >= 1) dep = null; }
+      let depPose = null, depW = 0, sautY = 0;
+      if (dep) {
+        const ul = Math.min(1, (t - dep.t0) / dep.dur), u = ss(ul); holder.position.z = dep.z0 + (dep.z1 - dep.z0) * u;
+        const avance = (dep.z1 - dep.z0) * dir > 0; depPose = poseDe(PROC[avance ? 'course' : 'bond']()); depW = Math.sin(Math.PI * ul); if (!avance) sautY = 0.45 * Math.sin(Math.PI * ul);
+        if (ul >= 1) dep = null;
+      }
       // 1. pose de base
       if (mode.type === 'clip') {
         const s = (t - mode.t0) * mode.vitesse, k = ss((t - mode.t0) / 0.35);
@@ -120,10 +129,11 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
       } else if (mode.type === 'proc') {
         const u = t - mode.t0; base.set(poseDe(mode.f(u))); if (u > mode.dur) mode = { type: 'garde' };
       } else if (mode.type === 'charge') base.set(poseDe(POSES.charge(t, ss((t - mode.t0) / 0.6))));
-      else if (mode.type === 'tir') base.set(poseDe(POSES.tir()));
+      else if (mode.type === 'tir') base.set(poseDe(POSES.tir(t)));
       else if (mode.type === 'victoire') base.set(poseDe(POSES.victoire(t)));
       else if (mode.type === 'defaite') base.set(poseDe(POSES.defaite()));
       else base.set(poseDe(POSES.garde(t)));
+      if (depPose) for (let m = 0; m < N; m++) base[m] += (depPose[m] - base[m]) * depW;
       // 2. réactions aux coups : on mélange vers la pose de la zone touchée, puis ça retombe
       rea = rea.filter((r) => t - r.t0 < 1.6);
       let tot = 0; const w = { tete: 0, ventre: 0, jambes: 0 };
@@ -141,12 +151,13 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
       vrecul -= (recul * 90 + vrecul * 14) * dt; recul += vrecul * dt; recul = Math.max(-0.1, Math.min(0.75, recul));
       const sh = rea.length ? 0.012 * Math.max(...rea.map((r) => r.w * Math.exp(-(t - r.t0) * 6))) : 0;
       vrot -= (rot * 140 + vrot * 11) * dt; rot += vrot * dt; rot = Math.max(-0.7, Math.min(0.5, rot)); vrz -= (rz * 150 + vrz * 11) * dt; rz += vrz * dt; rz = Math.max(-0.3, Math.min(0.3, rz));
-      tilt.rotation.x = -rot; tilt.rotation.z = rz;
+      tilt.rotation.x = -rot + 0.03 * Math.sin(t * 2.1 + dir); tilt.rotation.z = rz + 0.02 * Math.sin(t * 1.3 + dir);   // respiration : le corps n'est jamais parfaitement immobile
       if (expr) {
         const u = t - expr.t0, w = u > expr.dur ? 0 : ss(u / 0.06) * (1 - ss((u - expr.dur + 0.3) / 0.3)), em = vrm.expressionManager;
         if (em) { try { em.setValue(expr.nom, 0.8 * w); if (expr.yeux) em.setValue('blink', w); em.update(); } catch (e) { /* modèle sans cette expression */ } }
         if (u > expr.dur + 0.05) expr = null;
       }
+      tilt.position.y = sautY;
       tilt.position.z = -recul + (Math.random() - 0.5) * sh * 2; tilt.position.x = (Math.random() - 0.5) * sh * 2;
       if (esq) { const u = t - esq.t0, o = ss(u / 0.09) * (1 - ss((u - esq.dur) / 0.3)); tilt.position.x += o * 0.55; tilt.position.z -= o * 0.55; tilt.position.y = -o * 0.32; tilt.rotation.x -= o * 0.35; if (u > esq.dur + 0.35) { esq = null; tilt.position.y = 0; } }
       // 5. K.O. : le combattant bascule en arrière et reste au sol

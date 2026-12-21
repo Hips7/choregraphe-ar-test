@@ -61,7 +61,7 @@ function filmer(type, i, dur, extra = {}) { R.plan = { type, i, t0: now, dur, ..
 function planLarge(doux = true) { R.plan = null; R.coupe = !doux; }
 function cadrer() {
   const p = R.plan;
-  if (!p) { R.pos.copy(camBase); R.vise.set(0, camBase.y, camBase.z); return; }
+  if (!p) { R.pos.copy(camBase); R.pos.x += 0.25 * Math.sin(now * 0.37); R.pos.y += 0.08 * Math.sin(now * 0.53); R.pos.z += 0.2 * Math.sin(now * 0.29); R.vise.set(0, camBase.y, camBase.z); return; }   // plan large : la caméra respire doucement, l'image n'est jamais figée
   const u = Math.min(1, (now - p.t0) / p.dur), f = F[p.i], zf = f.holder.position.z, d = f.dir, zo = F[1 - p.i].holder.position.z;
   switch (p.type) {
     case 'visage': R.pos.set(-1.35 + 0.2 * u, 1.45, zf + d * (1.25 - 0.2 * u)); R.vise.set(0, 1.3, zf); break;                       // gros plan 3/4 face, léger travelling avant
@@ -223,7 +223,8 @@ function sceneCorpsACorps(ex, a, b, t0) {
       if (type === 'pied') { apres(tt - 0.12, () => { if (ok()) filmer('contre', a, 0.4); }); apres(tt + 0.28, () => { if (ok()) filmer('gros', b, 0.6); }); }
     });
   });
-  apres(t0 + 5.0, () => { if (!ok()) return; F[a].deplace(zA, 0.25); F[b].garde(); filmer('duel', a, 0.17, { dist: 3.6, y: 1.15 }); });
+  apres(t0 + 5.0, () => { if (!ok()) return; F[a].deplace(zA, 0.25); filmer('duel', a, 0.17, { dist: 3.6, y: 1.15 }); });
+  apres(t0 + 5.3, () => { if (ok() && !F[b].estKo && typeDefense(ex.cartes[b]) === 'parade') F[b].joue('pousse', Math.max(T.FIRE + 1.5, ex.plan.finTirs + 1.2) - 5.3); });   // après le coup de pied, il se remet derrière son bouclier
 }
 const NOM_TYPE = { choc: 'Choc ! Les deux attaquent', 'attaque-defense': 'Attaque contre défense', 'defense-defense': 'Les deux se défendent', seule: '' };
 
@@ -277,7 +278,7 @@ function demarrerEchange() {
         }
       } else {
         const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); b.montre(false);
-        apres(t0 + T.FIRE - 1.5, () => b.montre(true));
+        apres(t0 + T.FIRE - 1.5, () => { b.montre(true); if (!F[i].estKo) F[i].joue('pousse', Math.max(T.FIRE + 1.5, plan.finTirs + 1.2) - (T.FIRE - 1.5)); });
         apres(t0 + Math.max(T.FIRE + 1.5, plan.finTirs + 1.2), () => b.montre(false));
       }
       if (plan.cotes[i].tirs.length) {                                         // contre : la parade renvoie l'énergie
@@ -311,11 +312,11 @@ function programmerTirs(ex, i, vers) {
       if (F[i].estKo) return;
       const tirFx = fx.tir({ z0, y0: 1.22, z1: zEnd, y1: tr.bloque ? 1.0 + (y1 - 1.0) * 0.6 : y1, t0: tL, t1: tr.bloque || rate ? tStop : tArr, couleur, rayon: 0.1 + 0.014 * niv, dir, long: 0.9 });
       ex.balls = ex.balls || []; ex.balls.push({ o: tirFx, side: i, clash: false, tr });
-      son('p4', { gain: 0.5, rate: 0.9 + Math.random() * 0.25, coupe: 0.35 }); shake = Math.max(shake, 0.015);
+      son('p4', { gain: 0.5, rate: 0.9 + Math.random() * 0.25, coupe: 0.35 }); shake = Math.max(shake, 0.015); F[i].secousse(0.3);
     });
     if (tr.bloque) apres(tStop, () => {                                                              // le tir s'écrase sur le bouclier
       if (F[i].estKo) return;
-      const p = new THREE.Vector3(0, 1.0 + (y1 - 1.0) * 0.6, zShield); fx.impact('choc', p, 1.1 + 0.08 * niv, couleur, now); boucliers[vers].flash(tr.zone, 1);
+      const p = new THREE.Vector3(0, 1.0 + (y1 - 1.0) * 0.6, zShield); fx.impact('choc', p, 1.1 + 0.08 * niv, couleur, now); boucliers[vers].flash(tr.zone, 1); F[vers].secousse(0.5);
       gel = Math.max(gel, 0.04); son('i' + (1 + (tr.k % 5)), { gain: 0.8 }); shake = Math.max(shake, 0.03);
     });
     apres(ex.t0 + plan.fireAt + tr.corps, () => toucher(ex, i, vers, tr, new THREE.Vector3(0, y1, zBody), c, niv));
