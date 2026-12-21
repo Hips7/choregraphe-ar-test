@@ -10,7 +10,7 @@ const PAL_ELEM = {
   ombre: [0x8a4fe0, 0x3a2470], nature: [0x4fdc6a, 0xd6ffb0], poison: [0xa6e22e, 0x9a4fe0], sang: [0xd01040, 0xff8aa0], etoile: [0xffe27a, 0x9ab8ff], lune: [0xbfd0ff, 0xffffff],
   cristal: [0x8ff0ff, 0xffc2f0], metal: [0xc8d2e0, 0xffffff], sakura: [0xff6fae, 0xffffff],
 };
-const PAL_SOUS = { tigre: [0xffc83a, 0xfff3c8], dragon: [0xe0304f, 0xffd0d8], loup: [0xb0c8ff, 0xffffff], ange: [0xfff2a8, 0xffffff], demon: [0xc0203f, 0x6a2fa0], fantome: [0xbfe8ff, 0xffffff], phenix: [0xff4a5a, 0xffe9a0] };
+const PAL_SOUS = { volcan: [0xff3b3b, 0xffe9a0], tigre: [0xffc83a, 0xfff3c8], dragon: [0xe0304f, 0xffd0d8], loup: [0xb0c8ff, 0xffffff], ange: [0xfff2a8, 0xffffff], demon: [0xc0203f, 0x6a2fa0], fantome: [0xbfe8ff, 0xffffff], phenix: [0xff4a5a, 0xffe9a0] };
 const PAL_FAMILLE = { invocation: [0x6fa8ff, 0xffffff], objet: [0xd8dde8, 0xffe58a], arene: [0x3fdc9c, 0xd8ffe9], transformation: [0xff6fd8, 0x6ffff0], absurde: [0xff5fa8, 0xfff15f], temps: [0x6fd8ff, 0xffe58a], copie: [0xb0b8ff, 0xffffff], ia: [0x3fffb0, 0x2f7bff], element: [0xffffff, 0xbfd0ff] };
 // style de base (rythme de la rafale, voir styles.js) selon la famille
 const STYLE_FAMILLE = { invocation: 'tigre', objet: 'montagne', arene: 'montagne', transformation: 'sakura', absurde: 'sakura', temps: 'foudre', copie: 'foudre', ia: 'foudre', element: 'foudre' };

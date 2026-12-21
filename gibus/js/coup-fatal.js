@@ -1,10 +1,9 @@
 // Coup fatal : quand un mage tombe, son vainqueur le termine en 3D (≈ 6 s) avec le vrai geste filmé de sa carte, le corps-à-corps capturé et le pouvoir de sa famille.
-// Écran debout : tous les plans sont en diagonale, pour garder les deux combattants dans une image étroite. Sert aussi de studio photo aux figurines du plateau.
+// Écran debout : tous les plans sont en diagonale, pour garder les deux combattants dans une image étroite.
 import * as THREE from 'three';
 import { makeCombattant } from './combattant.js';
 import { makeDecor, makeFx } from './combat-fx.js';
 import { makeFamilles } from './fx-familles.js';
-import { FW, FH, COLS, ROWS, NG } from './echecs-plateau.js';
 import { niveauDe } from './sons.js';
 
 const DIST = 2.6, NL = 33 * 3, clamp = (x) => Math.max(0, Math.min(1, x)), ease = (x) => { x = clamp(x); return x * x * (3 - 2 * x); }, pad = (n) => String(n).padStart(2, '0');
@@ -24,25 +23,6 @@ export function makeCoupFatal({ son, parler, titre, flash, negatif }) {
   let F = [null, null], now = 0, slow = 1, gel = 0, shake = 0, S = null; const agenda = [];
   const apres = (t, fn) => { agenda.push({ t, fn }); agenda.sort((a, b) => a.t - b.t); };
   async function charger(urls, prog) { F = await Promise.all(urls.map((url, i) => makeCombattant({ url, cote: i, z: i ? DIST : 0, scene, onProgress: (e) => e.total && prog(i, e.loaded / e.total) }))); }
-
-  // ---------- studio photo : les 16 poses d'un mage dessinées dans le canvas du moteur 3D, puis copiées ----------
-  const studio = new THREE.PerspectiveCamera(20, FW / FH, 0.1, 30), cles = [];
-  function photographier(renderer, i, clip) {
-    const f = F[i], autres = scene.children.filter((o) => o.visible && !o.isLight && o !== f.holder), bg = scene.background, fog = scene.fog; autres.forEach((o) => { o.visible = false; }); scene.background = null; scene.fog = null;
-    const z = f.holder.position.z, rot = f.holder.rotation.y; f.reset(); f.holder.rotation.y = i === 0 ? -0.95 : Math.PI + 0.95;            // de trois quarts, tourné vers l'intérieur
-    studio.position.set(-5.4, 3.1, z); studio.lookAt(0, 0.98, z); studio.updateProjectionMatrix();
-    if (!cles.length) { const l = new THREE.DirectionalLight(0xffffff, 1.1); l.position.set(-4, 3, DIST / 2); l.target.position.set(0, 1, DIST / 2); scene.add(l, l.target); cles.push(l, l.target); } cles.forEach((l) => { l.visible = true; });
-    renderer.setPixelRatio(1); renderer.setSize(FW * COLS, FH * ROWS, false); renderer.setClearColor(0, 0); renderer.setScissorTest(false); renderer.autoClear = false; renderer.clear(); renderer.setScissorTest(true);
-    const image = (k) => { const x = (k % COLS) * FW, y = (ROWS - 1 - Math.floor(k / COLS)) * FH; renderer.setViewport(x, y, FW, FH); renderer.setScissor(x, y, FW, FH); renderer.render(scene, studio); };
-    const pic = sommet(clip), deb = Math.max(0, pic - 1.4), fin = Math.min(clip.n / clip.fps - 0.05, pic + 0.7), tenir = (s, n) => { for (let k = 0; k < n; k++) { f.geste(clip, f.heure + 0.08 - s, 1); f.update(0.08); } };
-    f.garde(); for (let k = 0; k < 4; k++) f.update(0.08);
-    image(15); tenir(pic, 7); image(0); tenir(deb, 5); for (let k = 0; k < NG; k++) { tenir(deb + ((fin - deb) * k) / (NG - 1), 2); image(1 + k); }
-    f.charge(f.heure); for (let k = 0; k < 5; k++) f.update(0.08); image(14);
-    f.garde(); f.touche('ventre', 0.4); for (let k = 0; k < 3; k++) f.update(0.06); image(13);
-    renderer.setScissorTest(false); renderer.autoClear = true; f.holder.rotation.y = rot; f.reset();
-    autres.forEach((o) => { o.visible = true; }); cles.forEach((l) => { l.visible = false; }); scene.background = bg; scene.fog = fog;
-    return renderer.domElement;
-  }
 
   // ---------- caméra ----------
   const R = { plan: null, t0: 0, dur: 1, pos: new THREE.Vector3(), vise: new THREE.Vector3(), cP: new THREE.Vector3(), cV: new THREE.Vector3(), coupe: true };
@@ -119,5 +99,5 @@ export function makeCoupFatal({ son, parler, titre, flash, negatif }) {
   }
   function taille(w, h) { camera.aspect = w / h; camera.fov = w > h ? 34 : 40; camera.updateProjectionMatrix(); }
   function contours(v) { F.forEach((f) => f && f.vrm.scene.traverse((o) => { if (o.userData && o.userData.outline) o.visible = v; })); }
-  return { scene, camera, charger, photographier, jouer, passer: finir, image, taille, contours, get actif() { return !!S; }, get F() { return F; }, get now() { return now; } };
+  return { scene, camera, charger, jouer, passer: finir, image, taille, contours, get actif() { return !!S; }, get F() { return F; }, get now() { return now; } };
 }

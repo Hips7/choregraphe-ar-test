@@ -3,7 +3,7 @@ import { ouvrir } from './navigateur.mjs'; import assert from 'node:assert/stric
 const o = await ouvrir({ w: 360, h: 760, dpr: 0.6 }), p = o.page, cdp = await p.context().newCDPSession(p);
 await p.goto(o.base + 'echecs.html?manuel=1&muet=1&premier=0&moi=' + encodeURIComponent('loup,laser,flamme,horloge') + '&lui=' + encodeURIComponent('dragon,marteau,volcan,canard')); await p.waitForFunction(() => window.__echecs && __echecs.G.phase !== 'charge', null, { timeout: 50000 });
 const avance = (n) => p.evaluate((k) => __echecs.avance(k), n), etat = () => p.evaluate(() => { const { G, R } = __echecs; return { phase: G.phase, sel: G.sel, dest: G.dest, vise: G.vis && G.vis.touches[G.vis.k], regarde: G.regarde, n: G.e.n, pos: G.e.pos, vie: G.e.vie }; });
-const point = (c, y = 0) => p.evaluate(([k, h]) => { const E = __echecs, v = E.plateau.bloc.position.clone().set((k % 7) - 3, h, Math.floor(k / 7) - 3); let cam = null; cam = E.camera; v.project(cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y / 2) * innerHeight]; }, [c, y]);
+const point = (c, y = 0) => p.evaluate(([k, h]) => { const E = __echecs, v = E.plateau.bloc.position.clone().set((k % 7) - 3, h, (Math.floor(k / 7) - 3) * 1.3); let cam = null; cam = E.camera; v.project(cam); return [(v.x * 0.5 + 0.5) * innerWidth, (0.5 - v.y / 2) * innerHeight]; }, [c, y]);
 const touche = async (x, y) => { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await avance(2); };
 const tap = async (c, y) => touche(...(await point(c, y))), C = (x, y) => y * 7 + x;
 await avance(50); let s = await etat(); assert.equal(s.phase, 'moi');
