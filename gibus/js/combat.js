@@ -133,6 +133,12 @@ function majBudget() {
   $('manche').textContent = `Manche ${Math.min(G.combat.manche, MANCHES)} / ${MANCHES}`;
   const o = $('etatO'); if (o) o.innerHTML = etatTexte(G.malusVu[1]);
 }
+// légende fixe au-dessus de chaque avatar pendant la phase « gestes » (bleu = toi, rouge = l'adversaire), retirée à la fin du geste
+function etiquette(i) {
+  const d = el('div', { class: 'etiq' }, i === 0 ? 'Ton geste' : 'Son geste'), c = i === 0 ? '#7fb2ff' : '#ff8a9a';
+  d.style.cssText = `position:absolute;top:13%;left:${i === 0 ? 22 : 72}%;transform:translateX(-50%);font:900 clamp(15px,4.6vh,26px) Cinzel,serif;letter-spacing:.06em;color:#fff;text-shadow:0 0 14px ${c},0 2px 4px #000;padding:4px 14px;border:1px solid ${c};border-radius:999px;background:rgba(5,6,20,.55);pointer-events:none`;
+  $('flottants').append(d); apres(now + T.REPLAY + 0.1, () => d.remove());
+}
 function flotter(pos, html, cls = '') {
   const v = pos.clone().project(camera), d = el('div', { class: 'flot ' + cls }); d.innerHTML = html;
   d.style.left = ((v.x * 0.5 + 0.5) * innerWidth) + 'px'; d.style.top = ((-v.y * 0.5 + 0.5) * innerHeight) + 'px'; $('flottants').append(d); setTimeout(() => d.remove(), 1800);
@@ -242,8 +248,17 @@ function demarrerEchange() {
   G.malus = [majMalus(malus[0], cartes[0], res.surA.malusSuivant), majMalus(malus[1], cartes[1], res.surB.malusSuivant)];
   G.vie0 = [...G.combat.vie];
   G.n++; const suite = mancheContinue(G.n, G.mains[0], G.jouees[0], G.mains[1], G.jouees[1]);
-  const t0 = now, ex = G.ex = { t0, cartes, res, plan, suite, cum: [0, 0], annule: false, malus };
+  const gardes = res.type === 'defense-defense', DG = gardes ? 0 : T.REPLAY + 0.1;                // d'abord les deux gestes (≈ 4,3 s), ensuite la cinématique du combat
+  const t0 = now + DG, ex = G.ex = { t0, cartes, res, plan, suite, cum: [0, 0], annule: false, malus };
   majBudget(); renderMain(); reveler(cartes);
+  if (!gardes) {                                                              // phase « gestes » : les deux avatars rejouent le vrai geste de leur carte, plan large sur les deux
+    apres(now + 1.75, () => {
+      if (G.ex !== ex || G.fini) return;
+      filmer('duel', 0, DG, { dist: 3.6, y: 1.25, vy: 1.1 });
+      for (const i of [0, 1]) { F[i].geste(clipDeCarte(cartes[i]), now, 1.2); etiquette(i); }
+    });
+    apres(t0 + 1.7, () => { if (G.ex === ex && !G.fini) planLarge(false); });
+  }
   if (res.type === 'defense-defense') {                                         // deux gardes : rien ne se passe, l'échange est court (3,5 s au lieu de 8)
     for (const i of [0, 1]) { const c = cartes[i]; if (typeDefense(c) === 'parade') { const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); apres(t0 + 1.8, () => b.montre(true)); apres(t0 + 3.2, () => b.montre(false)); } }
     apres(t0 + 1.8, () => typeEchange('Deux gardes : échange perdu'));
@@ -268,7 +283,7 @@ function demarrerEchange() {
     apres(t0 + plan.finTirs + 0.9, () => { if (G.ex === ex && !G.fini) { camChoc = false; planLarge(); } });
   }
     // gestes : chacun rejoue le mouvement de sa carte (le geste filmé, ou celui de base)
-  apres(t0 + T.REVEAL, () => { for (const i of [0, 1]) F[i].geste(clipDeCarte(cartes[i]), now, 1.2); });
+  if (gardes) apres(t0 + T.REVEAL, () => { for (const i of [0, 1]) F[i].geste(clipDeCarte(cartes[i]), now, 1.2); });
   for (const i of [0, 1]) {
     const c = cartes[i], vers = 1 - i;
     if (c.genre === 'defense') {

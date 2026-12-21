@@ -2,7 +2,7 @@
 import { makeJeu, AVATARS, KEYS } from './jeu.js';
 import { makeProfil, ligueDe } from './profil.js';
 import { NB_DECK } from './regles.js';
-import { lierPages, $, el, VERSION, toast, lien, embleme } from './ui.js';
+import { lierPages, $, el, VERSION, toast, lien, embleme, confirmer } from './ui.js';
 
 const jeu = makeJeu();
 lierPages();
@@ -32,3 +32,9 @@ function dessineAvatars() {
   $('avatars').replaceChildren(...AVATARS.map((a) => el('button', { class: 'btn small', 'aria-pressed': String(a.id === cur), onclick: () => { try { localStorage.setItem(KEYS.avatar, a.id); } catch (e) { toast('Mémoire pleine : le choix ne sera pas gardé.'); } dessineAvatars(); } }, a.label)));
 }
 dessineAvatars();
+
+$('raz').addEventListener('click', async () => {                     // repartir de zéro : efface cartes, gestes, deck et progression (garde le choix du combattant)
+  if (!(await confirmer({ titre: 'Tout effacer ?', texte: "Tes cartes créées, tes gestes, ton deck et ta progression seront supprimés. Il ne restera que les cartes de base. Impossible d'annuler.", oui: 'Tout effacer', dangereux: true }))) return;
+  try { Object.keys(localStorage).filter((k) => k.startsWith('gibus.') && k !== KEYS.avatar).forEach((k) => localStorage.removeItem(k)); } catch (e) { /* stockage bloqué */ }
+  location.href = lien('index.html');
+});
