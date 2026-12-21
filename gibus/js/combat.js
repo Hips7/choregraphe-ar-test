@@ -74,6 +74,7 @@ function cadrer() {
       R.pos.set(-dist, 1.05, zLook - d * 0.25); R.vise.set(0, 1.05, zLook); break;
     }
     case 'duel': { const zm = (zf + zo) / 2; R.pos.set(-p.dist, p.y, zm + (p.dz || 0) * d); R.vise.set(0, p.vy ?? p.y, zm); break; }                                    // plan de profil qui suit le milieu du duel
+    case 'gros': R.pos.set(-0.75 - 0.15 * u, 1.5, zf + d * 0.05); R.vise.set(0, 1.5, zf); break;                                                // très gros plan de profil sur le visage de celui qui encaisse
     case 'ko': R.pos.set(-2.6, 0.9, p.z + 0.2); R.vise.set(0, 0.55, p.z); break;
     default: R.pos.copy(camBase); R.vise.set(0, camBase.y, camBase.z);
   }
@@ -200,11 +201,29 @@ function sceneCorpsACorps(ex, a, b, t0) {
     if (!ok()) return;
     const r = F[a].melee([{ nom: 'poings', vit: 1.5 }, { nom: 'pied', vit: 1.6 }], now); if (!r) return;
     filmer('duel', a, 0.7, { dist: 2.9, y: 1.0, vy: 1.12 });
-    apres(t0 + 3.9, () => { if (ok()) filmer('epaule', a, 0.6); });
-    apres(t0 + 4.5, () => { if (ok()) filmer('contre', a, 0.45); });
-    r.coups.forEach((c, k) => apres(t0 + 3.2 + c.t, () => { if (!ok() || F[b].estKo) return; F[b].touche(c.zone, 0.012); fx.impact('choc', F[b].centre(c.zone === 'tete' ? 1.6 : c.zone === 'jambes' ? 0.5 : 1.15, new THREE.Vector3()), 0.7, couleurTir(ex.cartes[a], k), now); son('i' + (1 + (k % 5)), { gain: 0.55, rate: 1.1 }); shake = Math.max(shake, 0.035); gel = Math.max(gel, 0.03); }));
+    // chaque coup est joué des deux côtés : l'adversaire pare, esquive, encaisse au visage ou au ventre (coups trop rapprochés : seulement l'étincelle)
+    const cs = r.coups, ev = []; cs.forEach((c, k) => { if (k === cs.length - 1 || !ev.length || c.t - ev[ev.length - 1].c.t >= 0.26) ev.push({ c, k }); });
+    const ORDRE = ['para', 'tete', 'esquive', 'ventre', 'para'], dernier = ev.length - 1;
+    ev.forEach((e, j) => { e.type = j === dernier ? 'pied' : ORDRE[j % ORDRE.length]; });
+    if (!ev.some((e) => e.type === 'tete') && ev.length > 1) ev[Math.min(1, ev.length - 2)].type = 'tete';
+    cs.forEach((c, k) => {
+      const e = ev.find((x) => x.k === k), type = e ? e.type : null, tt = t0 + 3.2 + c.t;
+      apres(tt, () => {
+        if (!ok() || F[b].estKo) return;
+        const pos = F[b].centre(type === 'tete' ? 1.55 : c.zone === 'jambes' ? 0.5 : 1.2, new THREE.Vector3()), coul = couleurTir(ex.cartes[a], k);
+        if (type === 'esquive') { F[b].joue('baisse', 0.4); F[b].esquive(0.3); son('p4', { gain: 0.5, rate: 1.4 }); return; }   // le poing passe dans le vide
+        if (type === 'para') { F[b].joue('para', 0.35); F[b].secousse(0.7); fx.impact('choc', pos, 0.8, coul, now); son('i4', { gain: 0.7, rate: 1.2 }); shake = Math.max(shake, 0.03); return; }
+        if (type === 'tete') { F[b].touche('tete', 0.06); F[b].visage('angry', 0.7, true); filmer('gros', b, 0.5); }
+        else if (type === 'pied') { F[b].joue('plie', 0.8); F[b].touche('ventre', 0.09); F[b].visage('sad', 0.9, true); gel = Math.max(gel, 0.08); shake = Math.max(shake, 0.08); }
+        else if (type === 'ventre') { F[b].touche('ventre', 0.05); F[b].visage('surprised', 0.5, true); }
+        else { F[b].touche(c.zone, 0.01); }      // coup d'une rafale trop rapprochée : simple secousse
+        fx.impact('explosion', pos, type ? 1.0 : 0.6, coul, now); son('i' + (1 + (k % 5)), { gain: type ? 0.8 : 0.45, rate: 1.05 }); shake = Math.max(shake, type ? 0.06 : 0.03); if (type) gel = Math.max(gel, 0.04);
+      });
+      if (type === 'tete') apres(tt + 0.5, () => { if (ok()) filmer('duel', a, 0.5, { dist: 2.9, y: 1.0, vy: 1.12 }); });
+      if (type === 'pied') { apres(tt - 0.12, () => { if (ok()) filmer('contre', a, 0.4); }); apres(tt + 0.28, () => { if (ok()) filmer('gros', b, 0.6); }); }
+    });
   });
-  apres(t0 + 4.9, () => { if (!ok()) return; F[a].deplace(zA, 0.28); filmer('duel', a, 0.28, { dist: 3.4, y: 1.1 }); });
+  apres(t0 + 5.0, () => { if (!ok()) return; F[a].deplace(zA, 0.25); F[b].garde(); filmer('duel', a, 0.17, { dist: 3.6, y: 1.15 }); });
 }
 const NOM_TYPE = { choc: 'Choc ! Les deux attaquent', 'attaque-defense': 'Attaque contre défense', 'defense-defense': 'Les deux se défendent', seule: '' };
 

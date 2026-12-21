@@ -13,6 +13,12 @@ const REACT = {
   ventre: { lw: W(0.2, 0.85, 0.38), rw: W(-0.2, 0.85, 0.38), lean: 0.3, crouch: 0.2, twist: 0, kneeL: 0.05, kneeR: 0 },
   jambes: { lw: W(0.6, 0.95, 0.05), rw: W(-0.6, 0.95, 0.05), lean: 0.12, crouch: 0.4, twist: 0, kneeL: 0.28, kneeR: -0.12 },
 };
+// poses « jouées » de l'adversaire pendant un corps-à-corps : parade (avant-bras devant le visage), bas du corps plié sous le coup de pied, buste plongé pour éviter un poing
+const PROC = {
+  para: () => ({ lw: W(0.12, 1.5, 0.3), rw: W(-0.12, 1.5, 0.3), crouch: 0.2, lean: -0.06, twist: 0.15, kneeL: 0.15, kneeR: -0.1 }),
+  plie: (u) => ({ lw: W(0.25, 0.75, 0.3), rw: W(-0.25, 0.75, 0.3), lean: 0.7 * ss(u / 0.12), crouch: 0.4, kneeL: 0.25, kneeR: -0.1 }),
+  baisse: (u) => ({ lw: W(0.2, 1.1, 0.3), rw: W(-0.2, 1.1, 0.3), lean: 0.4 * ss(u / 0.1), crouch: 0.45, twist: -0.3, kneeL: 0.2, kneeR: -0.15 }),
+};
 const POSES = {
   // garde vivante : genoux fléchis, poids qui passe d'un pied à l'autre, buste qui tourne un peu, mains qui flottent
   garde: (t) => ({ lw: W(0.2 + 0.015 * Math.sin(t * 1.4), 1.35 + 0.02 * Math.sin(t * 2.6), 0.28), rw: W(-0.2 + 0.015 * Math.sin(t * 1.4 + 1), 1.35 + 0.02 * Math.sin(t * 2.6 + 1), 0.28), crouch: 0.12 + 0.018 * Math.sin(t * 2.6), kneeL: 0.13 + 0.035 * Math.sin(t * 1.4), kneeR: -0.1 - 0.035 * Math.sin(t * 1.4), lean: 0.03 + 0.02 * Math.sin(t * 1.4 + 0.8), twist: 0.07 * Math.sin(t * 0.9) }),
@@ -31,6 +37,7 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
   const dir = cote === 0 ? 1 : -1;
   const cur = new Float32Array(attitude('garde')), base = new Float32Array(N), tmp = new Float32Array(N), rp = {};
   for (const k in REACT) rp[k] = poseDe(REACT[k]);
+  let rot = 0, vrot = 0, rz = 0, vrz = 0, expr = null;   // ressorts du corps entier (recul du buste, bascule de côté) et expression du visage
   let mode = { type: 'garde' }, t = 0, rea = [], recul = 0, vrecul = 0, ko = null, vict = 0, esq = null;
   const hands = [vrm.humanoid.getNormalizedBoneNode('leftHand'), vrm.humanoid.getNormalizedBoneNode('rightHand')];
   const hips = vrm.humanoid.getNormalizedBoneNode('hips');
@@ -69,6 +76,11 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
       mode = { type: 'melee', ps, t0 }; return { coups, duree: st + 0.15 };
     },
     // déplacement le long de l'axe du duel (ruée, bond en arrière)
+    // joue une pose de PROC pendant dur secondes puis revient en garde
+    joue(nom, dur) { mode = { type: 'proc', f: PROC[nom], t0: t, dur }; },
+    // expression du visage : 'angry', 'surprised', 'sad'…, plus les yeux fermés si yeux = true (intensité qui monte vite puis retombe)
+    visage(nom, dur = 0.6, yeux = false) { expr = { nom, t0: t, dur, yeux }; },
+    secousse(f = 1) { vrecul += 1.3 * f; vrot += 3 * f; },
     deplace(zCible, dur) { dep = { z0: holder.position.z, z1: zCible, t0: t, dur }; },
     tir(t0) { mode = { type: 'tir', t0 }; },
     victoire() { vict = 1; mode = { type: 'victoire', t0: t }; },
@@ -77,12 +89,13 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
     touche(zone, force) {
       const w = Math.max(0.35, Math.min(1, 0.35 + force * 3));
       rea.push({ zone, w, t0: t }); vrecul += (0.9 + force * 6) * w;
+      if (zone === 'tete') { vrot += 9 * w; vrz += (Math.random() < 0.5 ? -1 : 1) * 7 * w; } else if (zone === 'ventre') vrot -= 8 * w; else vrot -= 3 * w;
     },
     // esquive : pas de côté très rapide (vers le fond de la scène), tenu le temps de la rafale, puis retour
     esquive(dur = 1.0) { esq = { t0: t, dur }; },
     ko() { ko = { t0: t }; rea.push({ zone: 'tete', w: 1, t0: t }); vrecul += chute ? 1.5 : 3.5; },
     get estKo() { return !!ko; },
-    reset() { dep = null; holder.position.z = z; ko = null; esq = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.x = 0; tilt.position.set(0, 0, 0); },
+    reset() { dep = null; holder.position.z = z; ko = null; esq = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.set(0, 0, 0); tilt.position.set(0, 0, 0); rot = vrot = rz = vrz = 0; expr = null; },
     // position monde de l'énergie : milieu des deux mains
     mains(out = new THREE.Vector3()) {
       out.set(0, 0, 0); let n = 0;
@@ -104,6 +117,8 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
         const P = mode.ps[i]; clipPose(P.c, Math.max(0, (sm - P.st) * P.vit), base);
         if (i > 0 && sm - P.st < 0.15) { const Q = mode.ps[i - 1], f = ss((sm - P.st) / 0.15); clipPose(Q.c, (sm - Q.st) * Q.vit, aux); for (let m = 0; m < N; m++) base[m] = aux[m] + (base[m] - aux[m]) * f; }
         const k = ss(sm / 0.2); if (k < 1) { const g = poseDe(POSES.garde(t)); for (let m = 0; m < N; m++) base[m] = g[m] + (base[m] - g[m]) * k; }
+      } else if (mode.type === 'proc') {
+        const u = t - mode.t0; base.set(poseDe(mode.f(u))); if (u > mode.dur) mode = { type: 'garde' };
       } else if (mode.type === 'charge') base.set(poseDe(POSES.charge(t, ss((t - mode.t0) / 0.6))));
       else if (mode.type === 'tir') base.set(poseDe(POSES.tir()));
       else if (mode.type === 'victoire') base.set(poseDe(POSES.victoire(t)));
@@ -125,8 +140,15 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
       // 4. recul (ressort amorti) + secousse
       vrecul -= (recul * 90 + vrecul * 14) * dt; recul += vrecul * dt; recul = Math.max(-0.1, Math.min(0.75, recul));
       const sh = rea.length ? 0.012 * Math.max(...rea.map((r) => r.w * Math.exp(-(t - r.t0) * 6))) : 0;
+      vrot -= (rot * 140 + vrot * 11) * dt; rot += vrot * dt; rot = Math.max(-0.7, Math.min(0.5, rot)); vrz -= (rz * 150 + vrz * 11) * dt; rz += vrz * dt; rz = Math.max(-0.3, Math.min(0.3, rz));
+      tilt.rotation.x = -rot; tilt.rotation.z = rz;
+      if (expr) {
+        const u = t - expr.t0, w = u > expr.dur ? 0 : ss(u / 0.06) * (1 - ss((u - expr.dur + 0.3) / 0.3)), em = vrm.expressionManager;
+        if (em) { try { em.setValue(expr.nom, 0.8 * w); if (expr.yeux) em.setValue('blink', w); em.update(); } catch (e) { /* modèle sans cette expression */ } }
+        if (u > expr.dur + 0.05) expr = null;
+      }
       tilt.position.z = -recul + (Math.random() - 0.5) * sh * 2; tilt.position.x = (Math.random() - 0.5) * sh * 2;
-      if (esq) { const u = t - esq.t0, o = ss(u / 0.09) * (1 - ss((u - esq.dur) / 0.3)); tilt.position.x += o * 0.55; tilt.position.z -= o * 0.55; tilt.position.y = -o * 0.32; tilt.rotation.x = -o * 0.35; if (u > esq.dur + 0.35) { esq = null; tilt.position.y = 0; tilt.rotation.x = 0; } }
+      if (esq) { const u = t - esq.t0, o = ss(u / 0.09) * (1 - ss((u - esq.dur) / 0.3)); tilt.position.x += o * 0.55; tilt.position.z -= o * 0.55; tilt.position.y = -o * 0.32; tilt.rotation.x -= o * 0.35; if (u > esq.dur + 0.35) { esq = null; tilt.position.y = 0; } }
       // 5. K.O. : le combattant bascule en arrière et reste au sol
       if (ko && chute) { tilt.position.z -= 0.65 * ss((t - ko.t0) / 0.9); }   // projeté en arrière pendant la chute
       else if (ko) { const u = ss((t - ko.t0 - 0.12) / 0.9); tilt.rotation.x = -u * 1.38; tilt.position.y = u * 0.1; tilt.position.z -= u * 0.55; }
