@@ -15,11 +15,17 @@ const REACT = {
 };
 // poses « jouées » de l'adversaire pendant un corps-à-corps : parade (avant-bras devant le visage), bas du corps plié sous le coup de pied, buste plongé pour éviter un poing
 const PROC = {
-  para: () => ({ lw: W(0.12, 1.5, 0.3), rw: W(-0.12, 1.5, 0.3), crouch: 0.2, lean: -0.06, twist: 0.15, kneeL: 0.15, kneeR: -0.1 }),
+  para: () => ({ lw: W(0.08, 1.68, 0.32), rw: W(-0.1, 1.6, 0.36), crouch: 0.24, lean: -0.1, twist: 0.2, kneeL: 0.2, kneeR: -0.12 }),   // avant-bras croisés devant le front
   plie: (u) => ({ lw: W(0.25, 0.75, 0.3), rw: W(-0.25, 0.75, 0.3), lean: 0.7 * ss(u / 0.12), crouch: 0.4, kneeL: 0.25, kneeR: -0.1 }),
   pousse: (u) => ({ lw: W(0.2, 1.3 + 0.02 * Math.sin(u * 31), 0.55 + 0.03 * Math.sin(u * 23)), rw: W(-0.2, 1.3 + 0.02 * Math.sin(u * 29 + 1), 0.55 + 0.03 * Math.sin(u * 19 + 2)), crouch: 0.26 + 0.07 * Math.sin(u * 4), lean: 0.12 + 0.07 * Math.sin(u * 3), twist: 0.16 * Math.sin(u * 2.5), kneeL: 0.3 + 0.1 * Math.sin(u * 2.5), kneeR: -0.18 + 0.1 * Math.sin(u * 2.5 + 1.5) }),
   course: () => ({ lw: W(0.3, 1.0, -0.35), rw: W(-0.3, 1.0, -0.35), lean: 0.45, crouch: 0.25, twist: 0, kneeL: 0.35, kneeR: -0.25 }),
   bond: () => ({ lw: W(0.4, 1.4, 0.15), rw: W(-0.4, 1.4, 0.15), lean: -0.15, crouch: 0.35, kneeL: 0.3, kneeR: 0.1 }),
+  paraBas: (u) => ({ lw: W(0.08, 1.0, 0.38), rw: W(-0.08, 1.05, 0.36), crouch: 0.28, lean: 0.18 * ss(u / 0.08), twist: -0.1, kneeL: 0.25, kneeR: -0.12 }),
+  // balayage : l'avant-bras chasse le projectile de côté
+  balaie: (u) => { const k = ss(u / 0.18); return { lw: W(0.75 - 0.95 * k, 1.2 + 0.25 * k, 0.15 + 0.4 * k), rw: W(-0.3, 1.0, 0.1), twist: -0.55 + 0.95 * k, crouch: 0.18, lean: 0.05, kneeL: 0.2, kneeR: -0.15 }; },
+  balaieD: (u) => { const k = ss(u / 0.18); return { rw: W(-0.75 + 0.95 * k, 1.2 + 0.25 * k, 0.15 + 0.4 * k), lw: W(0.3, 1.0, 0.1), twist: 0.55 - 0.95 * k, crouch: 0.18, lean: 0.05, kneeL: 0.2, kneeR: -0.15 }; },
+  // esquive penchée : la tête et le buste partent de côté, bras en garde
+  penche: (u) => ({ lw: W(0.35, 1.3, 0.15), rw: W(-0.1, 1.5, 0.3), lean: -0.28, twist: 0.7 * ss(u / 0.08), crouch: 0.3, kneeL: 0.35, kneeR: -0.05 }),
   baisse: (u) => ({ lw: W(0.2, 1.1, 0.3), rw: W(-0.2, 1.1, 0.3), lean: 0.4 * ss(u / 0.1), crouch: 0.45, twist: -0.3, kneeL: 0.2, kneeR: -0.15 }),
 };
 const POSES = {
@@ -81,7 +87,7 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
     },
     // déplacement le long de l'axe du duel (ruée, bond en arrière)
     // joue une pose de PROC pendant dur secondes puis revient en garde
-    joue(nom, dur) { mode = { type: 'proc', f: PROC[nom], t0: t, dur }; },
+    joue(nom, dur) { if (!PROC[nom]) return; mode = { type: 'proc', f: PROC[nom], t0: t, dur }; if (nom === 'penche') vrz += (Math.random() < 0.5 ? -1 : 1) * 6; else if (nom.startsWith('balaie')) vrz += (nom === 'balaie' ? 1 : -1) * 3; },
     // expression du visage : 'angry', 'surprised', 'sad'…, plus les yeux fermés si yeux = true (intensité qui monte vite puis retombe)
     visage(nom, dur = 0.6, yeux = false) { expr = { nom, t0: t, dur, yeux }; },
     secousse(f = 1) { vrecul += 1.3 * f; vrot += 3 * f; },

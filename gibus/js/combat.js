@@ -224,7 +224,6 @@ function sceneCorpsACorps(ex, a, b, t0) {
     });
   });
   apres(t0 + 5.0, () => { if (!ok()) return; F[a].deplace(zA, 0.25); filmer('duel', a, 0.17, { dist: 3.6, y: 1.15 }); });
-  apres(t0 + 5.3, () => { if (ok() && !F[b].estKo && typeDefense(ex.cartes[b]) === 'parade') F[b].joue('pousse', Math.max(T.FIRE + 1.5, ex.plan.finTirs + 1.2) - 5.3); });   // après le coup de pied, il se remet derrière son bouclier
 }
 const NOM_TYPE = { choc: 'Choc ! Les deux attaquent', 'attaque-defense': 'Attaque contre défense', 'defense-defense': 'Les deux se défendent', seule: '' };
 
@@ -278,7 +277,7 @@ function demarrerEchange() {
         }
       } else {
         const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); b.montre(false);
-        apres(t0 + T.FIRE - 1.5, () => { b.montre(true); if (!F[i].estKo) F[i].joue('pousse', Math.max(T.FIRE + 1.5, plan.finTirs + 1.2) - (T.FIRE - 1.5)); });
+        apres(t0 + T.FIRE - 1.5, () => b.montre(true));
         apres(t0 + Math.max(T.FIRE + 1.5, plan.finTirs + 1.2), () => b.montre(false));
       }
       if (plan.cotes[i].tirs.length) {                                         // contre : la parade renvoie l'énergie
@@ -313,6 +312,12 @@ function programmerTirs(ex, i, vers) {
       const tirFx = fx.tir({ z0, y0: 1.22, z1: zEnd, y1: tr.bloque ? 1.0 + (y1 - 1.0) * 0.6 : y1, t0: tL, t1: tr.bloque || rate ? tStop : tArr, couleur, rayon: 0.1 + 0.014 * niv, dir, long: 0.9 });
       ex.balls = ex.balls || []; ex.balls.push({ o: tirFx, side: i, clash: false, tr });
       son('p4', { gain: 0.5, rate: 0.9 + Math.random() * 0.25, coupe: 0.35 }); shake = Math.max(shake, 0.015); F[i].secousse(0.3);
+    });
+    apres((tr.bloque || rate ? tStop : tArr) - 0.16, () => {                                                // la cible réagit à chaque projectile : pare, balaie, se penche
+      if (F[vers].estKo || G.fini) return;
+      const choix = rate ? ['penche', 'baisse'] : tr.zone === 'tete' ? ['para', 'penche', 'balaie', 'balaieD'] : tr.zone === 'ventre' ? ['paraBas', 'balaie', 'balaieD', 'para'] : ['paraBas', 'baisse'];
+      let n = choix[Math.floor(Math.random() * choix.length)]; if (n === F[vers]._dernier) n = choix[(choix.indexOf(n) + 1) % choix.length]; F[vers]._dernier = n;
+      F[vers].joue(n, 0.38);
     });
     if (tr.bloque) apres(tStop, () => {                                                              // le tir s'écrase sur le bouclier
       if (F[i].estKo) return;
