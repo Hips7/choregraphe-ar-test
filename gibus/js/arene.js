@@ -46,7 +46,7 @@ function say(msg, sub = '', actions = null) {
 function fatal(msg, sub) {
   A.phase = 'error'; A.errors.push(msg);
   const back = document.createElement('a'); back.className = 'btn'; back.textContent = 'Retour';
-  back.href = 'index.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : '');   // le numéro de version suit : la page d'accueil se recharge aussi à jour
+  back.href = (params.get('carte') ? 'collection.html' : 'index.html') + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : '');   // le numéro de version suit : la page d'accueil se recharge aussi à jour
   say(msg, sub, [back]);
 }
 
@@ -57,6 +57,7 @@ const hashId = (t) => { let h = 2166136261; for (const c of t) { h ^= c.charCode
 const frozen = carteJeu ? { power: carteJeu.points, percent: carteJeu.pourcent, moves: carteJeu.moves, tries: 1, at: carteJeu.cree, seed: hashId(carteJeu.id) } : loadFrozen();
 const clip = carteJeu ? makeJeu().clipDeCarte(carteJeu) : loadClip();
 if (params.get('carte') && !carteJeu) { fatal('Cette carte n\'existe plus.', 'Retourne à ta collection.'); }
+else if (carteJeu && !clip) { fatal('Le geste de cette carte est illisible.', 'Tu peux la supprimer depuis ta collection.'); }
 else if (!frozen) { fatal('Aucun pouvoir à révéler.', 'Crée une carte : filme ton geste, puis appuie sur « Valider ».'); }
 else if (!clip) { fatal('Ce résultat a été figé avant cette version.', 'Efface-le sur la page précédente et filme ton geste de nouveau pour voir ton pouvoir.'); }
 else boot().catch((e) => { console.error(e); fatal('Impossible de lancer l\'arène 3D.', String(e && e.message || e)); });
@@ -209,7 +210,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
     if (av) { scene.remove(av.group); av.dispose(); }
     av = next; A.avatarId = def.id; scene.add(av.group);
     handNodes = [vrm.humanoid.getNormalizedBoneNode('leftHand'), vrm.humanoid.getNormalizedBoneNode('rightHand')];
-    try { localStorage.setItem(AVATAR_KEY, def.id); } catch (e) { /* mémoire pleine : l'avatar ne sera juste pas retenu */ }
+    try { if (!localStorage.getItem(AVATAR_KEY)) localStorage.setItem(AVATAR_KEY, def.id); } catch (e) { /* mémoire pleine : l'avatar ne sera juste pas retenu */ }   // ne remplace jamais le combattant choisi au menu
     poseAt(0); clearTrails();
   }
   const tmp = new Float32Array(99);
@@ -547,6 +548,8 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
   };
   const go = document.createElement('button'); go.className = 'go'; go.textContent = 'Révéler mon pouvoir'; go.addEventListener('click', start);
   setPhase('ready'); A.ready = true;
-  say('Ton geste est prêt.', `Ton avatar : ${AVATARS.find((a) => a.id === A.avatarId).label}.`, [go]);
+  const quitte = document.createElement('a'); quitte.className = 'btn'; quitte.textContent = carteJeu ? 'Collection' : 'Menu'; quitte.href = (carteJeu ? 'collection.html' : 'index.html') + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : '');   // toujours une sortie
+  say('Ton geste est prêt.', `Ton avatar : ${AVATARS.find((a) => a.id === A.avatarId).label}.`, [go, quitte]);
+  if (carteJeu && !document.getElementById('versCollection')) { const c = document.createElement('a'); c.className = 'btn'; c.id = 'versCollection'; c.textContent = 'Ma collection'; c.href = 'collection.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); $('after').prepend(c); }   // après la révélation : où est ma carte
   loop();
 }

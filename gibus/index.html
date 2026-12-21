@@ -6,77 +6,97 @@
 <meta name="theme-color" content="#06070d">
 <link rel="icon" href="data:,">
 <title>Gibus – menu</title>
-<link rel="stylesheet" href="css/jeu.css?v=20261221-0212">
+<link rel="stylesheet" href="css/jeu.css?v=20261221-0255">
 </head>
 <body>
 <main>
-  <div class="logo"><b>GIBUS</b><span>Ton geste devient un pouvoir</span></div>
+  <div class="logo">
+    <svg class="sigil" viewBox="0 0 400 400" aria-hidden="true">
+      <defs><radialGradient id="halo"><stop offset="0" stop-color="#9b6bff" stop-opacity=".35"/><stop offset=".55" stop-color="#5ef2ff" stop-opacity=".06"/><stop offset="1" stop-color="#07061a" stop-opacity="0"/></radialGradient></defs>
+      <circle cx="200" cy="200" r="200" fill="url(#halo)"/>
+      <g class="r1" fill="none" stroke="#e2c27a" stroke-opacity=".55" stroke-width="1.2">
+        <circle cx="200" cy="200" r="186"/><circle cx="200" cy="200" r="162"/><line x1="382.0" y1="200.0" x2="366.0" y2="200.0"/><line x1="381.0" y1="219.0" x2="371.1" y2="218.0"/><line x1="378.0" y1="237.8" x2="368.2" y2="235.8"/><line x1="373.1" y1="256.2" x2="363.6" y2="253.2"/><line x1="366.3" y1="274.0" x2="357.1" y2="270.0"/><line x1="357.6" y1="291.0" x2="343.8" y2="283.0"/><line x1="347.2" y1="307.0" x2="339.2" y2="301.1"/><line x1="335.3" y1="321.8" x2="327.8" y2="315.1"/><line x1="321.8" y1="335.3" x2="315.1" y2="327.8"/><line x1="307.0" y1="347.2" x2="301.1" y2="339.2"/><line x1="291.0" y1="357.6" x2="283.0" y2="343.8"/><line x1="274.0" y1="366.3" x2="270.0" y2="357.1"/><line x1="256.2" y1="373.1" x2="253.2" y2="363.6"/><line x1="237.8" y1="378.0" x2="235.8" y2="368.2"/><line x1="219.0" y1="381.0" x2="218.0" y2="371.1"/><line x1="200.0" y1="382.0" x2="200.0" y2="366.0"/><line x1="181.0" y1="381.0" x2="182.0" y2="371.1"/><line x1="162.2" y1="378.0" x2="164.2" y2="368.2"/><line x1="143.8" y1="373.1" x2="146.8" y2="363.6"/><line x1="126.0" y1="366.3" x2="130.0" y2="357.1"/><line x1="109.0" y1="357.6" x2="117.0" y2="343.8"/><line x1="93.0" y1="347.2" x2="98.9" y2="339.2"/><line x1="78.2" y1="335.3" x2="84.9" y2="327.8"/><line x1="64.7" y1="321.8" x2="72.2" y2="315.1"/><line x1="52.8" y1="307.0" x2="60.8" y2="301.1"/><line x1="42.4" y1="291.0" x2="56.2" y2="283.0"/><line x1="33.7" y1="274.0" x2="42.9" y2="270.0"/><line x1="26.9" y1="256.2" x2="36.4" y2="253.2"/><line x1="22.0" y1="237.8" x2="31.8" y2="235.8"/><line x1="19.0" y1="219.0" x2="28.9" y2="218.0"/><line x1="18.0" y1="200.0" x2="34.0" y2="200.0"/><line x1="19.0" y1="181.0" x2="28.9" y2="182.0"/><line x1="22.0" y1="162.2" x2="31.8" y2="164.2"/><line x1="26.9" y1="143.8" x2="36.4" y2="146.8"/><line x1="33.7" y1="126.0" x2="42.9" y2="130.0"/><line x1="42.4" y1="109.0" x2="56.2" y2="117.0"/><line x1="52.8" y1="93.0" x2="60.8" y2="98.9"/><line x1="64.7" y1="78.2" x2="72.2" y2="84.9"/><line x1="78.2" y1="64.7" x2="84.9" y2="72.2"/><line x1="93.0" y1="52.8" x2="98.9" y2="60.8"/><line x1="109.0" y1="42.4" x2="117.0" y2="56.2"/><line x1="126.0" y1="33.7" x2="130.0" y2="42.9"/><line x1="143.8" y1="26.9" x2="146.8" y2="36.4"/><line x1="162.2" y1="22.0" x2="164.2" y2="31.8"/><line x1="181.0" y1="19.0" x2="182.0" y2="28.9"/><line x1="200.0" y1="18.0" x2="200.0" y2="34.0"/><line x1="219.0" y1="19.0" x2="218.0" y2="28.9"/><line x1="237.8" y1="22.0" x2="235.8" y2="31.8"/><line x1="256.2" y1="26.9" x2="253.2" y2="36.4"/><line x1="274.0" y1="33.7" x2="270.0" y2="42.9"/><line x1="291.0" y1="42.4" x2="283.0" y2="56.2"/><line x1="307.0" y1="52.8" x2="301.1" y2="60.8"/><line x1="321.8" y1="64.7" x2="315.1" y2="72.2"/><line x1="335.3" y1="78.2" x2="327.8" y2="84.9"/><line x1="347.2" y1="93.0" x2="339.2" y2="98.9"/><line x1="357.6" y1="109.0" x2="343.8" y2="117.0"/><line x1="366.3" y1="126.0" x2="357.1" y2="130.0"/><line x1="373.1" y1="143.8" x2="363.6" y2="146.8"/><line x1="378.0" y1="162.2" x2="368.2" y2="164.2"/><line x1="381.0" y1="181.0" x2="371.1" y2="182.0"/>
+        <polygon points="200.0,38.0 340.3,281.0 59.7,281.0"/><polygon points="200.0,362.0 59.7,119.0 340.3,119.0"/>
+      </g>
+      <g class="r2" fill="none" stroke="#5ef2ff" stroke-opacity=".45" stroke-width="1">
+        <circle cx="200" cy="200" r="138"/><circle cx="200" cy="200" r="96"/><polygon points="327.5,252.8 252.8,327.5 147.2,327.5 72.5,252.8 72.5,147.2 147.2,72.5 252.8,72.5 327.5,147.2"/>
+        <g fill="#5ef2ff" fill-opacity=".5" stroke="none"><circle cx="338.6" cy="257.4" r="5"/><circle cx="257.4" cy="338.6" r="5"/><circle cx="142.6" cy="338.6" r="5"/><circle cx="61.4" cy="257.4" r="5"/><circle cx="61.4" cy="142.6" r="5"/><circle cx="142.6" cy="61.4" r="5"/><circle cx="257.4" cy="61.4" r="5"/><circle cx="338.6" cy="142.6" r="5"/></g>
+      </g>
+    </svg>
+    <b>GIBUS</b><span>Ton geste devient un pouvoir</span>
+  </div>
+  <div class="profil" id="profil" role="region" aria-label="Ma progression"></div>
   <nav class="menu" aria-label="Menu principal">
-    <a class="btn energy" id="jouer" data-page="combat.html"><span class="t">Combattre<small id="jouerSub">Contre l'ordinateur</small></span><span class="ico">⚔</span></a>
-    <a class="btn att" data-page="geste.html"><span class="t">Créer une carte<small>Filme ton geste (5 s), règle ta carte</small></span><span class="ico">✦</span></a>
-    <a class="btn" data-page="collection.html"><span class="t">Ma collection<small>Toutes tes cartes</small></span><span class="count" id="nbCartes">–</span></a>
-    <a class="btn" data-page="deck.html"><span class="t">Mon deck<small id="deckSub">5 cartes pour le combat</small></span><span class="count" id="nbDeck">–</span></a>
+    <a class="btn energy" id="jouer" data-page="combat.html"><span class="t">Combattre<small id="jouerSub">Contre l'ordinateur</small></span><svg class="ico" viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 4l10 10M20 4L10 14M7 17l-3 3M17 17l3 3M6 14l4 4M18 14l-4 4"/></svg></a>
+    <div class="tuiles">
+      <a class="btn att" data-page="geste.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/><path d="M19 3v3M17.5 4.5h3"/></svg>Créer<small>Filme ton geste</small></a>
+      <a class="btn" data-page="collection.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="9" height="14" rx="1.5" transform="rotate(-10 7.5 12)"/><rect x="11" y="4" width="9" height="14" rx="1.5" transform="rotate(8 15.5 11)"/></svg>Collection<small><span class="count" id="nbCartes">–</span></small></a>
+      <a class="btn" data-page="deck.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="3" width="12" height="17" rx="1.5"/><path d="M4 6v14a1 1 0 001 1h11"/><path d="M12 8l1.5 3 3 .4-2.2 2 .6 3-2.9-1.6-2.9 1.6.6-3-2.2-2 3-.4z"/></svg>Mon deck<small><span class="count" id="nbDeck">–</span></small></a>
+    </div>
   </nav>
-  <section class="panel" style="margin-top:20px">
+  <p class="mut small" id="deckSub" style="text-align:center;margin:10px 0 0"></p>
+  <section class="panel" style="margin-top:18px">
     <h2>Mon combattant</h2>
-    <div class="onglets" id="avatars" role="group" aria-label="Choix du combattant"></div>
+    <div class="onglets" id="avatars" role="group" aria-label="Choix du combattant" style="margin:0"></div>
   </section>
   <details class="panel" id="regles">
     <summary class="btn ghost small" style="display:flex">Comment jouer</summary>
-    <div class="stack" style="margin-top:14px;font-weight:600">
-      <p>Chaque carte vient d'un geste que tu as filmé (ou d'une carte de base). Elle est une <b>attaque</b> ou une <b>défense</b>, et sa force se répartit sur la <b>tête</b>, le <b>ventre</b> et les <b>jambes</b>.</p>
-      <p>Au combat, ton deck de <b>5 cartes</b> affronte celui de l'ordinateur. À chaque manche, tu poses des cartes une par une, dans la limite de <b>1000 points</b>. Les deux cartes sont révélées en même temps.</p>
-      <p>Attaque contre défense : dégâts = attaque − défense, zone par zone. La tête compte ×1,5, le ventre ×1, les jambes ×0,75. Jambes touchées : la prochaine carte adverse perd 20 %. Deux attaques qui se rencontrent se choquent : les deux reçoivent leurs dégâts.</p>
-      <p class="note">Valeurs provisoires, à confirmer : vie de départ 2000 ; le ventre n'a pas d'effet spécial ; défense contre défense : il ne se passe rien ; une carte ne se joue qu'une fois par manche.</p>
+    <div class="stack" style="margin-top:14px;font-weight:500">
+      <p>Chaque carte vient d'un geste que tu as filmé (ou d'une carte de base). C'est une <b>attaque</b>, une <b>parade</b> ou une <b>esquive</b>, et sa force se répartit sur la <b>tête</b>, le <b>ventre</b> et les <b>jambes</b>.</p>
+      <p>Au combat, ton deck de <b>5 cartes</b> affronte celui de l'ordinateur. Chacun choisit une carte en secret, puis les deux sont révélées en même temps. Une manche s'arrête quand les <b>1000 points</b> sont dépensés.</p>
+      <p><b>Attaque contre parade</b> : dégâts = attaque − parade, zone par zone (tête ×1,5, ventre ×1, jambes ×0,75). Si la parade est plus forte, la moitié du surplus revient à l'attaquant, et l'énergie bloquée renforce ta prochaine attaque (<b>élan</b>).</p>
+      <p><b>Esquive</b> : tout ou rien. Plus forte que l'attaque, tu évites tout ; sinon tu prends tout. <b>Ventre</b> touché : ta prochaine attaque −20 %. <b>Jambes</b> touchées : ta prochaine défense −20 %. Deux attaques se choquent : les deux encaissent.</p>
+      <p class="note">Valeurs provisoires, à confirmer : vie 2000, élan 40 % de l'énergie bloquée, plafond 1000 et deck de 5.</p>
     </div>
   </details>
   <p class="mut small" style="text-align:center;margin-top:18px">Prototype · tout reste sur ton téléphone, rien n'est envoyé. <span id="ver"></span></p>
 </main>
 <script type="importmap">
 { "imports": {
-  "./js/app.js": "./js/app.js?v=20261221-0212",
-  "./js/arene.js": "./js/arene.js?v=20261221-0212",
-  "./js/attaque.js": "./js/attaque.js?v=20261221-0212",
-  "./js/avatar.js": "./js/avatar.js?v=20261221-0212",
-  "./js/captation-crop.js": "./js/captation-crop.js?v=20261221-0212",
-  "./js/captation-test.js": "./js/captation-test.js?v=20261221-0212",
-  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261221-0212",
-  "./js/carte.js": "./js/carte.js?v=20261221-0212",
-  "./js/clip.js": "./js/clip.js?v=20261221-0212",
-  "./js/collection.js": "./js/collection.js?v=20261221-0212",
-  "./js/combat-fx.js": "./js/combat-fx.js?v=20261221-0212",
-  "./js/combat.js": "./js/combat.js?v=20261221-0212",
-  "./js/combattant.js": "./js/combattant.js?v=20261221-0212",
-  "./js/creer.js": "./js/creer.js?v=20261221-0212",
-  "./js/deck.js": "./js/deck.js?v=20261221-0212",
-  "./js/duel-plan.js": "./js/duel-plan.js?v=20261221-0212",
-  "./js/effets.js": "./js/effets.js?v=20261221-0212",
-  "./js/esprit.js": "./js/esprit.js?v=20261221-0212",
-  "./js/frame.js": "./js/frame.js?v=20261221-0212",
-  "./js/gestes-base.js": "./js/gestes-base.js?v=20261221-0212",
-  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261221-0212",
-  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261221-0212",
-  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261221-0212",
-  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261221-0212",
-  "./js/jeu.js": "./js/jeu.js?v=20261221-0212",
-  "./js/menu-lien.js": "./js/menu-lien.js?v=20261221-0212",
-  "./js/menu.js": "./js/menu.js?v=20261221-0212",
-  "./js/mocap-test.js": "./js/mocap-test.js?v=20261221-0212",
-  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261221-0212",
-  "./js/naturel.js": "./js/naturel.js?v=20261221-0212",
-  "./js/planche.js": "./js/planche.js?v=20261221-0212",
-  "./js/pose.js": "./js/pose.js?v=20261221-0212",
-  "./js/pouvoir.js": "./js/pouvoir.js?v=20261221-0212",
-  "./js/regles.js": "./js/regles.js?v=20261221-0212",
-  "./js/similarity.js": "./js/similarity.js?v=20261221-0212",
-  "./js/son.js": "./js/son.js?v=20261221-0212",
-  "./js/sons.js": "./js/sons.js?v=20261221-0212",
-  "./js/store.js": "./js/store.js?v=20261221-0212",
-  "./js/styles.js": "./js/styles.js?v=20261221-0212",
-  "./js/ui.js": "./js/ui.js?v=20261221-0212",
-  "./js/voix.js": "./js/voix.js?v=20261221-0212"
+  "./js/app.js": "./js/app.js?v=20261221-0255",
+  "./js/arene.js": "./js/arene.js?v=20261221-0255",
+  "./js/attaque.js": "./js/attaque.js?v=20261221-0255",
+  "./js/avatar.js": "./js/avatar.js?v=20261221-0255",
+  "./js/captation-crop.js": "./js/captation-crop.js?v=20261221-0255",
+  "./js/captation-test.js": "./js/captation-test.js?v=20261221-0255",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261221-0255",
+  "./js/carte.js": "./js/carte.js?v=20261221-0255",
+  "./js/clip.js": "./js/clip.js?v=20261221-0255",
+  "./js/collection.js": "./js/collection.js?v=20261221-0255",
+  "./js/combat-fx.js": "./js/combat-fx.js?v=20261221-0255",
+  "./js/combat.js": "./js/combat.js?v=20261221-0255",
+  "./js/combattant.js": "./js/combattant.js?v=20261221-0255",
+  "./js/creer.js": "./js/creer.js?v=20261221-0255",
+  "./js/deck.js": "./js/deck.js?v=20261221-0255",
+  "./js/duel-plan.js": "./js/duel-plan.js?v=20261221-0255",
+  "./js/effets.js": "./js/effets.js?v=20261221-0255",
+  "./js/esprit.js": "./js/esprit.js?v=20261221-0255",
+  "./js/frame.js": "./js/frame.js?v=20261221-0255",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261221-0255",
+  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261221-0255",
+  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261221-0255",
+  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261221-0255",
+  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261221-0255",
+  "./js/jeu.js": "./js/jeu.js?v=20261221-0255",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261221-0255",
+  "./js/menu.js": "./js/menu.js?v=20261221-0255",
+  "./js/mocap-test.js": "./js/mocap-test.js?v=20261221-0255",
+  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261221-0255",
+  "./js/naturel.js": "./js/naturel.js?v=20261221-0255",
+  "./js/planche.js": "./js/planche.js?v=20261221-0255",
+  "./js/pose.js": "./js/pose.js?v=20261221-0255",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261221-0255",
+  "./js/profil.js": "./js/profil.js?v=20261221-0255",
+  "./js/regles.js": "./js/regles.js?v=20261221-0255",
+  "./js/similarity.js": "./js/similarity.js?v=20261221-0255",
+  "./js/son.js": "./js/son.js?v=20261221-0255",
+  "./js/sons.js": "./js/sons.js?v=20261221-0255",
+  "./js/store.js": "./js/store.js?v=20261221-0255",
+  "./js/styles.js": "./js/styles.js?v=20261221-0255",
+  "./js/ui.js": "./js/ui.js?v=20261221-0255",
+  "./js/voix.js": "./js/voix.js?v=20261221-0255"
 } }
 </script>
-<script type="module" src="js/menu.js?v=20261221-0212"></script>
+<script type="module" src="js/menu.js?v=20261221-0255"></script>
 </body>
 </html>

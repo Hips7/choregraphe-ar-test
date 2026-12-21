@@ -2,7 +2,7 @@
 import { makeJeu } from './jeu.js';
 import { NB_DECK, ZONES, pointsParZone } from './regles.js';
 import { niveauDe } from './sons.js';
-import { lierPages, aller, $, el, carteElement, fenetre, confirmer, toast } from './ui.js';
+import { lierPages, aller, $, el, carteElement, fenetre, confirmer, toast, genreNom } from './ui.js';
 
 lierPages();
 const jeu = makeJeu();
@@ -25,10 +25,10 @@ function detail(c) {
   const pz = pointsParZone(c);
   const f = fenetre([
     el('div', { class: 'fiche' }, carteElement(c, { zones: false }),
-      el('div', { class: 'row' }, el('span', { class: 'badge ' + (c.genre === 'attaque' ? 'att' : 'def') }, c.genre === 'attaque' ? 'Attaque' : 'Défense'), el('span', { class: 'badge base' }, 'Niveau ' + niveauDe(c.points)), c.base && el('span', { class: 'badge base' }, 'Carte de base'))),
+      el('div', { class: 'row' }, el('span', { class: 'badge ' + (c.genre === 'attaque' ? 'att' : 'def') }, genreNom(c)), el('span', { class: 'badge base' }, 'Niveau ' + niveauDe(c.points)), c.base && el('span', { class: 'badge base' }, 'Carte de base'))),
     el('div', {}, ...ZONES.map((z) => el('div', { class: 'row', style: 'justify-content:space-between;padding:4px 0' }, el('span', {}, z.nom + ' · ' + c.repartition[z.id] + ' %'),
-      el('span', { class: 'mut' }, c.genre === 'attaque' ? `${Math.round(pz[z.id])} pts → ${Math.round(pz[z.id] * z.mult)} dégâts` : `bloque ${Math.round(pz[z.id])}`)))),
-    el('p', { class: 'mut small' }, `${c.moves} mouvement${c.moves > 1 ? 's' : ''} · ${c.pourcent} % de ressemblance`),
+      el('span', { class: 'mut' }, c.genre === 'attaque' ? `${Math.round(pz[z.id])} pts → ${Math.round(pz[z.id] * z.mult)} dégâts` : c.defense === 'esquive' ? `${Math.round(pz[z.id])} pts d'esquive` : `bloque ${Math.round(pz[z.id])}`)))),
+    el('p', { class: 'mut small' }, `${c.moves} mouvement${c.moves > 1 ? 's' : ''}` + (c.base ? '' : ` · ${c.pourcent} % de ressemblance`)),
     el('div', { class: 'actions' },
       el('a', { class: 'btn energy', href: '#', onclick: (e) => { e.preventDefault(); aller('pouvoir.html?carte=' + encodeURIComponent(c.id)); } }, 'Voir le pouvoir'),
       el('button', { class: 'btn', id: 'bDeck', onclick: () => {

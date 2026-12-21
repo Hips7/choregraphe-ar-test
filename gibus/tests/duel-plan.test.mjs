@@ -35,7 +35,7 @@ test('attaque contre défense : coups bloqués quand la zone est entièrement d�
   assert.equal(p.type, 'attaque-defense');
   const t = p.cotes[0].tirs; assert.ok(t.some((x) => x.bloque)); assert.ok(t.every((x) => x.touche === (x.dmg >= 1)));
   assert.ok(t.filter((x) => x.touche).every((x) => x.corps > x.contact), 'le corps réagit juste après le bouclier');
-  const p2 = planifier([d, a], echange(d, a), st); assert.equal(p2.cotes[0].tirs.length, 0); assert.equal(p2.cotes[1].tirs.length, a.moves);
+  const p2 = planifier([d, a], echange(d, a), st); assert.ok(p2.cotes[0].tirs.every((x) => x.riposte), "la défense ne tire que le contre"); assert.equal(p2.cotes[1].tirs.length, a.moves);
 });
 
 test('choc : deux séries de coups, contact au milieu puis réaction des deux corps ; défense contre défense : 8 s sans coup', () => {
@@ -50,7 +50,7 @@ test('toutes les paires de cartes de base : la somme des dégâts des coups = le
     const res = echange(a, b, m, 0), p = planifier([a, b], res, st);
     for (const [i, sur] of [[1, res.surA], [0, res.surB]]) {
       const tirs = p.cotes[i].tirs; if (!tirs.length) { assert.equal(sur.total, 0); continue; }
-      assert.ok(Math.abs(tirs.reduce((s, t) => s + t.dmg, 0) - sur.total) < 1e-6, `${a.id} vs ${b.id}`); assert.ok(tirs.every((t) => ZONES.some((z) => z.id === t.zone)));
+      assert.ok(Math.abs(tirs.reduce((s, t) => s + t.dmg, 0) - sur.total) < 1e-6, `${a.id} vs ${b.id}`); assert.equal(tirs.some((t) => t.riposte), sur.contre > 0); assert.ok(tirs.every((t) => ZONES.some((z) => z.id === t.zone)));
     }
   }
 });

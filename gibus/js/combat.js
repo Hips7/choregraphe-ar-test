@@ -2,7 +2,7 @@
 // Les règles (dégâts, manches, choix de l'ordinateur) viennent de regles.js ; le minutage des coups de duel-plan.js ; ici : la mise en scène.
 import * as THREE from 'three';
 import { makeJeu, AVATARS } from './jeu.js';
-import { ZONES, PLAFOND, echange, cartesJouables, resteManche, mancheContinue, nouveauCombat, verifier, choixOrdinateur, carteAuHasard } from './regles.js';
+import { ZONES, PLAFOND, echange, majMalus, typeDefense, cartesJouables, resteManche, mancheContinue, nouveauCombat, verifier, choixOrdinateur, carteAuHasard } from './regles.js';
 import { planifier, T } from './duel-plan.js';
 import { STYLES } from './styles.js';
 import { clipDe } from './gestes-base.js';
@@ -10,7 +10,8 @@ import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
 import { makeBus, makeGroup } from './son.js';
 import { makeCombattant } from './combattant.js';
 import { makeDecor, makeFx, ZONE_Y } from './combat-fx.js';
-import { $, el, carteElement, carteCanvas, lierPages, confirmer, aller, virgule } from './ui.js';
+import { makeProfil, ligueDe, recompense, PROFIL_VIDE } from './profil.js';
+import { $, el, carteElement, carteCanvas, lierPages, confirmer, aller, virgule, genreNom } from './ui.js';
 
 const DIST = 2.6, params = new URLSearchParams(location.search);
 const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
@@ -21,7 +22,8 @@ const FIRST_PICK = 15, TOUR_PICK = 10;                                        //
 lierPages();
 
 const jeu = makeJeu(), deckJ = jeu.deck(), pret = jeu.deckPret(deckJ);
-const G = { combat: nouveauCombat(), mains: [deckJ, jeu.deckOrdinateur()], jouees: [[], []], depense: [0, 0], malus: [0, 0], dernier: [null, null], choix: [null, null], pick: null, ex: null, fini: false, mort: [false, false], vie0: [0, 0] };
+const G = { combat: nouveauCombat(), mains: [deckJ, jeu.deckOrdinateur()], jouees: [[], []], depense: [0, 0], malus: [{}, {}], malusVu: [{}, {}], hab: [{ n: 0, att: 0 }, { n: 0, att: 0 }], dernier: [null, null], choix: [null, null], pick: null, ex: null, fini: false, mort: [false, false], vie0: [0, 0] };
+if (LOCAL && params.get('mains')) { const [m0, m1] = params.get('mains').split('|').map((l) => l.split(',').map((id) => jeu.parId('base-' + id)).filter(Boolean)); if (m0.length) G.mains[0] = m0; if (m1.length) G.mains[1] = m1; }   // tests : mains imposées
 window.__gibus = { G, get now() { return now; }, get F() { return F; }, camera: () => camera, scene: () => scene };
 let camChoc = false, gel = 0;
 let now = 0, slow = 1, shake = 0, ac = null, bus = null, grp = null, sons = null;
@@ -107,11 +109,20 @@ function degats(i, n) {
   e.classList.remove('pop'); void e.offsetWidth; e.classList.add('on', 'pop'); clearTimeout(degT[i]);
   degT[i] = setTimeout(() => { e.classList.remove('on'); degCum[i] = 0; }, 1800);
 }
-function majVie(i) { const f = Math.max(0, G.combat.vie[i] / G.combat.vieMax[i]); vieEl[i].style.transform = `scaleX(${f})`; pvEl[i].textContent = Math.max(0, Math.round(G.combat.vie[i])); vieAff[i] = f; }
+function majVie(i) { const f = Math.max(0, G.combat.vie[i] / G.combat.vieMax[i]); vieEl[i].style.transform = `scaleX(${f})`; pvEl[i].textContent = Math.round(G.combat.vie[i]); pvEl[i].classList.toggle('neg', G.combat.vie[i] < 0); vieAff[i] = f; }
 function trainee(dt) { for (const i of [0, 1]) { if (traAff[i] > vieAff[i]) traAff[i] = Math.max(vieAff[i], traAff[i] - dt * 0.35); else traAff[i] = vieAff[i]; traEl[i].style.transform = `scaleX(${traAff[i]})`; } }
+// état du joueur : budget de la manche + malus / élan en cours (pastilles)
+function etatTexte(m) {
+  const t = [];
+  if (m.attaque > 0) t.push('<i class="mal">Attaque −20 %</i>');
+  if (m.defense > 0) t.push('<i class="mal">Défense −20 %</i>');
+  if (m.elan > 0) t.push(`<i class="elan">Élan +${m.elan}</i>`);
+  return t.join('');
+}
 function majBudget() {
-  const r = resteManche(G.depense[0]), b = $('budget'); b.textContent = `Points ${r} / ${PLAFOND}` + (G.malus[0] > 0 ? ' · prochaine carte −20 %' : '');
-  b.classList.toggle('bas', G.malus[0] > 0 || r < 300); $('manche').textContent = 'Manche ' + G.combat.manche;
+  const r = resteManche(G.depense[0]), b = $('budget'); b.innerHTML = `<span>Points ${r} / ${PLAFOND}</span>` + etatTexte(G.malusVu[0]);   // malus affichés seulement après le coup (jamais de révélation en avance)
+  b.classList.toggle('bas', r < 300); $('manche').textContent = 'Manche ' + G.combat.manche;
+  const o = $('etatO'); if (o) o.innerHTML = etatTexte(G.malusVu[1]);
 }
 function flotter(pos, html, cls = '') {
   const v = pos.clone().project(camera), d = el('div', { class: 'flot ' + cls }); d.innerHTML = html;
@@ -130,7 +141,9 @@ function renderMain() {
   if (!peut) G.sel = null;
   for (const c of G.mains[0]) {
     const jouee = G.jouees[0].includes(c.id), ok = jou.includes(c), choisie = G.choix[0] === c, sel = G.sel === c;
-    const e = carteElement(c, { zones: true, choisie, grise: !jouee && !ok && !choisie, badge: !jouee && G.malus[0] > 0 ? '−20 %' : '' });
+    const mod = G.malusVu[0] || {}, badge = jouee ? '' : c.genre === 'attaque' && mod.elan > 0 ? `+${mod.elan}` + (mod.attaque > 0 ? ' · −20 %' : '') : mod[c.genre] > 0 ? '−20 %' : '';
+    const e = carteElement(c, { zones: true, choisie, grise: !jouee && !ok && !choisie, badge });
+    if (badge) e.classList.add(badge.startsWith('+') ? 'bonus' : 'malus');
     if (jouee) e.classList.add('jouee'); if (choisie) e.classList.add('verrou'); if (sel) e.classList.add('selection');
     if (jouee) e.append(el('div', { class: 'raison' }, 'Jouée'));
     else if (!ok && !choisie) e.append(el('div', { class: 'raison' }, `Trop chère : ${reste} pts restants`));
@@ -140,12 +153,13 @@ function renderMain() {
   }
   const j = $('jouer'); j.hidden = !(peut && G.sel); if (G.sel) j.querySelector('span').textContent = G.sel.nom;
 }
+const choixOrdi = () => choixOrdinateur(jouables(1), G.dernier[0], Math.random, { moi: G.malus[1], adv: G.malus[0], habitude: G.hab[0] });
 // 1er toucher : la carte monte et grossit ; « Jouer » la lance
 function selectionner(c) { if (!G.pick || G.choix[0]) return; G.sel = G.sel === c ? null : c; renderMain(); son('i1', { gain: 0.35 }); }
 function choisirJoueur(c) {
   if (!G.pick || G.choix[0] || !jouables(0).includes(c)) return;
   G.choix[0] = c; G.sel = null; renderMain(); majAide(); son('i2', { gain: 0.6 });
-  if (!G.choix[1]) G.choix[1] = choixOrdinateur(jouables(1), G.dernier[0], Math.random);   // l'ordinateur a « réfléchi » pendant ce temps
+  if (!G.choix[1]) G.choix[1] = choixOrdi();   // l'ordinateur a « réfléchi » pendant ce temps
   $('aTon').classList.remove('on'); apres(now + 0.5, demarrerEchange);
 }
 function majAide() {
@@ -164,7 +178,7 @@ function majAide() {
 // ---------- révélation simultanée ----------
 function grande(c) {
   const f = el('div', { class: 'f' }, carteElement(c, { zones: true })), d = el('div', { class: 'd' }, el('div', { class: 'carte' }, carteCanvas(c, true)));
-  const g = el('div', { class: 'grande' }, el('div', { class: 'in' }, f, d), el('div', { class: 'legende' }, c.genre === 'attaque' ? 'Attaque' : 'Défense'));
+  const g = el('div', { class: 'grande' }, el('div', { class: 'in' }, f, d), el('div', { class: 'legende' }, genreNom(c)));
   return g;
 }
 function reveler(cartes) {
@@ -180,13 +194,18 @@ function demarrerEchange() {
   if (G.fini || G.ex) return;
   if (!G.choix[0] || !G.choix[1]) { apres(now + 0.25, demarrerEchange); return; }     // l'ordinateur n'a pas encore choisi : on attend un instant
   const cartes = [G.choix[0], G.choix[1]]; G.choix = [null, null]; G.pick = null;
-  for (const i of [0, 1]) { G.jouees[i].push(cartes[i].id); G.depense[i] += cartes[i].points; }
+  for (const i of [0, 1]) { G.jouees[i].push(cartes[i].id); G.depense[i] += cartes[i].points; G.hab[i].n++; if (cartes[i].genre === 'attaque') G.hab[i].att++; }
   const malus = [...G.malus], res = echange(cartes[0], cartes[1], malus[0], malus[1]), plan = planifier(cartes, res, styleDe);
-  G.malus = [res.surA.malusSuivant, res.surB.malusSuivant];
+  G.malus = [majMalus(malus[0], cartes[0], res.surA.malusSuivant), majMalus(malus[1], cartes[1], res.surB.malusSuivant)];
   G.vie0 = [...G.combat.vie];
   const suite = mancheContinue(G.mains[0], G.jouees[0], G.depense[0], G.mains[1], G.jouees[1], G.depense[1]);
   const t0 = now, ex = G.ex = { t0, cartes, res, plan, suite, cum: [0, 0], annule: false, malus };
   majBudget(); renderMain(); reveler(cartes);
+  if (res.type === 'defense-defense') {                                         // deux gardes : rien ne se passe, l'échange est court (3,5 s au lieu de 8)
+    for (const i of [0, 1]) { const c = cartes[i]; if (typeDefense(c) === 'parade') { const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); apres(t0 + 1.8, () => b.montre(true)); apres(t0 + 3.2, () => b.montre(false)); } }
+    apres(t0 + 1.8, () => typeEchange('Deux gardes : échange perdu'));
+    apres(t0 + 3.5, () => finEchange(ex)); return;
+  }
   // cinématique : après la révélation des cartes, 3 plans pendant l'incantation, un plan de charge, puis le suivi du tir
   {
     const att = [0, 1].filter((i) => cartes[i].genre === 'attaque'), a = att.length ? att[Math.floor(Math.random() * att.length)] : Math.floor(Math.random() * 2), b = 1 - a;
@@ -208,9 +227,25 @@ function demarrerEchange() {
   for (const i of [0, 1]) {
     const c = cartes[i], vers = 1 - i;
     if (c.genre === 'defense') {
-      const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); b.montre(false);
-      apres(t0 + T.FIRE - 1.5, () => b.montre(true));
-      apres(t0 + Math.max(T.FIRE + 1.5, plan.finTirs + 1.2), () => b.montre(false));
+      const recu = i === 0 ? res.surA : res.surB, adv = cartes[vers];
+      if (typeDefense(c) === 'esquive') {
+        // esquive : pas de bouclier ; réussie = pas de côté au moment où la rafale arrive ; ratée = le pas arrive trop tard
+        if (adv && adv.genre === 'attaque') {
+          const t1 = plan.cotes[vers].tirs[0], arrivee = t0 + plan.fireAt + (t1 ? t1.H : 0.3);
+          apres(arrivee - (recu.esquive ? 0.18 : -0.25), () => { if (!F[i].estKo) F[i].esquive(recu.esquive ? Math.max(0.6, plan.finTirs - T.FIRE) : 0.35); });
+          if (recu.esquive) apres(arrivee, () => { flotter(F[i].centre(1.45, new THREE.Vector3()), 'ESQUIVE', 'esq'); son('p4', { gain: 0.8, rate: 1.3 }); });
+        }
+      } else {
+        const b = boucliers[i]; b.regle(c.repartition, couleurTir(c, 0)); b.montre(false);
+        apres(t0 + T.FIRE - 1.5, () => b.montre(true));
+        apres(t0 + Math.max(T.FIRE + 1.5, plan.finTirs + 1.2), () => b.montre(false));
+      }
+      if (plan.cotes[i].tirs.length) {                                         // contre : la parade renvoie l'énergie
+        const t1 = plan.cotes[i].tirs[0];
+        apres(t0 + plan.fireAt + t1.S - 0.3, () => { if (F[i].estKo) return; F[i].tir(now); flotter(F[i].centre(1.95, new THREE.Vector3()), 'CONTRE', 'contre'); boucliers[i].flash('ventre', 1); son('i2', { gain: 0.9 }); });
+        programmerTirs(ex, i, vers);
+      }
+      if (recu.malusSuivant.elan > 0) apres(t0 + plan.finTirs + 0.6, () => { if (!G.fini && i === 0) flotter(F[i].centre(2.1, new THREE.Vector3()), `ÉLAN +${recu.malusSuivant.elan}`, 'elan'); });
     } else {
       apres(t0 + T.FIRE - T.CHARGE, () => F[i].charge(now));
       apres(t0 + T.FIRE, () => F[i].tir(now));
@@ -224,14 +259,17 @@ function demarrerEchange() {
 
 function programmerTirs(ex, i, vers) {
   const c = ex.cartes[i], plan = ex.plan, dir = i === 0 ? 1 : -1, zAtt = i === 0 ? 0 : DIST, zVic = vers === 0 ? 0 : DIST;
-  plan.cotes[i].tirs.forEach((tr) => {
-    const tL = ex.t0 + plan.fireAt + tr.S, tArr = ex.t0 + plan.fireAt + (plan.type === 'choc' ? tr.corps : tr.H);
+  plan.cotes[i].tirs.forEach((tr0) => {
+    let tr = tr0; const tL = ex.t0 + plan.fireAt + tr.S, tArr = ex.t0 + plan.fireAt + (plan.type === 'choc' ? tr.corps : tr.H);
     const z0 = zAtt + dir * 0.45, y1 = ZONE_Y[tr.zone] + (Math.random() - 0.5) * 0.12, zBody = zVic - dir * 0.28, zShield = zVic - dir * 0.85;
-    const tStop = tr.bloque ? tL + (tArr - tL) * Math.abs((zShield - z0) / (zBody - z0)) : tArr;
-    const zEnd = tr.bloque ? zShield : zBody, couleur = couleurTir(c, tr.k), niv = niveauDe(c.points);
+    const esq = typeDefense(ex.cartes[vers]) === 'esquive';
+    if (esq) tr = { ...tr, bloque: false };                                                          // esquive : pas de bouclier, la rafale passe (ou touche)
+    const rate = esq && (vers === 0 ? ex.res.surA : ex.res.surB).esquive, zLoin = zVic + dir * 2.2;   // esquive réussie : la rafale file dans le vide
+    const tStop = tr.bloque ? tL + (tArr - tL) * Math.abs((zShield - z0) / (zBody - z0)) : rate ? tL + (tArr - tL) * Math.abs((zLoin - z0) / (zBody - z0)) : tArr;
+    const zEnd = tr.bloque ? zShield : rate ? zLoin : zBody, couleur = couleurTir(c, tr.k), niv = niveauDe(c.points);
     apres(tL, () => {
       if (F[i].estKo) return;
-      const tirFx = fx.tir({ z0, y0: 1.22, z1: zEnd, y1: tr.bloque ? 1.0 + (y1 - 1.0) * 0.6 : y1, t0: tL, t1: tr.bloque ? tStop : tArr, couleur, rayon: 0.1 + 0.014 * niv, dir, long: 0.9 });
+      const tirFx = fx.tir({ z0, y0: 1.22, z1: zEnd, y1: tr.bloque ? 1.0 + (y1 - 1.0) * 0.6 : y1, t0: tL, t1: tr.bloque || rate ? tStop : tArr, couleur, rayon: 0.1 + 0.014 * niv, dir, long: 0.9 });
       ex.balls = ex.balls || []; ex.balls.push({ o: tirFx, side: i, clash: false, tr });
       son('p4', { gain: 0.5, rate: 0.9 + Math.random() * 0.25, coupe: 0.35 }); shake = Math.max(shake, 0.015);
     });
@@ -250,13 +288,13 @@ function toucher(ex, i, vers, tr, pos, c, niv) {
   const dmg = Math.round(ex.cum[vers] + tr.dmg) - Math.round(ex.cum[vers]); ex.cum[vers] += tr.dmg;
   if (!tr.touche && dmg < 1) return;
   if (dmg < 1) return;
-  G.combat.vie[vers] = Math.max(0, G.vie0[vers] - Math.round(ex.cum[vers])); majVie(vers);
+  G.combat.vie[vers] = G.vie0[vers] - Math.round(ex.cum[vers]); majVie(vers);
   const force = dmg / G.combat.vieMax[vers], taille = 1.0 + 0.1 * niv + Math.min(1, force * 8) * 0.8;
   fx.impact('explosion', pos, taille, couleurTir(c, tr.k), now); F[vers].touche(tr.zone, force);
   degats(vers, dmg);
   const dernier = tr.k === plan_n(ex, i) - 1;
   gel = Math.max(gel, dernier ? 0.12 : force > 0.03 ? 0.07 : 0.035);                          // arrêt sur image à l'impact
-  if (dernier) { slow = 0.35; apres(now + 0.22, () => { if (!G.fini) slow = 1; }); }       // ralenti sur le dernier coup
+  if (dernier) { slow = 0.35; negatif(); apres(now + 0.22, () => { if (!G.fini) slow = 1; }); }       // ralenti + image négative sur le dernier coup
   son('n' + pad(Math.max(1, niv - (tr.k < plan_n(ex, i) - 1 ? 2 : 0))), { gain: tr.k === plan_n(ex, i) - 1 ? 1 : 0.7, rate: 0.95 + Math.random() * 0.1, coupe: tr.k === plan_n(ex, i) - 1 ? 0 : 0.4 });
   shake = Math.max(shake, 0.03 + Math.min(0.12, force * 1.4)); if (tr.k === plan_n(ex, i) - 1 || force > 0.05) flash(0.1 + Math.min(0.5, force * 3));
   if (tr.zone === 'jambes' && dmg >= 1) { /* le −20 % est déjà noté dans G.malus ; message dans le budget */ }
@@ -275,6 +313,9 @@ function verifierChocs() {
         fx.impact('choc', p, 1.8 + 0.1 * niv, couleurTir(ex.cartes[0], 0), now); fx.impact('explosion', p, 1.2, couleurTir(ex.cartes[1], 0), now, 0.03); son('n' + pad(niv), { gain: 0.9, coupe: 0.6 }); shake = Math.max(shake, 0.1); flash(0.35); break; } } }
 }
 
+// image d'impact : une image en négatif au dernier coup (règle anime : au plus 3 flashs par seconde)
+let dernierNeg = -9;
+function negatif() { if (now - dernierNeg < 0.34 || matchMedia('(prefers-reduced-motion: reduce)').matches) return; dernierNeg = now; const n = $('negatif'); n.style.opacity = 1; setTimeout(() => { n.style.opacity = 0; }, 60); }
 function flash(a) { const f = $('flash'); f.style.opacity = Math.min(0.85, a); setTimeout(() => { f.style.opacity = 0; }, 60); }
 
 // ---------- choix suivants ----------
@@ -283,7 +324,7 @@ function ouvrirChoix(duree, premiere) {
   renderMain(); majAide();
   // l'ordinateur décide à un moment au hasard de la fenêtre
   const delai = premiere ? 0.4 + Math.random() * 1.4 : duree * (0.25 + Math.random() * 0.5);
-  apres(now + delai, () => { if (G.fini || !G.pick || G.choix[1]) return; G.choix[1] = choixOrdinateur(jouables(1), G.dernier[0], Math.random); });
+  apres(now + delai, () => { if (G.fini || !G.pick || G.choix[1]) return; G.choix[1] = choixOrdi(); });
   if (AUTO) apres(now + 0.9, () => { const j = jouables(0); if (G.pick && !G.choix[0] && j.length) choisirJoueur(j[Math.floor(Math.random() * j.length)]); });
   const at = $('aTon'); at.classList.remove('on'); void at.offsetWidth; at.classList.add('on'); son('i3', { gain: 0.5 });   // relance l'animation à chaque tour
 }
@@ -293,12 +334,15 @@ function bilan(html, ms = 2200) { const b = $('bilan'); b.innerHTML = html; b.cl
 function finEchange(ex) {
   if (G.ex !== ex || G.fini) return;
   // vies exactes : les coups ont déjà fait descendre les barres au fil de l'eau ; on recale sur le total de l'échange (aucun double décompte)
-  G.combat.vie = G.vie0.map((v, i) => Math.max(0, v - (i === 0 ? ex.res.surA.total : ex.res.surB.total)));
+  G.combat.vie = G.vie0.map((v, i) => v - (i === 0 ? ex.res.surA.total : ex.res.surB.total));
   majVie(0); majVie(1); verifier(G.combat);
-  G.dernier = [ex.cartes[0], ex.cartes[1]]; G.ex = null; typeEchange('');
+  G.dernier = [ex.cartes[0], ex.cartes[1]]; G.ex = null; typeEchange(''); G.malusVu = G.malus.map((m) => ({ ...m })); majBudget();
   if (G.combat.fini) return finCombat();
   const fait = ex.res.surB.total, recu = ex.res.surA.total;
-  if (ex.suite && ex.res.surA.malusSuivant) bilan('<small>Jambes touchées : ta prochaine carte −20 %</small>', 1800);   // seul message gardé : il change ton choix
+  { const m = ex.res.surA.malusSuivant, t = [];                                  // seuls messages gardés : ils changent ton choix suivant
+    if (m.attaque) t.push('Ventre touché : ta prochaine attaque −20 %'); if (m.defense) t.push('Jambes touchées : ta prochaine défense −20 %');
+    if (m.elan) t.push(`Énergie absorbée : ta prochaine attaque +${m.elan}`);
+    if (ex.suite && t.length) bilan('<small>' + t.join('<br>') + '</small>', 2200); }
   void fait; void recu; renderMain();
   G.pick = null; $('bulle').hidden = true;
   if (ex.suite) { apres(now + 0.9, () => { if (!G.fini) ouvrirChoix(TOUR_PICK, false); }); return; }
@@ -306,7 +350,7 @@ function finEchange(ex) {
 }
 function finDeManche() {
   const jPrec = G.jouees, dPrec = G.depense;
-  G.combat.manche++; verifier(G.combat, true); G.malus = [0, 0]; G.jouees = [[], []]; G.depense = [0, 0]; G.choix = [null, null];
+  G.combat.manche++; verifier(G.combat, true); G.malus = [{}, {}]; G.malusVu = [{}, {}]; G.jouees = [[], []]; G.depense = [0, 0]; G.choix = [null, null];
   if (G.combat.fini) return finCombat();
   for (const i of [0, 1]) F[i].garde();
   const pourquoi = cartesJouables(G.mains[0], jPrec[0], dPrec[0]).length === 0 ? `Tu n'as plus de carte jouable (${resteManche(dPrec[0])} points restants sur ${PLAFOND}).` : `L'ordinateur n'a plus de carte jouable.`;
@@ -328,8 +372,27 @@ function finCombat() {
   if (v === 0) F[0].victoire(); else if (v === 1) F[1].victoire();
   if (v === 'nul') { F[0].defaite(); F[1].defaite(); }
   $('finTitre').textContent = nul ? 'Match nul' : gagne ? 'Victoire' : 'Défaite'; $('finTitre').classList.toggle('perdu', !gagne);
-  $('finTxt').textContent = nul ? 'Les deux combattants sont à terre en même temps.' : gagne ? `Tu as battu l'ordinateur en ${G.combat.manche} manche${G.combat.manche > 1 ? 's' : ''}.` : `L'ordinateur gagne. Il te restait ${Math.round(G.combat.vie[0])} points de vie.`;
-  apres(now + (G.mort.some(Boolean) ? 1.4 : 0.4), () => { $('fin').hidden = false; lierPages(); });
+  const [v0, v1] = G.combat.vie.map(Math.round), lesDeux = v0 <= 0 && v1 <= 0;
+  $('finTxt').textContent = nul ? 'Égalité parfaite : les deux combattants finissent avec la même vie.'
+    : lesDeux ? `Les deux tombent ! ${gagne ? 'Tu' : 'L\'ordinateur'} reste${gagne ? 's' : ''} le moins touché (${v0} contre ${v1}).`
+      : gagne ? (v1 <= 0 ? `Tu as battu l'ordinateur en ${G.combat.manche} manche${G.combat.manche > 1 ? 's' : ''}.` : `Fin des manches : il te reste ${v0} points de vie, l'ordinateur ${v1}.`)
+        : v0 <= 0 ? `L'ordinateur gagne. Il lui restait ${v1} points de vie.` : `Fin des manches : il te reste ${v0} points de vie, l'ordinateur ${v1}.`;
+  // récompense (points, trophées, série) : rangée sur le téléphone, affichée en compteurs qui défilent
+  let r = null;
+  const res = nul ? 'nul' : gagne ? 'victoire' : 'defaite', opts = { contreOrdi: true, degatsInfliges: G.combat.vieMax[1] - G.combat.vie[1] };
+  try { r = AUTO ? recompense(PROFIL_VIDE, res, opts) : makeProfil().enregistrer(res, opts); } catch (e) { /* mémoire pleine : pas de récompense gardée */ }
+  apres(now + (G.mort.some(Boolean) ? 1.4 : 0.4), () => { $('fin').hidden = false; lierPages(); if (r) gains(r); });
+}
+
+function gains(r) {
+  const g = r.gain, L = ligueDe(r.profil.trophees);
+  const bloc = (n, txt, moins) => { const v = el('span', {}, '0'), d = el('div', { class: moins ? 'moins' : '' }, v, el('small', {}, txt)); compte(v, n); return d; };
+  $('gains').replaceChildren(bloc(g.points, 'points'), bloc(g.trophees, `trophées · ligue ${L.nom}`, g.trophees < 0), ...(g.serie > 1 ? [bloc(g.serie, 'victoires de suite')] : []));
+  if (g.promotion) { const p = $('promo'); p.textContent = `Promotion : ligue ${g.promotion.nom} !`; p.hidden = false; son('m', { gain: 0.6 }); }
+}
+function compte(e, n) {                                                        // compteur qui défile (0,9 s), signe affiché
+  const t0 = performance.now(), f = (t) => { const u = Math.min(1, (t - t0) / 900), v = Math.round(n * (1 - Math.pow(1 - u, 3))); e.textContent = (n > 0 ? '+' : '') + v; if (u < 1) requestAnimationFrame(f); };
+  requestAnimationFrame(f);
 }
 
 // ---------- qualité adaptative : si le téléphone peine (moins de ~28 images/s), on baisse la résolution puis on retire les contours noirs ----------
@@ -374,7 +437,7 @@ function image(dtR) {
     const inc = ex ? (now - (ex.t0 + T.REVEAL)) / (T.FIRE - T.REVEAL) : -1, actif = inc > 0 && inc < 1.02 && !F[i].estKo, col = ex ? couleurTir(ex.cartes[i], 0) : 0xffffff;
     fx.aura(i, F[i].centre(1.0, vecA), 1.4 + 1.6 * Math.max(0, Math.min(1, inc)), col, actif ? 0.12 + 0.3 * Math.min(1, inc) : 0);
     F[i].mainsSep(vecL, vecR); fx.trace(i * 2, vecL, col, actif); fx.trace(i * 2 + 1, vecR, col, actif);
-    if (ex && ex.cartes[i].genre === 'defense') boucliers[i].maj(dt, Math.min(1, Math.max(0, (now - (ex.t0 + T.FIRE - 1.5)) / 0.8)) || (boucliers[i].g.visible ? 0.001 : 0));
+    if (ex && ex.cartes[i].genre === 'defense') boucliers[i].maj(dt, Math.min(1, Math.max(0, (now - (ex.t0 + (ex.res.type === 'defense-defense' ? 1.8 : T.FIRE - 1.5))) / 0.8)) || (boucliers[i].g.visible ? 0.001 : 0));
   }
   verifierChocs(); fx.maj(now, dt); trainee(dt); majAide();
   shake = Math.max(0, shake - dtR * 0.5);

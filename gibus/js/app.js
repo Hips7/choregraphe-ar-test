@@ -1,7 +1,7 @@
 // Gibus – prototype « geste 5 s + score ». Écrans, caméra, prises, essais, validation.
 import { parler } from './voix.js';
 import { buildClip } from './clip.js';
-import { loadFrozen, saveFrozen, saveClip, clearFrozen } from './store.js';
+import { loadFrozen, saveFrozen, saveClip, loadClip, clearFrozen } from './store.js';
 import { hashClip } from './pouvoir.js';
 import { prepareTrack, compareTracks, analyzeMovements, computePower, poseAt, KP_LIST, LIMB_PAIRS, DURATION, SIM_MIN, SIM_MAX, MAX_MOVES, POWER_CAP } from './similarity.js';
 import { bodyInFrame, FrameGate, inFrameRatio, MARGIN } from './frame.js';
@@ -490,6 +490,7 @@ document.addEventListener('visibilitychange', async () => {
 document.querySelectorAll('a[data-page]').forEach((a) => { a.href = a.dataset.page + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); });   // le numéro de version suit les liens
 if (simSpecs) $('debug').textContent = ' · mode simulation';
 S.frozen = loadFrozen();
+if (S.frozen && !loadClip()) { clearFrozen(); S.frozen = null; }   // résultat sans geste 3D lisible : on repart à zéro (sinon boucle entre les deux pages)
 if (S.frozen) S.phase = 'frozen';
 render();
 requestAnimationFrame(tick);

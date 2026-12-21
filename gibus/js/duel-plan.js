@@ -54,6 +54,14 @@ export function planifier(cartes, res, style) {
     });
     return { carte: c, genre: 'attaque', tirs };
   });
+  // contre de la parade : quand la dernière attaque s'est écrasée sur le bouclier, le défenseur renvoie l'énergie en 3 coups rapides
+  const finAtt = Math.max(0, ...cotes.map((c) => (c.tirs.length ? c.tirs[c.tirs.length - 1].corps : 0)));
+  cotes.forEach((c, i) => {
+    const contre = recu[1 - i].contre || 0;
+    if (c.genre !== 'defense' || contre <= 0) return;
+    const n = 3, zones = ['tete', 'ventre', 'ventre'];
+    c.tirs = Array.from({ length: n }, (_, k) => { const S = finAtt + 0.45 + k * 0.11, v = 11 - k * 2, H = S + TRAVEL / v; return { k, S, v, H, zone: zones[k], dmg: contre / n, touche: true, bloque: false, riposte: true, brut: contre / n, contact: H, corps: H }; });
+  });
   const fin = Math.max(0, ...cotes.map((c) => (c.tirs.length ? c.tirs[c.tirs.length - 1].corps : 0)));
   const duree = Math.max(T.MIN, T.FIRE + fin + T.QUEUE);
   return { type, cotes, duree, fireAt: T.FIRE, finTirs: T.FIRE + fin };

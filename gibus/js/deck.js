@@ -11,7 +11,7 @@ function dessine() {
   const ids = jeu.deckIds(), deck = ids.map(jeu.parId), prêt = jeu.deckPret(deck);
   $('slots').replaceChildren(...Array.from({ length: NB_DECK }, (_, i) => {
     const c = deck[i], s = el('div', { class: 'slot' }, c ? null : String(i + 1));
-    if (c) { const k = carteElement(c, { zones: false }); k.addEventListener('click', () => retirer(c)); s.append(k); }
+    if (c) { const k = carteElement(c, { zones: false }); k.tabIndex = 0; k.setAttribute('role', 'button'); k.setAttribute('aria-label', 'Retirer ' + c.nom + ' du deck'); k.addEventListener('click', () => retirer(c)); k.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); retirer(c); } }); s.append(k); }
     return s;
   }));
   const att = deck.filter((c) => c.genre === 'attaque').length;

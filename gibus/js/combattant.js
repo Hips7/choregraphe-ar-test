@@ -31,7 +31,7 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
   const dir = cote === 0 ? 1 : -1;
   const cur = new Float32Array(attitude('garde')), base = new Float32Array(N), tmp = new Float32Array(N), rp = {};
   for (const k in REACT) rp[k] = poseDe(REACT[k]);
-  let mode = { type: 'garde' }, t = 0, rea = [], recul = 0, vrecul = 0, ko = null, vict = 0;
+  let mode = { type: 'garde' }, t = 0, rea = [], recul = 0, vrecul = 0, ko = null, vict = 0, esq = null;
   const hands = [vrm.humanoid.getNormalizedBoneNode('leftHand'), vrm.humanoid.getNormalizedBoneNode('rightHand')];
   const hips = vrm.humanoid.getNormalizedBoneNode('hips');
   const vec = new THREE.Vector3();
@@ -57,9 +57,11 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
       const w = Math.max(0.35, Math.min(1, 0.35 + force * 3));
       rea.push({ zone, w, t0: t }); vrecul += (0.9 + force * 6) * w;
     },
+    // esquive : pas de côté très rapide (vers le fond de la scène), tenu le temps de la rafale, puis retour
+    esquive(dur = 1.0) { esq = { t0: t, dur }; },
     ko() { ko = { t0: t }; rea.push({ zone: 'tete', w: 1, t0: t }); vrecul += 3.5; },
     get estKo() { return !!ko; },
-    reset() { ko = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.x = 0; tilt.position.set(0, 0, 0); },
+    reset() { ko = null; esq = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.x = 0; tilt.position.set(0, 0, 0); },
     // position monde de l'énergie : milieu des deux mains
     mains(out = new THREE.Vector3()) {
       out.set(0, 0, 0); let n = 0;
@@ -94,6 +96,7 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
       vrecul -= (recul * 90 + vrecul * 14) * dt; recul += vrecul * dt; recul = Math.max(-0.1, Math.min(0.75, recul));
       const sh = rea.length ? 0.012 * Math.max(...rea.map((r) => r.w * Math.exp(-(t - r.t0) * 6))) : 0;
       tilt.position.z = -recul + (Math.random() - 0.5) * sh * 2; tilt.position.x = (Math.random() - 0.5) * sh * 2;
+      if (esq) { const u = t - esq.t0, o = ss(u / 0.09) * (1 - ss((u - esq.dur) / 0.3)); tilt.position.x += o * 0.55; tilt.position.z -= o * 0.55; tilt.position.y = -o * 0.32; tilt.rotation.x = -o * 0.35; if (u > esq.dur + 0.35) { esq = null; tilt.position.y = 0; tilt.rotation.x = 0; } }
       // 5. K.O. : le combattant bascule en arrière et reste au sol
       if (ko) { const u = ss((t - ko.t0 - 0.12) / 0.9); tilt.rotation.x = -u * 1.38; tilt.position.y = u * 0.1; tilt.position.z -= u * 0.55; }
     },

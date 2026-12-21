@@ -15,7 +15,7 @@ export const AVATARS = [
 export const STYLES_IDS = ['tigre', 'foudre', 'sakura', 'montagne', 'vent'];
 
 // ---------- cartes de base (jouables tout de suite, sans rien filmer) ----------
-const B = (id, nom, genre, points, repartition, style, geste) => ({ id: 'base-' + id, nom, genre, points, repartition, style, moves: GESTES[geste].moves, pourcent: 100, geste: { type: 'base', id: geste }, cree: '2026-12-20T00:00:00.000Z', base: true });
+const B = (id, nom, genre, points, repartition, style, geste, defense) => ({ id: 'base-' + id, nom, genre, ...(genre === 'defense' ? { defense: defense || 'parade' } : {}), points, repartition, style, moves: GESTES[geste].moves, pourcent: 100, geste: { type: 'base', id: geste }, cree: '2026-12-20T00:00:00.000Z', base: true });
 export const CARTES_BASE = [
   B('tigre', 'Rugissement du Tigre', 'attaque', 420, { tete: 30, ventre: 50, jambes: 20 }, 'tigre', 'frappes'),
   B('foudre', 'Dragon de Foudre', 'attaque', 500, { tete: 60, ventre: 30, jambes: 10 }, 'foudre', 'lance'),
@@ -25,18 +25,18 @@ export const CARTES_BASE = [
   B('pierre', 'Garde de Pierre', 'defense', 350, { tete: 30, ventre: 40, jambes: 30 }, 'montagne', 'garde'),
   B('croix', 'Croix de Fer', 'defense', 450, { tete: 50, ventre: 40, jambes: 10 }, 'tigre', 'croix'),
   B('mur', 'Mur du Silence', 'defense', 300, { tete: 20, ventre: 60, jambes: 20 }, 'foudre', 'mur'),
-  B('jade', 'Ondes de Jade', 'defense', 250, { tete: 30, ventre: 30, jambes: 40 }, 'vent', 'ondes'),
+  B('jade', 'Pas de Jade', 'defense', 440, { tete: 30, ventre: 30, jambes: 40 }, 'vent', 'ondes', 'esquive'),   // esquive : tout ou rien
 ];
 export const DECK_DEFAUT = ['base-tigre', 'base-foudre', 'base-montagne', 'base-pierre', 'base-croix'];
 
 // ---------- vérification d'une carte (jamais de donnée bancale dans le jeu) ----------
 export function carteValide(c) {
-  return !!c && typeof c.id === 'string' && typeof c.nom === 'string' && c.nom.length > 0 && (c.genre === 'attaque' || c.genre === 'defense')
+  return !!c && typeof c.id === 'string' && typeof c.nom === 'string' && c.nom.length > 0 && (c.genre === 'attaque' || c.genre === 'defense') && (c.defense == null || c.defense === 'parade' || c.defense === 'esquive')
     && Number.isFinite(c.points) && c.points >= 0 && c.points <= PUISSANCE_MAX && repartitionValide(c.repartition)
     && STYLES_IDS.includes(c.style) && Number.isFinite(c.moves) && c.geste && (c.geste.type === 'filme' || (c.geste.type === 'base' && !!GESTES[c.geste.id]));
 }
 
-export function makeJeu(storage = typeof localStorage !== 'undefined' ? localStorage : null) {
+export function makeJeu(storage = stockageLocal()) {
   const lire = (k) => { try { const v = storage.getItem(k); return v == null ? null : JSON.parse(v); } catch (e) { return null; } };
   const ecrire = (k, v) => { try { storage.setItem(k, JSON.stringify(v)); return true; } catch (e) { console.warn('stockage local refusé', e); return false; } };
   const retirer = (k) => { try { storage.removeItem(k); } catch (e) { /* rien */ } };
@@ -53,17 +53,18 @@ export function makeJeu(storage = typeof localStorage !== 'undefined' ? localSto
   }
 
   // créer une carte à partir d'un geste filmé et des réglages du joueur ; renvoie la carte ou null (mémoire pleine)
-  function creerCarte({ nom, genre, points, repartition, style, moves, pourcent, clip }) {
+  function creerCarte({ nom, genre, defense, points, repartition, style, moves, pourcent, clip }) {
     const id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-    const carte = { id, nom: String(nom || '').trim().slice(0, 28) || 'Ma carte', genre, points: Math.round(points), repartition: { ...repartition }, style, moves: Math.max(1, Math.min(12, Math.round(moves))), pourcent: Math.round(pourcent || 0), geste: { type: 'filme' }, cree: new Date().toISOString() };
+    const carte = { id, nom: String(nom || '').trim().slice(0, 28) || 'Ma carte', genre, ...(genre === 'defense' ? { defense: defense === 'esquive' ? 'esquive' : 'parade' } : {}), points: Math.round(points), repartition: { ...repartition }, style, moves: Math.max(1, Math.min(12, Math.round(moves))), pourcent: Math.round(pourcent || 0), geste: { type: 'filme' }, cree: new Date().toISOString() };
     if (!carteValide(carte) || !clip) return null;
     if (!ecrire(KEYS.clip(id), packClip(clip))) return null;
-    if (!ecrire(KEYS.cartes, [...cartesJoueur(), carte])) { retirer(KEYS.clip(id)); return null; }
+    const brutes = () => { const l = lire(KEYS.cartes); return Array.isArray(l) ? l : []; };
+    if (!ecrire(KEYS.cartes, [...brutes(), carte])) { retirer(KEYS.clip(id)); return null; }
     return carte;
   }
   function supprimerCarte(id) {
     const c = cartesJoueur().find((x) => x.id === id); if (!c) return false;
-    ecrire(KEYS.cartes, cartesJoueur().filter((x) => x.id !== id)); retirer(KEYS.clip(id));
+    ecrire(KEYS.cartes, (Array.isArray(lire(KEYS.cartes)) ? lire(KEYS.cartes) : []).filter((x) => !x || x.id !== id)); retirer(KEYS.clip(id));   // liste brute : une carte devenue illisible n'est jamais effacée en silence
     ecrire(KEYS.deck, deckIds().filter((x) => x !== id));
     return true;
   }
@@ -91,3 +92,6 @@ export function makeJeu(storage = typeof localStorage !== 'undefined' ? localSto
 }
 
 export { REPARTITION_DEFAUT };
+
+// localStorage peut lever une exception quand Chrome bloque les données du site : on renvoie alors null (le jeu marche sans mémoire)
+function stockageLocal() { try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch (e) { return null; } }

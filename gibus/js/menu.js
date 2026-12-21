@@ -1,18 +1,28 @@
-// Menu principal : état de la collection et du deck, choix du combattant.
+// Menu principal : progression (ligue, trophées, points), état de la collection et du deck, choix du combattant.
 import { makeJeu, AVATARS, KEYS } from './jeu.js';
-import { lierPages, $, el, VERSION, toast, lien } from './ui.js';
+import { makeProfil, ligueDe } from './profil.js';
+import { lierPages, $, el, VERSION, toast, lien, embleme } from './ui.js';
 
 const jeu = makeJeu();
 lierPages();
 const deck = jeu.deck(), pret = jeu.deckPret(deck);
-$('nbCartes').textContent = String(jeu.toutes().length);
-$('nbDeck').textContent = deck.length + '/5';
-$('deckSub').textContent = pret.ok ? 'Prêt pour le combat' : pret.raison;
+$('nbCartes').textContent = jeu.toutes().length + ' cartes';
+$('nbDeck').textContent = deck.length + ' / 5';
+$('deckSub').textContent = pret.ok ? '' : pret.raison;
 if (!pret.ok) {
   const j = $('jouer'); j.setAttribute('aria-disabled', 'true'); $('jouerSub').textContent = 'D\'abord, complète ton deck';
-  j.addEventListener('click', (e) => { e.preventDefault(); toast(pret.raison); setTimeout(() => { location.href = lien('deck.html'); }, 900); });
+  j.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); toast(pret.raison); setTimeout(() => { location.href = lien('deck.html'); }, 900); }, true);
 }
 if (VERSION) $('ver').textContent = '· v' + VERSION;
+
+// progression : emblème de la ligue, trophées vers la ligue suivante, points, série
+const P = makeProfil().lire(), L = ligueDe(P.trophees);
+$('profil').replaceChildren(
+  embleme(L.rang),
+  el('div', { class: 'ligue' }, 'Ligue ' + L.nom),
+  el('div', { class: 'chiffres' }, `${P.points} pts`, el('small', {}, P.serie > 1 ? `Série de ${P.serie} victoires` : `${P.victoires} victoire${P.victoires > 1 ? 's' : ''}`)),
+  el('div', {}, el('div', { class: 'jauge', role: 'progressbar', 'aria-valuenow': String(Math.round(L.progres * 100)), 'aria-valuemin': '0', 'aria-valuemax': '100' }, el('i', { style: `width:${Math.round(L.progres * 100)}%` })),
+    el('small', { class: 'mut', style: 'font-size:.75rem' }, L.suivante ? `${P.trophees} / ${L.suivante.min} trophées vers ${L.suivante.nom}` : `${P.trophees} trophées · ligue la plus haute`)));
 
 // combattant : trois personnages au choix, retenu sur le téléphone
 const choisi = () => { const id = jeu.avatar(); return AVATARS.some((a) => a.id === id) ? id : AVATARS[0].id; };
