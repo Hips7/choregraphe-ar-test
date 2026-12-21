@@ -1,6 +1,8 @@
 // Geste 3D d'un joueur : les points « monde » de MediaPipe (en mètres) réduits à 15 images/s sur 5 s,
 // remis dans le repère de three.js (Y vers le haut) avec les pieds posés au sol. Pur : testable sans navigateur.
 
+import { corrigerJambes } from './jambes.js';
+
 export const CLIP_FPS = 15, CLIP_SEC = 5, NL = 33, STRIDE = NL * 3;
 const N = CLIP_FPS * CLIP_SEC;
 const MAX_GAP_S = 0.1;            // une image brute à plus de 0,1 s de l'instant voulu ne compte pas
@@ -25,19 +27,20 @@ function axisSigns(ok) {
 }
 
 // frames : [{ t (s), w : 33 × {x,y,z} (MediaPipe : Y vers le bas) | null, lm? : points image }] → { n, fps, data: Float32Array(n*99) } | null
-export function buildClip(frames) {
+// opts.jambes : corrige les jambes avec les points image (js/jambes.js) ; opts.aspect : largeur / hauteur de l'image. Sans option : inchangé.
+export function buildClip(frames, opts = {}) {
   const ok = frames.filter((f) => f && f.w && f.w.length >= NL && Number.isFinite(f.t));
   if (!ok.length) return null;
   const { fx, fz } = axisSigns(ok);
   // 1. image brute la plus proche de chaque instant de sortie
-  let raw = new Array(N).fill(null), found = 0, j = 0;
+  let raw = new Array(N).fill(null), found = 0, j = 0; const lms = new Array(N).fill(null);
   for (let i = 0; i < N; i++) {
     const t = i / CLIP_FPS;
     while (j + 1 < ok.length && Math.abs(ok[j + 1].t - t) <= Math.abs(ok[j].t - t)) j++;
     if (Math.abs(ok[j].t - t) > MAX_GAP_S) continue;
     const a = new Float32Array(STRIDE);
     for (let k = 0; k < NL; k++) { const p = ok[j].w[k]; a[k * 3] = fx * p.x; a[k * 3 + 1] = -p.y; a[k * 3 + 2] = -fz * p.z; }
-    if (a.every(Number.isFinite)) { raw[i] = a; found++; }
+    if (a.every(Number.isFinite)) { raw[i] = a; found++; lms[i] = ok[j].lm || null; }
   }
   if (found < N * MIN_VALID) return null;
   // 2. combler les trous : interpolation entre les deux images voisines, recopie aux extrémités
@@ -56,6 +59,8 @@ export function buildClip(frames) {
     for (let d = -1; d <= 1; d++) { const k = i + d; if (k < 0 || k >= N) continue; const w = SMOOTH[d + 1]; acc += raw[k][m] * w; ws += w; }
     data[i * STRIDE + m] = acc / ws;
   }
+  // 3 bis. jambes corrigées à partir de l'image (sur demande)
+  const jambes = opts.jambes ? corrigerJambes(data, N, lms, opts.aspect) : null;
   // 4. le sol : à chaque image le point le plus bas touche Y = 0. (Les points « monde » sont centrés sur les hanches : on ne voit
   //    ni saut ni accroupissement en hauteur, seulement les jambes qui se plient. Si on laissait les hanches à hauteur fixe,
   //    l'avatar flotterait quand le joueur plie les genoux.)
@@ -63,7 +68,7 @@ export function buildClip(frames) {
     const off = Math.min(...FEET.map((f) => data[i * STRIDE + f * 3 + 1]));
     for (let k = 0; k < NL; k++) data[i * STRIDE + k * 3 + 1] -= off;
   }
-  return { n: N, fps: CLIP_FPS, data };
+  return jambes ? { n: N, fps: CLIP_FPS, data, jambes } : { n: N, fps: CLIP_FPS, data };
 }
 
 // Rangement compact : millimètres en entiers → ~40 Ko en JSON, stockable sur le téléphone
