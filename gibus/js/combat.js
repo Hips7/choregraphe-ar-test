@@ -73,6 +73,7 @@ function cadrer() {
       const k = ease(u), zLook = zf + d * 0.5 + (p.zFin - (zf + d * 0.5)) * k, dist = 2.3 + 1.0 * k;
       R.pos.set(-dist, 1.05, zLook - d * 0.25); R.vise.set(0, 1.05, zLook); break;
     }
+    case 'duel': { const zm = (zf + zo) / 2; R.pos.set(-p.dist, p.y, zm + (p.dz || 0) * d); R.vise.set(0, p.vy ?? p.y, zm); break; }                                    // plan de profil qui suit le milieu du duel
     case 'ko': R.pos.set(-2.6, 0.9, p.z + 0.2); R.vise.set(0, 0.55, p.z); break;
     default: R.pos.copy(camBase); R.vise.set(0, camBase.y, camBase.z);
   }
@@ -190,6 +191,21 @@ function reveler(cartes) {
   apres(now + 0.25, () => { $('gP').classList.add('face'); $('gO').classList.add('face'); son('p1', { gain: 0.7 }); });
   apres(now + 1.75, () => r.classList.remove('on'));
 }
+// scène de corps-à-corps (étape 1) : après le début du geste, l'attaquant se rue sur l'adversaire, l'enchaîne de coups de poing et d'un coup de pied (vraies captures), puis bondit en arrière pour charger son pouvoir
+function sceneCorpsACorps(ex, a, b, t0) {
+  const ok = () => G.ex === ex && !G.fini, zA = F[a].holder.position.z, zB = F[b].holder.position.z, zCible = zB - F[a].dir * 0.95;
+  apres(t0 + 1.75, () => { if (ok()) filmer('visage', a, 1.15); });
+  apres(t0 + 2.9, () => { if (!ok()) return; F[a].deplace(zCible, 0.32); F[b].garde(); filmer('duel', a, 0.35, { dist: 3.6, y: 1.15 }); son('p4', { gain: 0.6, rate: 1.5, coupe: 0.2 }); shake = Math.max(shake, 0.02); });
+  apres(t0 + 3.2, () => {
+    if (!ok()) return;
+    const r = F[a].melee([{ nom: 'poings', vit: 1.5 }, { nom: 'pied', vit: 1.6 }], now); if (!r) return;
+    filmer('duel', a, 0.7, { dist: 2.9, y: 1.0, vy: 1.12 });
+    apres(t0 + 3.9, () => { if (ok()) filmer('epaule', a, 0.6); });
+    apres(t0 + 4.5, () => { if (ok()) filmer('contre', a, 0.45); });
+    r.coups.forEach((c, k) => apres(t0 + 3.2 + c.t, () => { if (!ok() || F[b].estKo) return; F[b].touche(c.zone, 0.012); fx.impact('choc', F[b].centre(c.zone === 'tete' ? 1.6 : c.zone === 'jambes' ? 0.5 : 1.15, new THREE.Vector3()), 0.7, couleurTir(ex.cartes[a], k), now); son('i' + (1 + (k % 5)), { gain: 0.55, rate: 1.1 }); shake = Math.max(shake, 0.035); gel = Math.max(gel, 0.03); }));
+  });
+  apres(t0 + 4.9, () => { if (!ok()) return; F[a].deplace(zA, 0.28); filmer('duel', a, 0.28, { dist: 3.4, y: 1.1 }); });
+}
 const NOM_TYPE = { choc: 'Choc ! Les deux attaquent', 'attaque-defense': 'Attaque contre défense', 'defense-defense': 'Les deux se défendent', seule: '' };
 
 // ---------- un échange ----------
@@ -213,7 +229,9 @@ function demarrerEchange() {
   {
     const att = [0, 1].filter((i) => cartes[i].genre === 'attaque'), a = att.length ? att[Math.floor(Math.random() * att.length)] : Math.floor(Math.random() * 2), b = 1 - a;
     const debut = t0 + 1.75, fin = t0 + T.FIRE - T.CHARGE, n = 3, pas = (fin - debut) / n;
-    const seq = [['visage', a], ['orbite', att.length === 2 || cartes[b].genre === 'defense' ? b : a], [Math.random() < 0.5 ? 'contre' : 'plongee', a]];
+    const scene = att.length === 1 && F[a].melee && !F[a].estKo;
+    if (scene) { sceneCorpsACorps(ex, a, b, t0); }
+    const seq = scene ? [] : [['visage', a], ['orbite', att.length === 2 || cartes[b].genre === 'defense' ? b : a], [Math.random() < 0.5 ? 'contre' : 'plongee', a]];
     seq.forEach(([type, i], k) => apres(debut + k * pas, () => { if (G.ex === ex && !G.fini) filmer(type, i, pas); }));
     apres(fin, () => { if (G.ex === ex && !G.fini) { filmer(att.length ? 'epaule' : 'large', att.length ? a : 0, T.CHARGE); if (!att.length) planLarge(false); slow = 0.75; } });
     apres(t0 + T.FIRE, () => {

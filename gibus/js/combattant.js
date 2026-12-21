@@ -39,6 +39,11 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
   let chute = null;
   try { const j = await (await fetch(new URL('../mocap/chute-recul.json', import.meta.url))).json(); chute = { n: j.n, fps: j.fps, data: Float32Array.from(j.d, (v) => v / 1000) }; } catch (e) { chute = null; }
 
+  // corps-à-corps : morceaux de vraies captures (tools/faire-melee.mjs), enchaînés en fondu ; chaque coup connu (instant, zone) sert à faire réagir l'adversaire
+  const melees = {};
+  for (const nom of ['poings', 'pied']) { try { const j = await (await fetch(new URL(`../mocap/melee-${nom}.json`, import.meta.url))).json(); melees[nom] = { n: j.n, fps: j.fps, data: Float32Array.from(j.d, (v) => v / 1000), coups: j.coups }; } catch (e) { /* absent : pas de corps-à-corps */ } }
+  const aux = new Float32Array(N); let dep = null;
+
   function clipPose(clip, sec, out) {
     const f = Math.min(clip.n - 1, Math.max(0, sec * clip.fps)), i = Math.floor(f), j = Math.min(clip.n - 1, i + 1), k = f - i;
     for (let m = 0; m < N; m++) out[m] = clip.data[i * N + m] * (1 - k) + clip.data[j * N + m] * k;
@@ -52,6 +57,19 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
     // joue le geste de la carte (secondes depuis t0), puis tient la dernière image
     geste(clip, t0, vitesse = 1.2) { mode = { type: 'clip', clip, t0, vitesse }; },
     charge(t0) { mode = { type: 'charge', t0 }; },
+    // corps-à-corps : enchaîne les morceaux [{ nom, vit }] ; renvoie les coups [{ t (s depuis le début), zone }] ou null si les captures manquent
+    melee(morceaux, t0) {
+      if (!morceaux.every((m) => melees[m.nom])) return null;
+      let st = 0; const ps = [], coups = [];
+      for (const m of morceaux) {
+        const c = melees[m.nom], d = c.n / c.fps / m.vit; ps.push({ c, vit: m.vit, st });
+        for (const x of c.coups) if (x.m.startsWith('poing') || x.m.startsWith('pied')) { const tt = st + x.t / m.vit; if (!coups.length || tt - coups[coups.length - 1].t > 0.12) coups.push({ t: tt, zone: x.m.startsWith('pied') ? (x.y < 0.5 ? 'jambes' : 'ventre') : x.y > 1.3 ? 'tete' : 'ventre' }); }
+        st += d - 0.15;
+      }
+      mode = { type: 'melee', ps, t0 }; return { coups, duree: st + 0.15 };
+    },
+    // déplacement le long de l'axe du duel (ruée, bond en arrière)
+    deplace(zCible, dur) { dep = { z0: holder.position.z, z1: zCible, t0: t, dur }; },
     tir(t0) { mode = { type: 'tir', t0 }; },
     victoire() { vict = 1; mode = { type: 'victoire', t0: t }; },
     defaite() { mode = { type: 'defaite' }; },
@@ -64,7 +82,7 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
     esquive(dur = 1.0) { esq = { t0: t, dur }; },
     ko() { ko = { t0: t }; rea.push({ zone: 'tete', w: 1, t0: t }); vrecul += chute ? 1.5 : 3.5; },
     get estKo() { return !!ko; },
-    reset() { ko = null; esq = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.x = 0; tilt.position.set(0, 0, 0); },
+    reset() { dep = null; holder.position.z = z; ko = null; esq = null; vict = 0; rea = []; recul = 0; vrecul = 0; mode = { type: 'garde' }; tilt.rotation.x = 0; tilt.position.set(0, 0, 0); },
     // position monde de l'énergie : milieu des deux mains
     mains(out = new THREE.Vector3()) {
       out.set(0, 0, 0); let n = 0;
@@ -75,11 +93,17 @@ export async function makeCombattant({ url, cote, z, scene, onProgress }) {
     centre(y = 1.0, out = new THREE.Vector3()) { return out.set(0, y, holder.position.z - dir * recul); },
     update(dt) {
       t += dt;
+      if (dep) { const u = ss((t - dep.t0) / dep.dur); holder.position.z = dep.z0 + (dep.z1 - dep.z0) * u; if (u >= 1) dep = null; }
       // 1. pose de base
       if (mode.type === 'clip') {
         const s = (t - mode.t0) * mode.vitesse, k = ss((t - mode.t0) / 0.35);
         clipPose(mode.clip, Math.max(0, s), base);
         if (k < 1) { const g = poseDe(POSES.garde(t)); for (let m = 0; m < N; m++) base[m] = g[m] + (base[m] - g[m]) * k; }
+      } else if (mode.type === 'melee') {
+        const sm = t - mode.t0; let i = mode.ps.length - 1; while (i > 0 && sm < mode.ps[i].st) i--;
+        const P = mode.ps[i]; clipPose(P.c, Math.max(0, (sm - P.st) * P.vit), base);
+        if (i > 0 && sm - P.st < 0.15) { const Q = mode.ps[i - 1], f = ss((sm - P.st) / 0.15); clipPose(Q.c, (sm - Q.st) * Q.vit, aux); for (let m = 0; m < N; m++) base[m] = aux[m] + (base[m] - aux[m]) * f; }
+        const k = ss(sm / 0.2); if (k < 1) { const g = poseDe(POSES.garde(t)); for (let m = 0; m < N; m++) base[m] = g[m] + (base[m] - g[m]) * k; }
       } else if (mode.type === 'charge') base.set(poseDe(POSES.charge(t, ss((t - mode.t0) / 0.6))));
       else if (mode.type === 'tir') base.set(poseDe(POSES.tir()));
       else if (mode.type === 'victoire') base.set(poseDe(POSES.victoire(t)));
