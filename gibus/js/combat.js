@@ -6,6 +6,7 @@ import { ZONES, MANCHES, ECHANGES_PAR_MANCHE, echange, majMalus, typeDefense, ca
 import { planifier, T } from './duel-plan.js';
 import { STYLES } from './styles.js';
 import { clipDe } from './gestes-base.js';
+import { chargerBiblio } from './jambes-deduites.js';
 import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
 import { makeBus, makeGroup } from './son.js';
 import { makeCombattant } from './combattant.js';
@@ -92,6 +93,7 @@ const styleDe = (c) => STYLES[c.style] || STYLES.tigre;
 const couleurTir = (c, k = 0) => { const s = styleDe(c); return s.couleurs ? s.couleurs[k % 2] : COULEURS_NIVEAU[niveauDe(c.points) - 1]; };
 
 async function charger() {
+  await chargerBiblio();   // jambes déduites des gestes filmés (≈ 0,2 Mo, une fois)
   const id = jeu.avatar(), a0 = AVATARS.find((a) => a.id === id) || AVATARS[0], a1 = AVATARS[(AVATARS.indexOf(a0) + 1) % AVATARS.length];
   $('nomP').textContent = a0.label; $('nomO').textContent = a1.label + ' (ordi)';
   let p = [0, 0]; const maj = () => { const v = (p[0] + p[1]) / 2; $('chargeBarre').style.width = Math.round(v * 100) + '%'; chargeSub.textContent = `${a0.label} ${Math.round(p[0] * 100)} % · ${a1.label} ${Math.round(p[1] * 100)} %`; };

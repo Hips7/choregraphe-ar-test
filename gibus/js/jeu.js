@@ -3,6 +3,7 @@
 //   geste : { type: 'filme' } (clip rangé à part, clé gibus.clip.<id>) ou { type: 'base', id } (clip fabriqué par le code).
 import { packClip, unpackClip } from './clip.js';
 import { clipDe, GESTES } from './gestes-base.js';
+import { avecJambesDeduites } from './jambes-deduites.js';
 import { repartitionValide, REPARTITION_DEFAUT, NB_DECK, PUISSANCE_MAX } from './regles.js';
 
 export const KEYS = { cartes: 'gibus.cartes.v1', deck: 'gibus.deck.v2', deckV1: 'gibus.deck.v1', clip: (id) => 'gibus.clip.' + id, avatar: 'gibus.avatar.v1' };
@@ -51,7 +52,7 @@ export function makeJeu(storage = stockageLocal()) {
   function clipDeCarte(c) {
     if (!c) return null;
     if (c.geste.type === 'base') return clipDe(c.geste.id);
-    try { return unpackClip(lire(KEYS.clip(c.id))); } catch (e) { return null; }
+    try { return avecJambesDeduites(unpackClip(lire(KEYS.clip(c.id)))); } catch (e) { return null; }   // jambes déduites (21/12) : de vraies jambes à la place de celles, fausses en profondeur, lues par le téléphone
   }
 
   // créer une carte à partir d'un geste filmé et des réglages du joueur ; renvoie la carte ou null (mémoire pleine)

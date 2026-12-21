@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { loadVRM, makeAvatar, addOutline } from './avatar.js';
 import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
+import { chargerBiblio, avecJambesDeduites } from './jambes-deduites.js';
 import { makeJeu } from './jeu.js';
 import { parler } from './voix.js';
 import { makePower, hashClip } from './pouvoir.js';
@@ -55,7 +56,8 @@ function fatal(msg, sub) {
 const carteJeu = params.get('carte') ? makeJeu().parId(params.get('carte')) : null;
 const hashId = (t) => { let h = 2166136261; for (const c of t) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; } return h >>> 0; };
 const frozen = carteJeu ? { power: carteJeu.points, percent: carteJeu.pourcent, moves: carteJeu.moves, tries: 1, at: carteJeu.cree, seed: hashId(carteJeu.id) } : loadFrozen();
-const clip = carteJeu ? makeJeu().clipDeCarte(carteJeu) : loadClip();
+await chargerBiblio();   // jambes déduites (21/12) : de vraies jambes à la place des jambes lues par le téléphone
+const clip = carteJeu ? makeJeu().clipDeCarte(carteJeu) : avecJambesDeduites(loadClip());
 if (params.get('carte') && !carteJeu) { fatal('Cette carte n\'existe plus.', 'Retourne à ta collection.'); }
 else if (carteJeu && !clip) { fatal('Le geste de cette carte est illisible.', 'Tu peux la supprimer depuis ta collection.'); }
 else if (!frozen) { fatal('Aucun pouvoir à révéler.', 'Crée une carte : filme ton geste, puis appuie sur « Valider ».'); }

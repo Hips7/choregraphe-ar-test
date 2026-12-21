@@ -26,13 +26,14 @@ const quantile = (v, q) => { const s = v.filter(Number.isFinite).sort((a, b) => 
 
 // hauteur hanche → cheville de chaque jambe, lue sur l'image (en hauteur d'image). Pas rapportée au buste : quand le joueur se penche
 // en avant, le buste raccourcit à l'image et masquerait la descente (mesuré sur un avatar accroupi : −25 % vu, −7 % rapporté au buste).
-// Limite : le téléphone doit rester fixe et le joueur à peu près à la même distance pendant la prise.
-function hauteursImage(lms, n, aspect) {
+// Limite connue : le téléphone doit rester fixe et le joueur à la même distance (s'il avance, ses jambes grandissent à l'image).
+// Essayés le 21/12 pour suivre la distance, sans succès sur l'avatar de test : largeurs épaules / bassin / tête (instables), référence glissante
+// (confond « reculer » et « rester accroupi »). À reprendre avec des prises réelles (ligne BRUT de jambes-test).
+function hauteursImage(lms, n) {
   const h = [[], []];
   for (let f = 0; f < n; f++) {
     const lm = lms[f], ok = (k) => lm && lm[k] && (lm[k].v ?? 1) >= VIS && Number.isFinite(lm[k].x + lm[k].y);
-    if (!lm || ![23, 24].every(ok)) { h[0].push(NaN); h[1].push(NaN); continue; }
-    JAMBES.forEach((J, s) => h[s].push(ok(J.an) ? lm[J.an].y - lm[J.hp].y : NaN));
+    JAMBES.forEach((J, s) => h[s].push(lm && ok(J.hp) && ok(J.an) ? lm[J.an].y - lm[J.hp].y : NaN));
   }
   return h;
 }
@@ -58,7 +59,7 @@ function genou(H, A, l1, l2, b) {
 // data : Float32Array(n × 99), centré sur les hanches, Y en haut (avant la pose au sol). lms : n × 33 points image {x, y, v} | null.
 // Corrige data sur place. Renvoie un petit bilan (ou null si l'image ne permet pas de corriger).
 export function corrigerJambes(data, n, lms, aspect = 9 / 16) {
-  const hImg = hauteursImage(lms, n, aspect);
+  const hImg = hauteursImage(lms, n);
   if (hImg.some((h) => h.filter(Number.isFinite).length < n * MIN_VALIDE)) return null;
   const hLisse = hImg.map(combler);
   // longueurs du joueur (médianes : robustes aux images ratées) ; mêmes longueurs pour les deux jambes (symétrie du corps)
@@ -68,6 +69,9 @@ export function corrigerJambes(data, n, lms, aspect = 9 / 16) {
   const L = l1 + l2, ref = hLisse.map((h) => quantile(h, 0.9));   // hauteur debout = la plus haute de la prise (90e centile)
   if (!ref.every((r) => r > 0.05)) return null;   // jambes trop petites à l'image : pas de correction
   const vert = hLisse.map((h, s) => h.map((x) => Math.min(Math.max((x / ref[s]) * DEBOUT * L, PLIE_MAX * L), 0.995 * L)));
+  // MediaPipe place souvent les chevilles en arrière des hanches (essai de Philippe : −13 cm en moyenne, debout) : jambes « en biais ».
+  // On retire ce décalage constant, mesuré sur le pied d'appui ; les mouvements de jambe (coup de pied, pas) restent.
+  const biais = JAMBES.map((J, s) => median(Array.from({ length: n }, (_, f) => (hLisse[s][f] >= hLisse[1 - s][f] - 0.02 ? P(data, f, J.an)[2] - P(data, f, J.hp)[2] : NaN))));
   let descenteMax = 0;
   for (let f = 0; f < n; f++) {
     // avant du corps : perpendiculaire à la ligne des hanches, à l'horizontale (Z vers la caméra quand le joueur lui fait face)
@@ -76,7 +80,7 @@ export function corrigerJambes(data, n, lms, aspect = 9 / 16) {
     JAMBES.forEach((J, s) => {
       const H = P(data, f, J.hp), A0 = P(data, f, J.an), K0 = P(data, f, J.kn);
       // cheville : écart horizontal gardé (vu par MediaPipe), hauteur imposée par l'image, dans la limite de la longueur de jambe
-      let dx = A0[0] - H[0], dz = A0[2] - H[2]; const v = vert[s][f], hMax = Math.sqrt(Math.max(0, (0.995 * L) ** 2 - v * v)), ho = Math.hypot(dx, dz);
+      let dx = A0[0] - H[0], dz = A0[2] - H[2] - (Number.isFinite(biais[s]) ? biais[s] : 0); const v = vert[s][f], hMax = Math.sqrt(Math.max(0, (0.995 * L) ** 2 - v * v)), ho = Math.hypot(dx, dz);
       if (ho > hMax && ho > 0) { dx *= hMax / ho; dz *= hMax / ho; }
       const A = [H[0] + dx, H[1] - v, H[2] + dz], u = unit(sub(A, H));
       // direction du pli : celle du genou mesuré, ramenée vers l'avant du corps si elle part en arrière
@@ -88,7 +92,7 @@ export function corrigerJambes(data, n, lms, aspect = 9 / 16) {
       S(data, f, J.kn, genou(H, A, l1, l2, b));
       const dA = sub(A, A0); S(data, f, J.an, A);
       for (const k2 of J.pied) S(data, f, k2, add(P(data, f, k2), dA));   // talon et pointe suivent la cheville
-      descenteMax = Math.max(descenteMax, DEBOUT * L - v);
+      if (hLisse[s][f] >= hLisse[1 - s][f]) descenteMax = Math.max(descenteMax, DEBOUT * L - v);   // jambe d'appui seulement (une jambe levée n'est pas une descente du bassin)
     });
   }
   // pied d'appui (le plus bas sur l'image) : sa position horizontale est lissée tant qu'il reste posé (moins de glissement)
@@ -109,4 +113,25 @@ export function corrigerJambes(data, n, lms, aspect = 9 / 16) {
     f0 = f1 + 1;
   }
   return { cuisse: l1, tibia: l2, descenteMaxCm: Math.round(descenteMax * 100) };
+}
+
+// Variante sans image (pour les gestes déjà rangés, qui n'ont que les points « monde ») : seulement les deux défauts mesurables dans les points eux-mêmes,
+// chevilles placées en arrière des hanches (décalage constant retiré) et jambes de longueur fixe avec genou vers l'avant. Ne devine pas la descente du bassin.
+export function corrigerProfondeur(data, n) {
+  const l1 = median(JAMBES.flatMap((J) => Array.from({ length: n }, (_, f) => len(sub(P(data, f, J.kn), P(data, f, J.hp)))))),
+    l2 = median(JAMBES.flatMap((J) => Array.from({ length: n }, (_, f) => len(sub(P(data, f, J.an), P(data, f, J.kn))))));
+  if (!(l1 > 0.1 && l2 > 0.1)) return null;
+  const L = l1 + l2;
+  const biais = JAMBES.map((J) => median(Array.from({ length: n }, (_, f) => P(data, f, J.an)[2] - P(data, f, J.hp)[2])));
+  for (let f = 0; f < n; f++) {
+    const lr = sub(P(data, f, 23), P(data, f, 24)); let avant = unit(cross(lr, [0, 1, 0])); if (!Number.isFinite(avant[0]) || len(avant) < 0.5) avant = [0, 0, 1];
+    JAMBES.forEach((J, s) => {
+      const H = P(data, f, J.hp), A0 = P(data, f, J.an); let A = [A0[0], A0[1], A0[2] - biais[s]]; const d = sub(A, H), dl = len(d);
+      if (dl > 0.995 * L) A = add(H, mul(d, 0.995 * L / dl));
+      const u = unit(sub(A, H)), b = unit(sub(avant, mul(u, dot(avant, u))));
+      S(data, f, J.kn, genou(H, A, l1, l2, b)); const dA = sub(A, A0); S(data, f, J.an, A);
+      for (const k2 of J.pied) S(data, f, k2, add(P(data, f, k2), dA));
+    });
+  }
+  return { cuisse: l1, tibia: l2, decalageCm: biais.map((x) => Math.round(x * 100)) };
 }

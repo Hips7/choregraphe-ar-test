@@ -95,7 +95,7 @@ async function analyser(imagesDeTest) {
   const clips = { avant: buildClip(frames), corrige: buildClip(frames, { jambes: true, aspect }) };
   for (const M of MODELES) { const clip = clips[M.id]; S.res[M.id] = clip ? { clip, stats: statsClip(clip, { version: M.id, corpsVuPct: Math.round(100 * vus / imgs.length) }) } : { erreur: 'corps pas assez vu' }; }
   if (S.res.corrige && S.res.corrige.clip && !S.res.corrige.clip.jambes) S.res.corrige.erreur = 'jambes pas assez visibles sur l\'image : pas de correction';
-  S.takes.push({ res: S.res, imgs: S.imgs }); S.cur = S.takes.length - 1; setHint(''); montrer();
+  S.takes.push({ res: S.res, imgs: S.imgs, points: S.points, aspect: S.aspect }); S.cur = S.takes.length - 1; setHint(''); montrer();
 }
 
 // ---------- résultat : 3 avatars côte à côte ----------
@@ -131,8 +131,18 @@ function rejeu(now) {
   renderer.render(scene, camera);
   const im = S.imgs && S.imgs.reduce((b, x) => (Math.abs(x.t - e) < Math.abs(b.t - e) ? x : b)); if (im && S.cvg) { S.cvg.save(); S.cvg.scale(-1, 1); S.cvg.drawImage(im.bm, -96, 0, 96, 72); S.cvg.restore(); }
 }
+// BRUT : aspect, puis pour chaque image : t (ms), et 33 × [x image, y image (×10 000), visibilité (×100), x, y, z monde (mm)] en entiers 16 bits, base64
+function brut(frames, aspect) {
+  const v = [Math.round(aspect * 10000)];
+  for (const f of frames) { v.push(Math.round(f.t * 1000)); for (let k = 0; k < 33; k++) { const l = f.lm && f.lm[k], w = f.w && f.w[k]; v.push(l ? Math.round(l.x * 10000) : -32768, l ? Math.round(l.y * 10000) : -32768, l ? Math.round((l.v ?? 1) * 100) : 0, w ? Math.round(w.x * 1000) : 0, w ? Math.round(w.y * 1000) : 0, w ? Math.round(w.z * 1000) : 0); } }
+  const a = new Int16Array(v.map((x) => Math.max(-32768, Math.min(32767, x)))), b = new Uint8Array(a.buffer); let s = '';
+  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return btoa(s);
+}
 function copier() {
   const out = ['JAMBES-TEST|' + new Date().toISOString().slice(0, 10) + '|cores:' + (navigator.hardwareConcurrency || '?')];
+  // données brutes de la prise (points image + points « monde » de chaque image) : permettent de rejouer la correction sans nouvel essai
+  S.takes.forEach((T, ti) => { if (T.points) out.push('BRUT|G' + (ti + 1) + '|' + brut(T.points, T.aspect)); });
   S.takes.forEach((T, ti) => { for (const M of MODELES) { const r = T.res[M.id]; if (r && r.clip) { out.push(encodeGeste(r.clip, 'G' + (ti + 1) + '-' + M.nom)); out.push('STATS|G' + (ti + 1) + '|' + JSON.stringify(r.stats)); } else out.push('ECHEC|G' + (ti + 1) + '|' + M.id + '|' + (r && r.erreur)); } });
   const t = out.join('\n'), ta = $('copy'); ta.value = t; ta.style.display = 'block'; ta.focus(); ta.select();
   (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => setHint('Copié ! Colle-le dans le chat.'), () => { try { document.execCommand('copy'); setHint('Copié ! Colle-le dans le chat.'); } catch (e) { setHint('Appuie longtemps sur le texte, copie, puis colle-le dans le chat.'); } });

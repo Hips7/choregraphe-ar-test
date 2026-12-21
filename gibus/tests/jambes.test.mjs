@@ -55,3 +55,10 @@ test('jambes : image illisible (jambes hors du cadre) → aucune correction, auc
   const c = buildClip(fr, { jambes: true, aspect: 9 / 16 });
   assert.ok(c && !c.jambes); assert.deepEqual(Array.from(c.data), Array.from(buildClip(prise()).data));
 });
+
+test('jambes : chevilles placées en arrière des hanches par MediaPipe (essai de Philippe : −13 cm) → remises dessous', () => {
+  const fr = prise().map((f) => ({ ...f, w: f.w.map((p, k) => (k >= 27 ? { ...p, z: p.z + 0.13 } : p)) }));
+  const c = buildClip(fr, { jambes: true, aspect: 9 / 16 }); assert.ok(c.jambes);
+  for (const f of [5, 70]) assert.ok(Math.abs(P(c, f, 27).z - P(c, f, 23).z) < 0.04, 'cheville sous la hanche');
+  const avant = buildClip(fr); assert.ok(Math.abs(P(avant, 5, 27).z - P(avant, 5, 23).z) > 0.1, 'sans correction : en arrière');
+});

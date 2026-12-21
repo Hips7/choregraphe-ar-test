@@ -16,4 +16,6 @@ await p.waitForFunction(() => window.__capt && window.__capt.phase === 'res', nu
 const res = await p.evaluate(() => Object.fromEntries(Object.entries(window.__capt.res).map(([k, v]) => [k, v.stats || v.erreur])));
 console.log(JSON.stringify(res, null, 1));
 for (const [t, n] of [[0.6, 'debout'], [3.0, 'accroupi']]) { await p.evaluate((x) => { window.__capt.t0 = performance.now() - x * 1000; }, t); await p.waitForTimeout(250); await p.screenshot({ path: path.join(OUT, 'avant-corrige-' + n + '.png') }); }
+await p.evaluate(() => [...document.querySelectorAll('button')].find((x) => x.textContent.includes('Copier')).click()); await p.waitForTimeout(400);
+const txt = await p.inputValue('#copy'); fs.writeFileSync(path.join(OUT, 'copie.txt'), txt); console.log('texte copié :', txt.length, 'caractères ; lignes :', txt.split('\n').map((l) => l.split('|')[0]).join(', '));
 await b.close(); console.log('erreurs :', err.length ? err : 'aucune', '→', OUT);
