@@ -1,3 +1,4 @@
+// OBSOLÈTE depuis le 21/12 (plafond 1000 et deck de 5 supprimés) : utiliser tests/equilibrage2.mjs.
 // Simulation d'équilibrage (pas un test) : des milliers de combats, deux joueurs au hasard / stratégies simples. Usage : node tests/equilibrage.mjs [vie]
 import { echange, cartesJouables, mancheContinue, nouveauCombat, verifier, choixOrdinateur, carteAuHasard, PROVISOIRE } from '../js/regles.js';
 import { CARTES_BASE, DECK_DEFAUT, makeJeu } from '../js/jeu.js';

@@ -1,13 +1,14 @@
 // Menu principal : progression (ligue, trophées, points), état de la collection et du deck, choix du combattant.
 import { makeJeu, AVATARS, KEYS } from './jeu.js';
 import { makeProfil, ligueDe } from './profil.js';
+import { NB_DECK } from './regles.js';
 import { lierPages, $, el, VERSION, toast, lien, embleme } from './ui.js';
 
 const jeu = makeJeu();
 lierPages();
 const deck = jeu.deck(), pret = jeu.deckPret(deck);
 $('nbCartes').textContent = jeu.toutes().length + ' cartes';
-$('nbDeck').textContent = deck.length + ' / 5';
+$('nbDeck').textContent = deck.length + ' / ' + NB_DECK;
 $('deckSub').textContent = pret.ok ? '' : pret.raison;
 if (!pret.ok) {
   const j = $('jouer'); j.setAttribute('aria-disabled', 'true'); $('jouerSub').textContent = 'D\'abord, complète ton deck';

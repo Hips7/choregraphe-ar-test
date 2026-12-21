@@ -2,7 +2,7 @@
 // Les règles (dégâts, manches, choix de l'ordinateur) viennent de regles.js ; le minutage des coups de duel-plan.js ; ici : la mise en scène.
 import * as THREE from 'three';
 import { makeJeu, AVATARS } from './jeu.js';
-import { ZONES, PLAFOND, echange, majMalus, typeDefense, cartesJouables, resteManche, mancheContinue, nouveauCombat, verifier, choixOrdinateur, carteAuHasard } from './regles.js';
+import { ZONES, MANCHES, ECHANGES_PAR_MANCHE, echange, majMalus, typeDefense, cartesJouables, mancheContinue, nouveauCombat, verifier, choixOrdinateur, carteAuHasard } from './regles.js';
 import { planifier, T } from './duel-plan.js';
 import { STYLES } from './styles.js';
 import { clipDe } from './gestes-base.js';
@@ -22,7 +22,7 @@ const FIRST_PICK = 15, TOUR_PICK = 10;                                        //
 lierPages();
 
 const jeu = makeJeu(), deckJ = jeu.deck(), pret = jeu.deckPret(deckJ);
-const G = { combat: nouveauCombat(), mains: [deckJ, jeu.deckOrdinateur()], jouees: [[], []], depense: [0, 0], malus: [{}, {}], malusVu: [{}, {}], hab: [{ n: 0, att: 0 }, { n: 0, att: 0 }], dernier: [null, null], choix: [null, null], pick: null, ex: null, fini: false, mort: [false, false], vie0: [0, 0] };
+const G = { combat: nouveauCombat(), mains: [deckJ, jeu.deckOrdinateur()], jouees: [[], []], n: 0, malus: [{}, {}], malusVu: [{}, {}], hab: [{ n: 0, att: 0 }, { n: 0, att: 0 }], dernier: [null, null], choix: [null, null], pick: null, ex: null, fini: false, mort: [false, false], vie0: [0, 0] };
 if (LOCAL && params.get('mains')) { const [m0, m1] = params.get('mains').split('|').map((l) => l.split(',').map((id) => jeu.parId('base-' + id)).filter(Boolean)); if (m0.length) G.mains[0] = m0; if (m1.length) G.mains[1] = m1; }   // tests : mains imposées
 window.__gibus = { G, get now() { return now; }, get F() { return F; }, camera: () => camera, scene: () => scene };
 let camChoc = false, gel = 0;
@@ -111,7 +111,7 @@ function degats(i, n) {
 }
 function majVie(i) { const f = Math.max(0, G.combat.vie[i] / G.combat.vieMax[i]); vieEl[i].style.transform = `scaleX(${f})`; pvEl[i].textContent = Math.round(G.combat.vie[i]); pvEl[i].classList.toggle('neg', G.combat.vie[i] < 0); vieAff[i] = f; }
 function trainee(dt) { for (const i of [0, 1]) { if (traAff[i] > vieAff[i]) traAff[i] = Math.max(vieAff[i], traAff[i] - dt * 0.35); else traAff[i] = vieAff[i]; traEl[i].style.transform = `scaleX(${traAff[i]})`; } }
-// état du joueur : budget de la manche + malus / élan en cours (pastilles)
+// état du joueur : échange en cours dans la manche + malus / élan en cours (pastilles)
 function etatTexte(m) {
   const t = [];
   if (m.attaque > 0) t.push('<i class="mal">Attaque −20 %</i>');
@@ -120,8 +120,8 @@ function etatTexte(m) {
   return t.join('');
 }
 function majBudget() {
-  const r = resteManche(G.depense[0]), b = $('budget'); b.innerHTML = `<span>Points ${r} / ${PLAFOND}</span>` + etatTexte(G.malusVu[0]);   // malus affichés seulement après le coup (jamais de révélation en avance)
-  b.classList.toggle('bas', r < 300); $('manche').textContent = 'Manche ' + G.combat.manche;
+  const b = $('budget'); b.innerHTML = `<span>Échange ${Math.min(G.n + 1, ECHANGES_PAR_MANCHE)} / ${ECHANGES_PAR_MANCHE}</span>` + etatTexte(G.malusVu[0]);   // malus affichés seulement après le coup (jamais de révélation en avance)
+  $('manche').textContent = `Manche ${Math.min(G.combat.manche, MANCHES)} / ${MANCHES}`;
   const o = $('etatO'); if (o) o.innerHTML = etatTexte(G.malusVu[1]);
 }
 function flotter(pos, html, cls = '') {
@@ -133,20 +133,21 @@ function bandeau(txt, { ko = false, reste = false } = {}) { const b = $('bandeau
 function typeEchange(txt) { const t = $('typeEchange'); t.textContent = txt; t.classList.toggle('on', !!txt); }
 
 // main du joueur
-function jouables(i) { return cartesJouables(G.mains[i], G.jouees[i], G.depense[i]); }
+function jouables(i) { return cartesJouables(G.mains[i], G.jouees[i]); }
 function renderMain() {
   const m = $('main'); m.textContent = '';
-  const jou = jouables(0), peut = !!G.pick && !G.choix[0], reste = resteManche(G.depense[0]);
+  const jou = jouables(0), peut = !!G.pick && !G.choix[0];
+  m.style.setProperty('--n', Math.max(5, jou.length));   // 10 cartes en début de combat : elles rapetissent pour tenir sur une ligne
   m.classList.toggle('tour', peut); m.classList.toggle('attente', !peut); m.classList.toggle('cache', !!G.ex);
   if (!peut) G.sel = null;
   for (const c of G.mains[0]) {
+    if (G.jouees[0].includes(c.id) && G.choix[0] !== c) continue;   // carte déjà jouée : elle ne revient plus de tout le combat
     const jouee = G.jouees[0].includes(c.id), ok = jou.includes(c), choisie = G.choix[0] === c, sel = G.sel === c;
     const mod = G.malusVu[0] || {}, badge = jouee ? '' : c.genre === 'attaque' && mod.elan > 0 ? `+${mod.elan}` + (mod.attaque > 0 ? ' · −20 %' : '') : mod[c.genre] > 0 ? '−20 %' : '';
     const e = carteElement(c, { zones: true, choisie, grise: !jouee && !ok && !choisie, badge });
     if (badge) e.classList.add(badge.startsWith('+') ? 'bonus' : 'malus');
     if (jouee) e.classList.add('jouee'); if (choisie) e.classList.add('verrou'); if (sel) e.classList.add('selection');
     if (jouee) e.append(el('div', { class: 'raison' }, 'Jouée'));
-    else if (!ok && !choisie) e.append(el('div', { class: 'raison' }, `Trop chère : ${reste} pts restants`));
     e.dataset.id = c.id;
     if (ok && peut) { e.addEventListener('click', () => selectionner(c)); e.style.cursor = 'pointer'; e.classList.add('jouable'); }
     m.append(e);
@@ -194,11 +195,11 @@ function demarrerEchange() {
   if (G.fini || G.ex) return;
   if (!G.choix[0] || !G.choix[1]) { apres(now + 0.25, demarrerEchange); return; }     // l'ordinateur n'a pas encore choisi : on attend un instant
   const cartes = [G.choix[0], G.choix[1]]; G.choix = [null, null]; G.pick = null;
-  for (const i of [0, 1]) { G.jouees[i].push(cartes[i].id); G.depense[i] += cartes[i].points; G.hab[i].n++; if (cartes[i].genre === 'attaque') G.hab[i].att++; }
+  for (const i of [0, 1]) { G.jouees[i].push(cartes[i].id); G.hab[i].n++; if (cartes[i].genre === 'attaque') G.hab[i].att++; }
   const malus = [...G.malus], res = echange(cartes[0], cartes[1], malus[0], malus[1]), plan = planifier(cartes, res, styleDe);
   G.malus = [majMalus(malus[0], cartes[0], res.surA.malusSuivant), majMalus(malus[1], cartes[1], res.surB.malusSuivant)];
   G.vie0 = [...G.combat.vie];
-  const suite = mancheContinue(G.mains[0], G.jouees[0], G.depense[0], G.mains[1], G.jouees[1], G.depense[1]);
+  G.n++; const suite = mancheContinue(G.n, G.mains[0], G.jouees[0], G.mains[1], G.jouees[1]);
   const t0 = now, ex = G.ex = { t0, cartes, res, plan, suite, cum: [0, 0], annule: false, malus };
   majBudget(); renderMain(); reveler(cartes);
   if (res.type === 'defense-defense') {                                         // deux gardes : rien ne se passe, l'échange est court (3,5 s au lieu de 8)
@@ -349,13 +350,13 @@ function finEchange(ex) {
   apres(now + 2.2, finDeManche);
 }
 function finDeManche() {
-  const jPrec = G.jouees, dPrec = G.depense;
-  G.combat.manche++; verifier(G.combat, true); G.malus = [{}, {}]; G.malusVu = [{}, {}]; G.jouees = [[], []]; G.depense = [0, 0]; G.choix = [null, null];
+  G.combat.manche++; verifier(G.combat, true); G.malus = [{}, {}]; G.malusVu = [{}, {}]; G.n = 0; G.choix = [null, null];
+  if (!G.combat.fini && !mancheContinue(0, G.mains[0], G.jouees[0], G.mains[1], G.jouees[1])) { G.combat.manche = MANCHES + 1; verifier(G.combat, true); }   // plus de carte : fin à la vie restante
   if (G.combat.fini) return finCombat();
   for (const i of [0, 1]) F[i].garde();
-  const pourquoi = cartesJouables(G.mains[0], jPrec[0], dPrec[0]).length === 0 ? `Tu n'as plus de carte jouable (${resteManche(dPrec[0])} points restants sur ${PLAFOND}).` : `L'ordinateur n'a plus de carte jouable.`;
-  majBudget(); renderMain(); bandeau('Fin de manche'); bilan(`<small>${pourquoi} Toutes les cartes reviennent, budget remis à ${PLAFOND}.</small>`, 3200);
-  apres(now + 3.0, () => { bandeau('Manche ' + G.combat.manche); majBudget(); });
+  const n = jouables(0).length;
+  majBudget(); renderMain(); bandeau('Fin de manche'); bilan(`<small>Dernière manche : tes ${n} carte${n > 1 ? 's' : ''} restante${n > 1 ? 's' : ''}, une seule fois chacune.</small>`, 3200);
+  apres(now + 3.0, () => { bandeau(G.combat.manche >= MANCHES ? 'Dernière manche' : 'Manche ' + G.combat.manche); majBudget(); });
   apres(now + 4.4, () => ouvrirChoix(FIRST_PICK, true));
 }
 

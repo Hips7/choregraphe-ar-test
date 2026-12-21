@@ -1,10 +1,11 @@
 // Règles du jeu Gibus : cartes, répartition par zone, résolution d'un échange, déroulé d'une manche. Module pur (aucun navigateur) : testé sous Node.
 //
-// Règles TRANCHÉES (Philippe) : vie seulement (pas d'énergie) ; plafond de 1000 points par manche ; cartes d'attaque OU de défense ;
+// Règles TRANCHÉES (Philippe) : vie seulement (pas d'énergie) ; deck libre de 10 cartes, sans plafond de points ; 2 manches de 5 échanges,
+//   chaque carte jouée une seule fois par combat ; cartes d'attaque OU de défense ;
 //   répartition de 100 % sur tête / ventre / jambes par tranches de 10 % ; dégâts par zone = attaque − défense ;
 //   tête ×1,5, ventre ×1, jambes ×0,75 ; ventre touché : −20 % sur la prochaine attaque du blessé ; jambes touchées : −20 % sur sa prochaine défense ;
 //   défense = parade (contre : ½ du surplus renvoyé) ou esquive (tout ou rien) ; attaque contre attaque : choc ; révélation simultanée.
-//   NB (21/12) : la mémoire projet dit que Philippe a supprimé le plafond de 1000 et voulu un deck de 10 (2 rounds de 5 échanges) : à trancher, structure de manche gardée.
+//   (décision du 17/12, appliquée le 21/12 : plus de plafond de 1000 par manche, plus de deck de 5.)
 // Règles PROVISOIRES (non tranchées, à valider avec Philippe) : voir le bloc PROVISOIRE ci-dessous.
 
 export const ZONES = [
@@ -12,8 +13,9 @@ export const ZONES = [
   { id: 'ventre', nom: 'Ventre', mult: 1 },
   { id: 'jambes', nom: 'Jambes', mult: 0.75 },
 ];
-export const PLAFOND = 1000;          // points de cartes jouables par manche
-export const NB_DECK = 5;             // cartes d'un deck
+export const NB_DECK = 10;            // cartes d'un deck (libre : attaques et défenses au choix)
+export const MANCHES = 2;             // manches d'un combat
+export const ECHANGES_PAR_MANCHE = 5; // échanges par manche : 2 × 5 = les 10 cartes du deck
 export const MALUS_JAMBES = 0.2;      // jambes touchées : −20 % sur la prochaine DÉFENSE du blessé
 export const MALUS_VENTRE = 0.2;      // ventre touché : −20 % sur la prochaine ATTAQUE du blessé
 export const PAS = 10;                // la répartition se règle par tranches de 10 %
@@ -27,9 +29,7 @@ export const PROVISOIRE = {
   defenseContreDefense: 'rien',       // défense contre défense : rien ne se passe
   chocAttaques: 'les deux subissent la totalité des dégâts de l\'autre (aucune défense)',
   vieNegative: true,                  // la vie peut passer sous 0 ; si les deux tombent, le moins négatif gagne
-  carteUneFoisParManche: true,        // une carte ne se joue qu'une fois par manche (toutes reviennent à la manche suivante)
   malusFinDeManche: true,             // le −20 % ne se reporte pas sur la manche suivante
-  manchesMax: 12,                     // sécurité : au-delà, victoire à la vie restante
 };
 export const VIE_MAX = PROVISOIRE.vieMax;
 
@@ -95,16 +95,14 @@ export function majMalus(ancien, carte, nouveau) {
 }
 
 // ---------- une manche ----------
-// main : cartes du deck ; jouees : identifiants déjà joués cette manche ; depense : points déjà engagés
-export function cartesJouables(main, jouees, depense) {
-  const reste = PLAFOND - depense;
-  return main.filter((c) => (!PROVISOIRE.carteUneFoisParManche || !jouees.includes(c.id)) && c.points <= reste);
+// main : cartes du deck ; jouees : identifiants déjà joués pendant le combat (une carte ne sert qu'une fois)
+export function cartesJouables(main, jouees) {
+  return main.filter((c) => !jouees.includes(c.id));
 }
-export const resteManche = (depense) => Math.max(0, PLAFOND - depense);
 
-// la manche continue tant que les deux camps ont au moins une carte jouable
-export function mancheContinue(mainA, jA, dA, mainB, jB, dB) {
-  return cartesJouables(mainA, jA, dA).length > 0 && cartesJouables(mainB, jB, dB).length > 0;
+// la manche continue tant qu'elle n'a pas eu ses 5 échanges et que les deux camps ont encore une carte
+export function mancheContinue(n, mainA, jA, mainB, jB) {
+  return n < ECHANGES_PAR_MANCHE && cartesJouables(mainA, jA).length > 0 && cartesJouables(mainB, jB).length > 0;
 }
 
 // état d'un combat : vies, manche, résultat
@@ -119,7 +117,7 @@ export function appliquer(combat, res) {
 export function verifier(combat, finDeManche = false) {
   const [a, b] = combat.vie;
   if (a <= 0 || b <= 0) { combat.fini = true; combat.vainqueur = a === b ? 'nul' : a > b ? 0 : 1; }   // vie négative : le moins négatif gagne
-  else if (finDeManche && combat.manche >= PROVISOIRE.manchesMax) { combat.fini = true; combat.vainqueur = a === b ? 'nul' : a > b ? 0 : 1; }
+  else if (finDeManche && combat.manche > MANCHES) { combat.fini = true; combat.vainqueur = a === b ? 'nul' : a > b ? 0 : 1; }
   return combat;
 }
 

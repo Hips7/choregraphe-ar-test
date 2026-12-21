@@ -155,7 +155,7 @@ input[type="text"]:focus { outline: none; box-shadow: inset 0 0 0 2px var(--or),
 .toast { position: fixed; left: 50%; bottom: calc(24px + var(--safe-b)); transform: translateX(-50%); z-index: 120; background: rgba(7,6,26,.95); color: var(--paper); border-radius: 14px; padding: 12px 18px; font-weight: 600; max-width: 92vw; text-align: center; box-shadow: var(--cadre), 0 0 30px rgba(155,107,255,.4); }
 
 /* ----- deck : cinq emplacements ----- */
-.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }   /* 10 cartes : 2 rangées de 5 */
 .slot { aspect-ratio: 5 / 7; border-radius: 6px; border: 1px dashed rgba(226,194,122,.4); display: grid; place-items: center; color: var(--mut); font: 700 1.4rem var(--serif); background: rgba(0,0,0,.35); position: relative; }
 .slot .carte { position: absolute; inset: 0; box-shadow: 0 0 0 2px #000; border-radius: 6px; }
 .slot .carte .pts { font-size: 15cqw; }

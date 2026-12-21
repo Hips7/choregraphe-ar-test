@@ -1,6 +1,6 @@
-// Deck : cinq cartes, choisies dans la collection. Enregistré à chaque changement.
+// Deck : dix cartes, choisies librement dans la collection. Enregistré à chaque changement.
 import { makeJeu } from './jeu.js';
-import { NB_DECK, PLAFOND } from './regles.js';
+import { NB_DECK, MANCHES, ECHANGES_PAR_MANCHE } from './regles.js';
 import { lierPages, $, el, carteElement, toast, lien } from './ui.js';
 
 lierPages();
@@ -15,7 +15,7 @@ function dessine() {
     return s;
   }));
   const att = deck.filter((c) => c.genre === 'attaque').length;
-  $('stats').textContent = `${deck.length}/${NB_DECK} cartes · ${att} attaque${att > 1 ? 's' : ''}, ${deck.length - att} défense${deck.length - att > 1 ? 's' : ''} · ${deck.reduce((s, c) => s + c.points, 0)} points au total (à chaque manche tu en joues au plus ${PLAFOND}).`;
+  $('stats').textContent = `${deck.length}/${NB_DECK} cartes · ${att} attaque${att > 1 ? 's' : ''}, ${deck.length - att} défense${deck.length - att > 1 ? 's' : ''} · ${deck.reduce((s, c) => s + c.points, 0)} points au total. Combat : ${MANCHES} manches de ${ECHANGES_PAR_MANCHE} échanges, chaque carte une seule fois.`;
   $('grille').replaceChildren(...jeu.toutes().filter((c) => filtre === 'tout' || c.genre === filtre).map((c) => {
     const dedans = ids.includes(c.id), d = carteElement(c, { choisie: dedans, badge: dedans ? 'Deck' : '' });
     d.tabIndex = 0; d.setAttribute('role', 'button'); d.setAttribute('aria-pressed', String(dedans));

@@ -1,11 +1,11 @@
-// Données du jeu, rangées sur le téléphone seulement : collection de cartes, deck de 5, cartes de base. Aucun serveur.
+// Données du jeu, rangées sur le téléphone seulement : collection de cartes, deck de 10, cartes de base. Aucun serveur.
 // Une carte : { id, nom, genre: 'attaque'|'defense', points (0-600), repartition {tete, ventre, jambes}, style, moves, pourcent, geste, cree, base? }
 //   geste : { type: 'filme' } (clip rangé à part, clé gibus.clip.<id>) ou { type: 'base', id } (clip fabriqué par le code).
 import { packClip, unpackClip } from './clip.js';
 import { clipDe, GESTES } from './gestes-base.js';
 import { repartitionValide, REPARTITION_DEFAUT, NB_DECK, PUISSANCE_MAX } from './regles.js';
 
-export const KEYS = { cartes: 'gibus.cartes.v1', deck: 'gibus.deck.v1', clip: (id) => 'gibus.clip.' + id, avatar: 'gibus.avatar.v1' };
+export const KEYS = { cartes: 'gibus.cartes.v1', deck: 'gibus.deck.v2', deckV1: 'gibus.deck.v1', clip: (id) => 'gibus.clip.' + id, avatar: 'gibus.avatar.v1' };
 // personnages de style anime (VRoid, licence lue dans les fichiers : tout usage autorisé), allégés par tools/alleger-vrm.py
 export const AVATARS = [
   { id: 'vita', url: '../avatars/anime-F.vrm', label: 'Vita' },
@@ -26,8 +26,10 @@ export const CARTES_BASE = [
   B('croix', 'Croix de Fer', 'defense', 450, { tete: 50, ventre: 40, jambes: 10 }, 'tigre', 'croix'),
   B('mur', 'Mur du Silence', 'defense', 300, { tete: 20, ventre: 60, jambes: 20 }, 'foudre', 'mur'),
   B('jade', 'Pas de Jade', 'defense', 440, { tete: 30, ventre: 30, jambes: 40 }, 'vent', 'ondes', 'esquive'),   // esquive : tout ou rien
+  B('lune', 'Voile de Lune', 'defense', 400, { tete: 40, ventre: 30, jambes: 30 }, 'sakura', 'croix'),          // 21/12 : deck de 10 → 10 cartes de base au moins
+  B('brume', 'Pas de Brume', 'defense', 360, { tete: 20, ventre: 40, jambes: 40 }, 'sakura', 'garde', 'esquive'),
 ];
-export const DECK_DEFAUT = ['base-tigre', 'base-foudre', 'base-montagne', 'base-pierre', 'base-croix'];
+export const DECK_DEFAUT = ['base-tigre', 'base-foudre', 'base-montagne', 'base-sakura', 'base-vent', 'base-pierre', 'base-croix', 'base-mur', 'base-jade', 'base-lune'];
 
 // ---------- vérification d'une carte (jamais de donnée bancale dans le jeu) ----------
 export function carteValide(c) {
@@ -70,20 +72,21 @@ export function makeJeu(storage = stockageLocal()) {
   }
 
   // deck : identifiants rangés ; les cartes disparues sont ignorées ; si rien n'est rangé, le deck de départ
-  function deckIds() { const d = lire(KEYS.deck); if (!Array.isArray(d)) return [...DECK_DEFAUT]; return [...new Set(d.filter((id) => typeof id === 'string' && parId(id)))].slice(0, NB_DECK); }
+  // ancien deck de 5 (avant le 21/12) : gardé, complété avec le deck de départ jusqu'à 10
+  function deckIds() { let d = lire(KEYS.deck); if (!Array.isArray(d)) { const v1 = lire(KEYS.deckV1); if (!Array.isArray(v1)) return [...DECK_DEFAUT]; d = [...v1, ...DECK_DEFAUT]; } return [...new Set(d.filter((id) => typeof id === 'string' && parId(id)))].slice(0, NB_DECK); }
   const deck = () => deckIds().map(parId).filter(Boolean);
   const setDeck = (ids) => ecrire(KEYS.deck, [...new Set(ids)].filter((id) => parId(id)).slice(0, NB_DECK));
-  // un deck est prêt au combat avec exactement 5 cartes dont au moins une d'attaque
+  // un deck est prêt au combat avec exactement 10 cartes (composition libre) dont au moins une d'attaque
   function deckPret(cartes = deck()) {
     if (cartes.length !== NB_DECK) return { ok: false, raison: `Il faut ${NB_DECK} cartes dans ton deck (${cartes.length} choisies).` };
     if (!cartes.some((c) => c.genre === 'attaque')) return { ok: false, raison: 'Il faut au moins une carte d\'attaque.' };
     return { ok: true, raison: '' };
   }
 
-  // deck de l'ordinateur : 3 ou 4 attaques et des défenses, tirées dans les cartes de base
+  // deck de l'ordinateur : 4 ou 5 attaques et des défenses, tirées dans les cartes de base
   function deckOrdinateur(alea = Math.random) {
     const mel = (l) => { const a = [...l]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-    const nAtt = alea() < 0.5 ? 3 : 4;
+    const nAtt = alea() < 0.5 ? 4 : 5;
     return [...mel(CARTES_BASE.filter((c) => c.genre === 'attaque')).slice(0, nAtt), ...mel(CARTES_BASE.filter((c) => c.genre === 'defense')).slice(0, NB_DECK - nAtt)].map((c) => ({ ...c }));
   }
 
