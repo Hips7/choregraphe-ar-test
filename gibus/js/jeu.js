@@ -36,6 +36,7 @@ export const DECK_DEFAUT = ['base-tigre', 'base-foudre', 'base-montagne', 'base-
 export function carteValide(c) {
   return !!c && typeof c.id === 'string' && typeof c.nom === 'string' && c.nom.length > 0 && (c.genre === 'attaque' || c.genre === 'defense') && (c.defense == null || c.defense === 'parade' || c.defense === 'esquive')
     && Number.isFinite(c.points) && c.points >= 0 && c.points <= PUISSANCE_MAX && repartitionValide(c.repartition)
+    && (c.icone == null || (typeof c.icone === 'string' && typeof c.famille === 'string' && Array.isArray(c.couleurs) && c.couleurs.length === 2 && c.couleurs.every(Number.isFinite)))
     && STYLES_IDS.includes(c.style) && Number.isFinite(c.moves) && c.geste && (c.geste.type === 'filme' || (c.geste.type === 'base' && !!GESTES[c.geste.id]));
 }
 
@@ -56,9 +57,9 @@ export function makeJeu(storage = stockageLocal()) {
   }
 
   // créer une carte à partir d'un geste filmé et des réglages du joueur ; renvoie la carte ou null (mémoire pleine)
-  function creerCarte({ nom, genre, defense, points, repartition, style, moves, pourcent, clip }) {
+  function creerCarte({ nom, genre, defense, points, repartition, style, moves, pourcent, clip, mot, icone, famille, sous, elem, couleurs }) {
     const id = 'c' + Date.now().toString(36) + Math.floor(Math.random() * 1296).toString(36);
-    const carte = { id, nom: String(nom || '').trim().slice(0, 28) || 'Ma carte', genre, ...(genre === 'defense' ? { defense: defense === 'esquive' ? 'esquive' : 'parade' } : {}), points: Math.round(points), repartition: { ...repartition }, style, moves: Math.max(1, Math.min(12, Math.round(moves))), pourcent: Math.round(pourcent || 0), geste: { type: 'filme' }, cree: new Date().toISOString() };
+    const carte = { id, nom: String(nom || '').trim().slice(0, 28) || 'Ma carte', genre, ...(genre === 'defense' ? { defense: defense === 'esquive' ? 'esquive' : 'parade' } : {}), points: Math.round(points), repartition: { ...repartition }, style, moves: Math.max(1, Math.min(12, Math.round(moves))), pourcent: Math.round(pourcent || 0), geste: { type: 'filme' }, cree: new Date().toISOString(), ...(icone ? { mot: String(mot || nom || '').slice(0, 40), icone: String(icone), famille: String(famille), sous: String(sous || ''), ...(elem ? { elem: String(elem) } : {}), couleurs: [...couleurs] } : {}) };
     if (!carteValide(carte) || !clip) return null;
     if (!ecrire(KEYS.clip(id), packClip(clip))) return null;
     const brutes = () => { const l = lire(KEYS.cartes); return Array.isArray(l) ? l : []; };

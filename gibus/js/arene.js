@@ -11,6 +11,8 @@ import { makeEffets } from './effets.js';
 import { makeAttaque, DIST, SAL, H_FIRST, H_LAST, setRafale } from './attaque.js';
 import { makePlanche } from './planche.js';
 import { makeCarte } from './carte.js';
+import { infoCarte } from './mots.js';
+import { illustrer } from './illustration.js';
 import { STYLES, styleDe } from './styles.js';
 import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
 import { makeBus, makeGroup, charge as sonCharge, impact as sonImpact, reveal as sonReveal } from './son.js';
@@ -70,7 +72,8 @@ async function boot() {
   if (carteJeu) power.name = carteJeu.nom;
   A.power = power;
   { const bk = document.getElementById('back'); if (bk && params.get('v')) bk.href = 'index.html?v=' + encodeURIComponent(params.get('v')); }   // « Retour » garde le numéro de version
-  const ST = styleDe(params.get('style') || (carteJeu && carteJeu.style)); A.style = ST;                    // le style du pouvoir (carte + effets), ?style=<id>
+  const infoMot = infoCarte(carteJeu);
+  const ST = infoMot ? { ...styleDe(carteJeu.style), couleur: infoMot.couleurs[0], debut: infoMot.couleurs[1], nom: null } : styleDe(params.get('style') || (carteJeu && carteJeu.style)); A.style = ST;                    // le style du pouvoir (carte + effets), ?style=<id>
   // la force de la carte (0-600 points) donne le niveau 1-10 : couleur (bleu → rouge sang), son d'impact, et le nombre de mouvements donne le nombre de coups
   const NIV = niveauDe(power.power); A.niveau = NIV;
   { const n = power.moves >= 0.5 ? Math.max(1, Math.min(12, Math.round(power.moves))) : 0; setRafale(ST.rafale, n); T_HIT = T_IMPACT + H_FIRST; T_FLIP = T_IMPACT + H_LAST + 0.9; A.coups = SAL.length; }
@@ -194,8 +197,9 @@ async function boot() {
   imp.forEach((p, i) => { pl['impact' + i] = p; });
 const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   // les coups alternent entre la couleur du niveau et sa version claire
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl; pl.dome.mesh.renderOrder = -3;   // dessinées avant la carte : elles restent derrière elle
-  const imgEsprit = params.get('esprit') || new URL('./fx/' + ST.image, location.href).href;   // ?esprit=<adresse> pour essayer une autre illustration
-  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: (carteJeu && carteJeu.nom) || ST.nom || A.power.name, hauteur: 1.65 }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
+  let imgEsprit = params.get('esprit') || (infoMot ? null : new URL('./fx/' + ST.image, location.href).href);
+  if (infoMot && !imgEsprit) { const cv = await new Promise((ok) => { const c = illustrer(infoMot, carteJeu.mot || carteJeu.nom, { onPret: () => ok(c) }); }); imgEsprit = cv.toDataURL('image/png'); }   // carte fabriquée à partir d'un mot : son illustration   // ?esprit=<adresse> pour essayer une autre illustration
+  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: (carteJeu && carteJeu.nom) || ST.nom || A.power.name, hauteur: 1.65, genre: (carteJeu && carteJeu.genre) || 'attaque' }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
   document.getElementById('card').classList.add('tarot');
   A.fx = fx;
   const DEBUT = new THREE.Color(ST.debut ?? rc);

@@ -1,0 +1,19 @@
+<!doctype html><meta charset="utf-8"><title>Galerie d'effets</title>
+<style>html,body{margin:0;background:#05060b;overflow:hidden}canvas{display:block}</style><canvas id="gl"></canvas>
+<script type="importmap">{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }</script>
+<script type="module">
+import * as THREE from 'three';
+import { makeFamilles } from '../js/fx-familles.js'; import { analyser } from '../js/mots.js';
+const p = new URLSearchParams(location.search), mots = (p.get('m') || 'tigre|météore|séisme|géant|pizza|horloge|miroir|robot').split('|'), niv = +(p.get('niv') || 6), mode = p.get('mode') || 'impact';
+const index = await (await fetch('../icones/index.json')).json();
+const W = innerWidth, H = innerHeight, r = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true }); r.setSize(W, H, false);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x0a0c1c); const cam = new THREE.PerspectiveCamera(36, W / H, 0.1, 80);
+const pas = 3.0, n = mots.length, zc = ((n - 1) * pas) / 2; const d = Math.max(7, (n * pas) / (2 * Math.tan(THREE.MathUtils.degToRad(18)) * cam.aspect) * 1.02);
+cam.position.set(-d, 1.4, zc); cam.lookAt(0, 1.4, zc);
+const sol = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x10142c })); scene.add(sol);
+const fam = makeFamilles(scene, cam); let now = 0;
+window.__avance = (k) => { for (let i = 0; i < k; i++) { now += 1 / 30; fam.maj(now, 1 / 30); } r.render(scene, cam); };
+const infos = mots.map((m) => analyser(m, index)); window.__infos = infos.map((i, k) => mots[k] + ' → ' + i.icone + ' ' + i.famille + (i.elem ? '/' + i.elem : ''));
+window.__lance = () => { infos.forEach((info, k) => { const z = k * pas; if (mode === 'tir') fam.tir(info, { z0: z - 0.9, y0: 1.2, z1: z + 0.9, y1: 1.2, t0: now, t1: now + 1.0, rayon: 0.1 + 0.014 * niv, dir: 1, niv }); else fam.impact(info, { y: 1.2, z }, 1.8, niv, { dernier: true, dir: 1 }); }); };
+window.__pret = true; r.render(scene, cam);
+</script>

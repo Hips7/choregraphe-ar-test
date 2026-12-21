@@ -1,21 +1,21 @@
 // Réglage d'une carte après la capture du geste : attaque ou défense, répartition par zone (tranches de 10 %), style, nom. Puis la carte est figée.
 import { loadFrozen, loadClip, clearFrozen } from './store.js';
 import { makePower } from './pouvoir.js';
-import { makeJeu, STYLES_IDS } from './jeu.js';
+import { makeJeu } from './jeu.js';
 import { ZONES, PAS, REPARTITION_DEFAUT, repartitionValide, pointsParZone } from './regles.js';
-import { STYLES } from './styles.js';
+import { analyser, FAMILLE_NOM } from './mots.js';
 import { lierPages, aller, $, el, carteElement, confirmer, toast, virgule } from './ui.js';
 
 lierPages();
+const index = await (await fetch(new URL('../icones/index.json', import.meta.url))).json();   // emblèmes et mots-clés
 const frozen = loadFrozen(), clip = loadClip();
 if (!frozen || !clip) { $('vide').hidden = false; }
 else {
   const jeu = makeJeu();
   const power = makePower(frozen, frozen.seed);
-  const E = { genre: 'attaque', defense: 'parade', repartition: { ...REPARTITION_DEFAUT }, style: STYLES_IDS[(frozen.seed >>> 0) % STYLES_IDS.length], nom: '', nomPerso: false };
-  const nomDuStyle = () => { const n = STYLES[E.style].nom || power.name; return jeu.toutes().some((c) => c.nom === n) ? power.name : n; };   // jamais le nom d'une carte déjà là
-  E.nom = nomDuStyle();
-  const carte = () => ({ id: 'apercu', nom: E.nom.trim() || nomDuStyle(), genre: E.genre, ...(E.genre === 'defense' ? { defense: E.defense } : {}), points: power.power, repartition: E.repartition, style: E.style, moves: frozen.moves });
+  const E = { genre: 'attaque', defense: 'parade', repartition: { ...REPARTITION_DEFAUT }, nom: '' };
+  const mot = () => E.nom.trim() || power.name, motInfo = () => analyser(mot(), index);
+  const carte = () => { const m = motInfo(); return ({ id: 'apercu', nom: mot(), mot: mot(), icone: m.icone, famille: m.famille, sous: m.sous, ...(m.elem ? { elem: m.elem } : {}), couleurs: m.couleurs, genre: E.genre, ...(E.genre === 'defense' ? { defense: E.defense } : {}), points: power.power, repartition: E.repartition, style: m.style, moves: frozen.moves }); };
   const total = () => ZONES.reduce((s, z) => s + E.repartition[z.id], 0);
 
   $('page').hidden = false;
@@ -45,13 +45,11 @@ else {
     const r = 100 - total();
     $('reste').className = 'reste ' + (r === 0 ? 'ok' : 'ko'); $('reste').textContent = r === 0 ? 'Répartition complète : 100 %' : r > 0 ? `Il reste ${r} % à répartir` : `${-r} % de trop`;
     $('figer').disabled = !repartitionValide(E.repartition);
-    document.querySelectorAll('#styles button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.style === E.style)));
   }
   document.querySelectorAll('#genre button').forEach((b) => b.addEventListener('click', () => { E.genre = b.dataset.genre; dessine(); }));
   document.querySelectorAll('#defense button').forEach((b) => b.addEventListener('click', () => { E.defense = b.dataset.defense; dessine(); }));
-  $('styles').append(...STYLES_IDS.map((id) => el('button', { class: 'btn', 'data-style': id, 'aria-pressed': 'false', 'aria-label': 'Style ' + STYLES[id].label, style: `background-image:url(fx/${STYLES[id].image})`, onclick: () => { E.style = id; if (!E.nomPerso) { E.nom = nomDuStyle(); $('nom').value = E.nom; } dessine(); } }, el('span', {}, STYLES[id].label))));
-  $('nom').value = E.nom;
-  $('nom').addEventListener('input', (e) => { E.nom = e.target.value; E.nomPerso = true; $('apercu').replaceChildren(carteElement(carte(), { zones: true })); });
+  const infoMot = () => { const m = motInfo(), e = index.icones.find((x) => x.id === m.icone); $('motInfo').textContent = (m.trouve ? '' : 'Mot inconnu : une image est tirée au hasard à partir de lui. ') + `Famille : ${FAMILLE_NOM[m.famille]}${m.elem ? ' · élément ' + m.elem : ''}.`; };
+  $('nom').addEventListener('input', (e) => { E.nom = e.target.value; $('apercu').replaceChildren(carteElement(carte(), { zones: true })); infoMot(); });
   $('figer').addEventListener('click', async () => {
     if (!repartitionValide(E.repartition)) return;
     const ok = await confirmer({ titre: 'Figer cette carte ?', texte: `${carte().nom} · ${E.genre === 'attaque' ? 'attaque' : E.defense} · ${Math.round(power.power)} points. Elle ne pourra plus être modifiée.`, oui: 'Figer', non: 'Revenir' });
@@ -62,5 +60,5 @@ else {
     clearFrozen();
     aller('pouvoir.html?carte=' + encodeURIComponent(c.id));
   });
-  dessine();
+  dessine(); infoMot();
 }

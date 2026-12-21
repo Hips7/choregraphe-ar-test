@@ -26,7 +26,7 @@ await step('réglage : 100 % obligatoire, pas de 10 %, plafond', async () => {
   const plus = page.getByRole('button', { name: 'Plus de Tête' }); assert.equal(await plus.isDisabled(), true, 'rien à répartir : « + » bloqué');
   await page.getByRole('button', { name: 'Moins de Tête' }).click(); assert.match(await page.locator('#reste').innerText(), /10 %/); assert.equal(await page.locator('#figer').isDisabled(), true);
   await page.getByRole('button', { name: 'Plus de Jambes' }).click(); assert.equal(await page.locator('#figer').isDisabled(), false);
-  await page.getByRole('button', { name: 'Défense' }).click(); await page.locator('button[data-style="sakura"]').click(); await page.locator('#nom').fill('Bouclier de test');
+  await page.getByRole('button', { name: 'Défense' }).click(); await page.locator('#nom').fill('Bouclier de test');
   await page.screenshot({ path: out + '/carte-reglage.png', fullPage: true });
 });
 let id;

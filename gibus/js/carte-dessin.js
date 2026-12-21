@@ -3,10 +3,21 @@ export const W = 512, H = 717;                                           // cart
 export const FONT = 'Cinzel, Georgia, serif';
 export const MEDAILLON = { x: 256, y: 62, r: 54 };                 // emplacement de la puissance sur la carte finale
 
-function or(ctx, x0, y0, x1, y1) {                                // dégradé doré façon dorure
+// métal du cadre : les cartes d'attaque sont en or, les cartes de défense en argent (demande de Philippe 21/12)
+let metal = 'or';
+export const metalDe = (c) => (c && c.genre === 'defense' ? 'argent' : 'or');
+function or(ctx, x0, y0, x1, y1) {                                // dégradé doré (ou argenté) façon dorure
   const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, '#fff2b8'); g.addColorStop(0.25, '#d9b45a'); g.addColorStop(0.5, '#8f6b25'); g.addColorStop(0.75, '#e8c873'); g.addColorStop(1, '#a8812f');
+  if (metal === 'argent') { g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, '#c4ced9'); g.addColorStop(0.5, '#6f7b8a'); g.addColorStop(0.75, '#e9eff6'); g.addColorStop(1, '#8793a2'); }
+  else { g.addColorStop(0, '#fff2b8'); g.addColorStop(0.25, '#e0b84e'); g.addColorStop(0.5, '#96691a'); g.addColorStop(0.75, '#f0cf6c'); g.addColorStop(1, '#a8812f'); }
   return g;
+}
+// petit emblème de genre : épée (attaque) ou bouclier (défense), dessiné dans le métal de la carte
+function emblemeGenre(ctx, x, y, genre) {
+  const g = or(ctx, x - 20, y - 20, x + 20, y + 20); ctx.save(); ctx.translate(x, y); ctx.fillStyle = g; ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+  if (genre === 'defense') { ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(15, -12); ctx.lineTo(13, 4); ctx.quadraticCurveTo(10, 15, 0, 20); ctx.quadraticCurveTo(-10, 15, -13, 4); ctx.lineTo(-15, -12); ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 12); ctx.moveTo(-8, -2); ctx.lineTo(8, -2); ctx.stroke(); }
+  else { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(4, -6); ctx.lineTo(4, 8); ctx.lineTo(-4, 8); ctx.lineTo(-4, -6); ctx.closePath(); ctx.fill(); ctx.fillRect(-11, 8, 22, 4); ctx.fillRect(-2.5, 12, 5, 8); ctx.beginPath(); ctx.arc(0, 22, 3.5, 0, Math.PI * 2); ctx.fill(); }
+  ctx.restore();
 }
 function etoile(ctx, x, y, R, r, n = 4) {                         // étoile à n branches
   ctx.beginPath();
@@ -30,7 +41,8 @@ function cadre(ctx) {                                             // fond + doub
   ctx.globalAlpha = 1;
 }
 
-export function dessinerFace(ctx, img, couleur, gemmes, nom) {
+export function dessinerFace(ctx, img, couleur, gemmes, nom, genre = 'attaque') {
+  metal = genre === 'defense' ? 'argent' : 'or';
   ctx.clearRect(0, 0, W, H); cadre(ctx);
   const g = or(ctx, 0, 0, W, H), ax = 48, aw = W - 96, ay = 72, ab = 562, r = aw / 2;
   // fenêtre en arche avec l'illustration
@@ -57,9 +69,11 @@ export function dessinerFace(ctx, img, couleur, gemmes, nom) {
   ctx.fillText(nom, W / 2, cy + 2);
   // gemmes de rareté
   for (let i = 0; i < gemmes; i++) gemme(ctx, W / 2 + (i - (gemmes - 1) / 2) * 34, 668, 11, couleur);
+  emblemeGenre(ctx, 72, 664, genre); emblemeGenre(ctx, W - 72, 664, genre);
 }
 
-export function dessinerDos(ctx, couleur) {
+export function dessinerDos(ctx, couleur, genre = 'attaque') {
+  metal = genre === 'defense' ? 'argent' : 'or';
   ctx.clearRect(0, 0, W, H); cadre(ctx);
   const g = or(ctx, 0, 0, W, H), cx = W / 2, cy = H / 2;
   ctx.strokeStyle = g; ctx.fillStyle = g;

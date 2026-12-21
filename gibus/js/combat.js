@@ -11,6 +11,9 @@ import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
 import { makeBus, makeGroup } from './son.js';
 import { makeCombattant } from './combattant.js';
 import { makeDecor, makeFx, ZONE_Y } from './combat-fx.js';
+import { makeFamilles } from './fx-familles.js';
+import { infoCarte, analyser } from './mots.js';
+const INDEX_MOTS = await (await fetch(new URL('../icones/index.json', import.meta.url))).json();   // emblèmes et mots-clés
 import { makeProfil, ligueDe, recompense, PROFIL_VIDE } from './profil.js';
 import { $, el, carteElement, carteCanvas, lierPages, confirmer, aller, virgule, genreNom } from './ui.js';
 
@@ -24,7 +27,8 @@ lierPages();
 
 const jeu = makeJeu(), deckJ = jeu.deck(), pret = jeu.deckPret(deckJ);
 const G = { combat: nouveauCombat(), mains: [deckJ, jeu.deckOrdinateur()], jouees: [[], []], n: 0, malus: [{}, {}], malusVu: [{}, {}], hab: [{ n: 0, att: 0 }, { n: 0, att: 0 }], dernier: [null, null], choix: [null, null], pick: null, ex: null, fini: false, mort: [false, false], vie0: [0, 0] };
-if (LOCAL && params.get('mains')) { const [m0, m1] = params.get('mains').split('|').map((l) => l.split(',').map((id) => jeu.parId('base-' + id)).filter(Boolean)); if (m0.length) G.mains[0] = m0; if (m1.length) G.mains[1] = m1; }   // tests : mains imposées
+const carteMot = (mot) => { const a = analyser(mot, INDEX_MOTS), b = jeu.parId('base-montagne'); return { ...b, id: 'mot-' + mot, nom: mot, mot, icone: a.icone, famille: a.famille, sous: a.sous, ...(a.elem ? { elem: a.elem } : {}), couleurs: a.couleurs, style: a.style }; };   // tests : carte fabriquée à partir d'un mot
+if (LOCAL && params.get('mains')) { const [m0, m1] = params.get('mains').split('|').map((l) => l.split(',').map((id) => (id.startsWith('mot:') ? carteMot(id.slice(4)) : jeu.parId('base-' + id))).filter(Boolean)); if (m0.length) G.mains[0] = m0; if (m1.length) G.mains[1] = m1; }   // tests : mains imposées
 window.__gibus = { G, get now() { return now; }, get F() { return F; }, camera: () => camera, scene: () => scene };
 let camChoc = false, gel = 0;
 let now = 0, slow = 1, shake = 0, ac = null, bus = null, grp = null, sons = null;
@@ -51,6 +55,7 @@ function resize() {
 addEventListener('resize', resize); resize();
 const decor = makeDecor(scene, DIST);
 const fx = makeFx(scene, camera, DIST);
+const fam = makeFamilles(scene, camera, DIST);                       // effets propres à la famille du mot (invocation, objet, arène…)
 const boucliers = [fx.bouclier(1, 0), fx.bouclier(-1, DIST)];
 
 // ---------- réalisateur : plans de caméra (cinématique d'incantation, suivi du tir, plan large pour choisir) ----------
@@ -217,7 +222,7 @@ function sceneCorpsACorps(ex, a, b, t0) {
         else if (type === 'pied') { F[b].joue('plie', 0.8); F[b].touche('ventre', 0.09); F[b].visage('sad', 0.9, true); gel = Math.max(gel, 0.08); shake = Math.max(shake, 0.08); }
         else if (type === 'ventre') { F[b].touche('ventre', 0.05); F[b].visage('surprised', 0.5, true); }
         else { F[b].touche(c.zone, 0.01); }      // coup d'une rafale trop rapprochée : simple secousse
-        fx.impact('explosion', pos, type ? 1.0 : 0.6, coul, now); son('i' + (1 + (k % 5)), { gain: type ? 0.8 : 0.45, rate: 1.05 }); shake = Math.max(shake, type ? 0.06 : 0.03); if (type) gel = Math.max(gel, 0.04);
+        fx.impact('explosion', pos, type ? 1.0 : 0.6, coul, now); { const inf = infoCarte(ex.cartes[a]); if (inf && type) fam.impact(inf, pos, 0.8, niveauDe(ex.cartes[a].points), { dernier: type === 'pied', dir: a === 0 ? 1 : -1 }); } son('i' + (1 + (k % 5)), { gain: type ? 0.8 : 0.45, rate: 1.05 }); shake = Math.max(shake, type ? 0.06 : 0.03); if (type) gel = Math.max(gel, 0.04);
       });
       if (type === 'tete') apres(tt + 0.5, () => { if (ok()) filmer('duel', a, 0.5, { dist: 2.9, y: 1.0, vy: 1.12 }); });
       if (type === 'pied') { apres(tt - 0.12, () => { if (ok()) filmer('contre', a, 0.4); }); apres(tt + 0.28, () => { if (ok()) filmer('gros', b, 0.6); }); }
@@ -311,6 +316,7 @@ function programmerTirs(ex, i, vers) {
       if (F[i].estKo) return;
       const tirFx = fx.tir({ z0, y0: 1.22, z1: zEnd, y1: tr.bloque ? 1.0 + (y1 - 1.0) * 0.6 : y1, t0: tL, t1: tr.bloque || rate ? tStop : tArr, couleur, rayon: 0.1 + 0.014 * niv, dir, long: 0.9 });
       ex.balls = ex.balls || []; ex.balls.push({ o: tirFx, side: i, clash: false, tr });
+      const inf = infoCarte(c); if (inf) fam.tir(inf, { z0, y0: 1.22, z1: zEnd, y1: tr.bloque ? 1.0 + (y1 - 1.0) * 0.6 : y1, t0: tL, t1: tr.bloque || rate ? tStop : tArr, rayon: 0.09 + 0.012 * niv, dir, niv });
       son('p4', { gain: 0.5, rate: 0.9 + Math.random() * 0.25, coupe: 0.35 }); shake = Math.max(shake, 0.015); F[i].secousse(0.3);
     });
     apres((tr.bloque || rate ? tStop : tArr) - 0.16, () => {                                                // la cible réagit à chaque projectile : pare, balaie, se penche
@@ -321,7 +327,7 @@ function programmerTirs(ex, i, vers) {
     });
     if (tr.bloque) apres(tStop, () => {                                                              // le tir s'écrase sur le bouclier
       if (F[i].estKo) return;
-      const p = new THREE.Vector3(0, 1.0 + (y1 - 1.0) * 0.6, zShield); fx.impact('choc', p, 1.1 + 0.08 * niv, couleur, now); boucliers[vers].flash(tr.zone, 1); F[vers].secousse(0.5);
+      const p = new THREE.Vector3(0, 1.0 + (y1 - 1.0) * 0.6, zShield); fx.impact('choc', p, 1.1 + 0.08 * niv, couleur, now); { const inf = infoCarte(c); if (inf) fam.impact(inf, p, 1.0 + 0.05 * niv, niv, { dir }); } boucliers[vers].flash(tr.zone, 1); F[vers].secousse(0.5);
       gel = Math.max(gel, 0.04); son('i' + (1 + (tr.k % 5)), { gain: 0.8 }); shake = Math.max(shake, 0.03);
     });
     apres(ex.t0 + plan.fireAt + tr.corps, () => toucher(ex, i, vers, tr, new THREE.Vector3(0, y1, zBody), c, niv));
@@ -337,6 +343,7 @@ function toucher(ex, i, vers, tr, pos, c, niv) {
   G.combat.vie[vers] = G.vie0[vers] - Math.round(ex.cum[vers]); majVie(vers);
   const force = dmg / G.combat.vieMax[vers], taille = 1.0 + 0.1 * niv + Math.min(1, force * 8) * 0.8;
   fx.impact('explosion', pos, taille, couleurTir(c, tr.k), now); F[vers].touche(tr.zone, force);
+  { const inf = infoCarte(c); if (inf) fam.impact(inf, pos, taille, niv, { dernier: tr.k === plan_n(ex, i) - 1, dir: i === 0 ? 1 : -1 }); }
   degats(vers, dmg);
   const dernier = tr.k === plan_n(ex, i) - 1;
   gel = Math.max(gel, dernier ? 0.12 : force > 0.03 ? 0.07 : 0.035);                          // arrêt sur image à l'impact
@@ -485,7 +492,7 @@ function image(dtR) {
     F[i].mainsSep(vecL, vecR); fx.trace(i * 2, vecL, col, actif); fx.trace(i * 2 + 1, vecR, col, actif);
     if (ex && ex.cartes[i].genre === 'defense') boucliers[i].maj(dt, Math.min(1, Math.max(0, (now - (ex.t0 + (ex.res.type === 'defense-defense' ? 1.8 : T.FIRE - 1.5))) / 0.8)) || (boucliers[i].g.visible ? 0.001 : 0));
   }
-  verifierChocs(); fx.maj(now, dt); trainee(dt); majAide();
+  verifierChocs(); fx.maj(now, dt); fam.maj(now, dt); trainee(dt); majAide();
   shake = Math.max(0, shake - dtR * 0.5);
   // fond assombri pendant l'incantation (le combattant ressort)
   const sombre = ex && now > ex.t0 + 1.75 && now < ex.t0 + T.FIRE ? 0.42 : 1; decor.fond.material.color.lerp(tmpC.setScalar(sombre), Math.min(1, dtR * 4));

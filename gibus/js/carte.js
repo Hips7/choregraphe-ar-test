@@ -16,12 +16,12 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function makeCarte({ color, imageUrl, gemmes, nom, hauteur = 1.5 }) {
+export function makeCarte({ color, imageUrl, gemmes, nom, hauteur = 1.5, genre = 'attaque' }) {
   const css = '#' + color.getHexString();
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
   const cf = mk(), cb = mk(); let img = null;
   const tf = new THREE.CanvasTexture(cf), tb = new THREE.CanvasTexture(cb); tf.colorSpace = tb.colorSpace = THREE.SRGBColorSpace;
-  const redraw = () => { dessinerFace(cf.getContext('2d'), img, css, gemmes, nom); dessinerDos(cb.getContext('2d'), css); tf.needsUpdate = tb.needsUpdate = true; };
+  const redraw = () => { dessinerFace(cf.getContext('2d'), img, css, gemmes, nom, genre); dessinerDos(cb.getContext('2d'), css, genre); tf.needsUpdate = tb.needsUpdate = true; };
   redraw();
   const im = new Image(); im.onload = () => { img = im; redraw(); }; im.src = imageUrl;
   if (document.fonts && document.fonts.load) document.fonts.load(`900 40px Cinzel`).then(redraw, () => {});
