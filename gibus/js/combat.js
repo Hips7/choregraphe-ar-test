@@ -345,7 +345,7 @@ function finEchange(ex) {
   { const m = ex.res.surA.malusSuivant, t = [];                                  // seuls messages gardés : ils changent ton choix suivant
     if (m.attaque) t.push('Ventre touché : ta prochaine attaque −20 %'); if (m.defense) t.push('Jambes touchées : ta prochaine défense −20 %');
     if (m.elan) t.push(`Énergie absorbée : ta prochaine attaque +${m.elan}`);
-    if (ex.suite && t.length) bilan('<small>' + t.join('<br>') + '</small>', 2200); }
+    void t; }   // 21/12, Philippe : plus aucun message au milieu de l'écran entre les coups
   void fait; void recu; renderMain();
   G.pick = null; $('bulle').hidden = true;
   if (ex.suite) { apres(now + 0.9, () => { if (!G.fini) ouvrirChoix(TOUR_PICK, false); }); return; }

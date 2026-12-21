@@ -92,7 +92,9 @@ export function makeAvatar(vrm, clip, opts = {}) {
     const shMid = new THREE.Vector3().addVectors(L[11], L[12]).multiplyScalar(0.5);
     const up = shMid.clone().sub(hipMid).normalize();
     // bassin plus droit que les épaules : quand le joueur se penche, le DOS se plie (réparti sur la colonne) au lieu d'incliner le tout d'un bloc
-    frame(Qh, L[23], L[24], T.copy(up).lerp(UP, 0.45).normalize()).multiply(R);
+    // corps couché (chute, K.O.) : plus de redressement du bassin, sinon il reste à moitié debout et le buste ne touche pas le sol
+    const redresse = 0.45 * Math.min(1, Math.max(0, (up.y - 0.35) / 0.4));
+    frame(Qh, L[23], L[24], T.copy(up).lerp(UP, redresse).normalize()).multiply(R);
     frame(Qc, L[11], L[12], up).multiply(R);
     setQ('hips', Qh);
     Dq.copy(Qh).invert().multiply(Qc);

@@ -30,16 +30,18 @@ function pose(f) {
     if (j.parent < 0) { R[k] = m; W[k] = [j.off[0] + tr[0], j.off[1] + tr[1], j.off[2] + tr[2]]; }
     else { const p = j.parent, d = app(R[p], j.off); R[k] = mul(R[p], m); W[k] = [W[p][0] + d[0], W[p][1] + d[1], W[p][2] + d[2]]; }
   });
-  return W.map((p) => p.map((x) => x * ECHELLE));
+  return { W: W.map((p) => p.map((x) => x * ECHELLE)), R };
 }
 const J = (W, nom) => W[idx[nom]];
 const MAP = { 11: 'LeftArm', 12: 'RightArm', 13: 'LeftForeArm', 14: 'RightForeArm', 15: 'LeftHand', 16: 'RightHand', 17: 'LeftHand', 18: 'RightHand', 19: 'LeftHandIndex1', 20: 'RightHandIndex1', 21: 'LThumb', 22: 'RThumb',
   23: 'LeftUpLeg', 24: 'RightUpLeg', 25: 'LeftLeg', 26: 'RightLeg', 27: 'LeftFoot', 28: 'RightFoot', 31: 'LeftToeBase', 32: 'RightToeBase' };
 const n = Math.min(Math.floor(DUR * FPS), Math.floor((nFrames / fpsSrc - DEB) * FPS)), frames = [];
 for (let k = 0; k < n; k++) {
-  const W = pose(Math.min(nFrames - 1, Math.round((DEB + k / FPS) * fpsSrc))), P = Array.from({ length: 33 }, () => [0, 0, 0]);
+  const { W, R } = pose(Math.min(nFrames - 1, Math.round((DEB + k / FPS) * fpsSrc))), P = Array.from({ length: 33 }, () => [0, 0, 0]);
   for (const [q, nom] of Object.entries(MAP)) P[q] = J(W, nom).slice();
-  const head = J(W, 'Head'), neck = J(W, 'Neck1'); P[0] = [head[0], head[1] + 0.1, head[2] + 0.09]; P[7] = [head[0] + 0.075, head[1] + 0.09, head[2]]; P[8] = [head[0] - 0.075, head[1] + 0.09, head[2]]; void neck;
+  // nez et oreilles : décalages pris dans le repère de la tête (sinon, tête couchée, ils restent « au-dessus » et l'avatar relève la tête)
+  const head = J(W, 'Head'), Rh = R[idx.Head], off = (v) => { const r = app(Rh, v); return [head[0] + r[0], head[1] + r[1], head[2] + r[2]]; };
+  P[0] = off([0, 0.1, 0.09]); P[7] = off([0.075, 0.09, 0]); P[8] = off([-0.075, 0.09, 0]);
   P[29] = P[27].slice(); P[30] = P[28].slice(); for (const q of [1, 2, 3, 4, 5, 6, 9, 10]) P[q] = P[0].slice();
   frames.push(P);
 }
