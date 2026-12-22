@@ -1,88 +1,30 @@
-// Dessin de la carte tarot (canvas 2D pur, sans three.js) : sert à la carte 3D (carte.js) et aux cartes des listes (collection, deck, combat).
-export const W = 512, H = 717;                                           // carte 5:7
-export const FONT = 'Cinzel, Georgia, serif';
-export const MEDAILLON = { x: 256, y: 62, r: 54 };                 // emplacement de la puissance sur la carte finale
+// Dessin de la carte d'un mage pour la révélation du pouvoir (canvas 2D) : la même carte que dans la collection et pendant la partie, cadre or (attaque) ou argent (défense).
+import { fondCarte, portrait } from './couleurs-carte.js';
+import { infoMage, PIECES } from './echecs-mages.js';
+import { estDefenseur, familleDe } from './echecs-regles.js';
 
-// métal du cadre : les cartes d'attaque sont en or, les cartes de défense en argent (demande de Philippe 21/12)
-let metal = 'or';
-export const metalDe = (c) => (c && c.genre === 'defense' ? 'argent' : 'or');
-function or(ctx, x0, y0, x1, y1) {                                // dégradé doré (ou argenté) façon dorure
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  if (metal === 'argent') { g.addColorStop(0, '#ffffff'); g.addColorStop(0.25, '#c4ced9'); g.addColorStop(0.5, '#6f7b8a'); g.addColorStop(0.75, '#e9eff6'); g.addColorStop(1, '#8793a2'); }
-  else { g.addColorStop(0, '#fff2b8'); g.addColorStop(0.25, '#e0b84e'); g.addColorStop(0.5, '#96691a'); g.addColorStop(0.75, '#f0cf6c'); g.addColorStop(1, '#a8812f'); }
-  return g;
+export const W = 512, H = 717, FONT = "'Lilita One', system-ui, sans-serif", ENCRE = '#1b1038';
+const image = (u) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = u; }), icone = (n) => new URL('../icones/' + n + '.svg', import.meta.url).href;
+// images et couleurs d'une carte, chargées une fois
+export async function matiereCarte(c) {
+  const info = infoMage(c), def = estDefenseur(c), [p, i, q] = await Promise.all([image(portrait(0, def ? 'defense' : familleDe(c), info.couleurs[0])), image(icone(info.icone)), image(icone(def ? 'checked-shield' : 'piece-' + PIECES[info.famille])), document.fonts && document.fonts.load ? document.fonts.load("40px 'Lilita One'").catch(() => {}) : null]);
+  return { nom: c.nom, def, couleurs: fondCarte(info.couleurs[0]), portrait: p, icone: i, piece: q };
 }
-// petit emblème de genre : épée (attaque) ou bouclier (défense), dessiné dans le métal de la carte
-function emblemeGenre(ctx, x, y, genre) {
-  const g = or(ctx, x - 20, y - 20, x + 20, y + 20); ctx.save(); ctx.translate(x, y); ctx.fillStyle = g; ctx.strokeStyle = g; ctx.lineWidth = 2; ctx.lineJoin = 'round';
-  if (genre === 'defense') { ctx.beginPath(); ctx.moveTo(0, -19); ctx.lineTo(15, -12); ctx.lineTo(13, 4); ctx.quadraticCurveTo(10, 15, 0, 20); ctx.quadraticCurveTo(-10, 15, -13, 4); ctx.lineTo(-15, -12); ctx.closePath(); ctx.stroke(); ctx.globalAlpha = 0.5; ctx.fill(); ctx.globalAlpha = 1; ctx.beginPath(); ctx.moveTo(0, -12); ctx.lineTo(0, 12); ctx.moveTo(-8, -2); ctx.lineTo(8, -2); ctx.stroke(); }
-  else { ctx.rotate(Math.PI / 4); ctx.beginPath(); ctx.moveTo(0, -22); ctx.lineTo(4, -6); ctx.lineTo(4, 8); ctx.lineTo(-4, 8); ctx.lineTo(-4, -6); ctx.closePath(); ctx.fill(); ctx.fillRect(-11, 8, 22, 4); ctx.fillRect(-2.5, 12, 5, 8); ctx.beginPath(); ctx.arc(0, 22, 3.5, 0, Math.PI * 2); ctx.fill(); }
-  ctx.restore();
-}
-function etoile(ctx, x, y, R, r, n = 4) {                         // étoile à n branches
-  ctx.beginPath();
-  for (let i = 0; i < n * 2; i++) { const a = (i * Math.PI) / n - Math.PI / 2, d = i % 2 ? r : R; ctx.lineTo(x + Math.cos(a) * d, y + Math.sin(a) * d); }
-  ctx.closePath();
-}
-function gemme(ctx, x, y, s, couleur) {
-  ctx.save(); ctx.shadowColor = couleur; ctx.shadowBlur = s * 1.2;
-  const g = ctx.createRadialGradient(x - s * 0.25, y - s * 0.3, 1, x, y, s); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, couleur); g.addColorStop(1, '#10131f');
-  ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x, y - s); ctx.lineTo(x + s * 0.72, y); ctx.lineTo(x, y + s); ctx.lineTo(x - s * 0.72, y); ctx.closePath(); ctx.fill();
-  ctx.restore(); ctx.lineWidth = 1.5; ctx.strokeStyle = or(ctx, x - s, y - s, x + s, y + s); ctx.stroke();
-}
-function cadre(ctx) {                                             // fond + double filet or + coins ornés + petites étoiles
-  ctx.fillStyle = '#070918'; ctx.beginPath(); ctx.roundRect(0, 0, W, H, 30); ctx.fill();
-  const g = or(ctx, 0, 0, W, H);
-  ctx.strokeStyle = g; ctx.lineWidth = 7; ctx.beginPath(); ctx.roundRect(9, 9, W - 18, H - 18, 24); ctx.stroke();
-  ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(24, 24, W - 48, H - 48, 14); ctx.stroke();
-  ctx.fillStyle = g;
-  for (const [x, y] of [[38, 38], [W - 38, 38], [38, H - 38], [W - 38, H - 38]]) { etoile(ctx, x, y, 15, 4); ctx.fill(); ctx.beginPath(); ctx.arc(x, y, 3, 0, Math.PI * 2); ctx.fillStyle = '#070918'; ctx.fill(); ctx.fillStyle = g; }
-  for (let i = 0; i < 26; i++) { const t = i / 26, x = 24 + ((t * 7.3) % 1) * (W - 48), y = i % 2 ? 16 : H - 16; ctx.globalAlpha = 0.6; etoile(ctx, x, y, 2.6, 0.8); ctx.fill(); }
-  ctx.globalAlpha = 1;
-}
+const metal = (g, def) => { const d = g.createLinearGradient(0, 0, W, H); (def ? ['#fff', '#b9c6dc', '#66779a', '#e8eefa'] : ['#fff3b0', '#f7b928', '#b86a10', '#ffd968']).forEach((c, i) => d.addColorStop([0, 0.35, 0.6, 1][i], c)); return d; };
+const bloc = (g, x, y, w, h, r, fond, trait = 8) => { g.beginPath(); g.roundRect(x, y, w, h, r); g.fillStyle = fond; g.fill(); if (trait) { g.lineWidth = trait; g.strokeStyle = ENCRE; g.stroke(); } };
+export function texte(g, t, x, y, taille, large, trait = 14) { g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; do { g.font = `${taille}px ${FONT}`; taille -= 2; } while (g.measureText(t).width > large && taille > 20); g.lineWidth = trait; g.strokeStyle = ENCRE; g.strokeText(t, x, y); g.fillStyle = '#fff'; g.fillText(t, x, y); }
+const rayons = (g, x, y, r, n, c) => { g.fillStyle = c; for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; g.beginPath(); g.moveTo(x, y); g.arc(x, y, r, a, a + Math.PI / n * 0.8); g.fill(); } };
 
-export function dessinerFace(ctx, img, couleur, gemmes, nom, genre = 'attaque') {
-  metal = genre === 'defense' ? 'argent' : 'or';
-  ctx.clearRect(0, 0, W, H); cadre(ctx);
-  const g = or(ctx, 0, 0, W, H), ax = 48, aw = W - 96, ay = 72, ab = 562, r = aw / 2;
-  // fenêtre en arche avec l'illustration
-  const arche = () => { ctx.beginPath(); ctx.moveTo(ax, ab); ctx.lineTo(ax, ay + r); ctx.arc(W / 2, ay + r, r, Math.PI, 0); ctx.lineTo(ax + aw, ab); ctx.closePath(); };
-  ctx.save(); arche(); ctx.clip();
-  ctx.fillStyle = '#0d1230'; ctx.fillRect(ax, ay, aw, ab - ay);
-  if (img && img.width) { const k = Math.max(aw / img.width, (ab - ay) / img.height); ctx.drawImage(img, W / 2 - (img.width * k) / 2, ay, img.width * k, img.height * k); }
-  const v = ctx.createRadialGradient(W / 2, (ay + ab) / 2, 120, W / 2, (ay + ab) / 2, 330); v.addColorStop(0, 'rgba(7,9,24,0)'); v.addColorStop(1, 'rgba(7,9,24,0.75)');
-  ctx.fillStyle = v; ctx.fillRect(ax, ay, aw, ab - ay); ctx.restore();
-  ctx.strokeStyle = g; ctx.lineWidth = 5; arche(); ctx.stroke();
-  ctx.lineWidth = 1.5; ctx.save(); ctx.translate(W / 2, (ay + ab) / 2); ctx.scale(1.035, 1.02); ctx.translate(-W / 2, -(ay + ab) / 2); arche(); ctx.stroke(); ctx.restore();
-  // médaillon en haut (accueille la puissance sur la carte finale)
-  const m = MEDAILLON; ctx.save(); ctx.shadowColor = 'rgba(0,0,0,0.8)'; ctx.shadowBlur = 12;
-  ctx.fillStyle = '#070918'; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.fill(); ctx.restore();
-  ctx.strokeStyle = g; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2); ctx.stroke();
-  ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(m.x, m.y, m.r - 8, 0, Math.PI * 2); ctx.stroke();
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; ctx.fillStyle = g; ctx.beginPath(); ctx.arc(m.x + Math.cos(a) * (m.r + 9), m.y + Math.sin(a) * (m.r + 9), 2.2, 0, Math.PI * 2); ctx.fill(); }
-  // cartouche du nom
-  const cy = 612, cw = 200, ch = 34;
-  ctx.fillStyle = '#0b0e24'; ctx.beginPath(); ctx.moveTo(W / 2 - cw - 22, cy); ctx.lineTo(W / 2 - cw, cy - ch); ctx.lineTo(W / 2 + cw, cy - ch); ctx.lineTo(W / 2 + cw + 22, cy); ctx.lineTo(W / 2 + cw, cy + ch); ctx.lineTo(W / 2 - cw, cy + ch); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle = g; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = g; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  let fs = 40; do { ctx.font = `900 ${fs}px ${FONT}`; fs -= 2; } while (ctx.measureText(nom).width > cw * 2 - 30 && fs > 18);
-  ctx.fillText(nom, W / 2, cy + 2);
-  // gemmes de rareté
-  for (let i = 0; i < gemmes; i++) gemme(ctx, W / 2 + (i - (gemmes - 1) / 2) * 34, 668, 11, couleur);
-  emblemeGenre(ctx, 72, 664, genre); emblemeGenre(ctx, W - 72, 664, genre);
+export function dessinerFace(g, m) {
+  g.clearRect(0, 0, W, H); bloc(g, 5, 5, W - 10, H - 10, 50, metal(g, m.def)); const [c1, c2, c3] = m.couleurs, x = 32, y = 32, w = W - 64, h = H - 64;
+  g.save(); g.beginPath(); g.roundRect(x, y, w, h, 32); g.clip(); const f = g.createRadialGradient(W / 2, H * 0.42, 20, W / 2, H * 0.42, 420); f.addColorStop(0, c1); f.addColorStop(0.5, c2); f.addColorStop(1, c3); g.fillStyle = f; g.fillRect(x, y, w, h); rayons(g, W / 2, H * 0.44, 700, 15, 'rgba(255,255,255,.17)');
+  if (m.icone) { g.save(); g.globalAlpha = 0.34; g.translate(W / 2, H * 0.4); g.rotate(-0.14); g.drawImage(m.icone, -265, -265, 530, 530); g.restore(); } if (m.portrait) { g.save(); g.shadowColor = 'rgba(27,16,56,.6)'; g.shadowBlur = 12; g.shadowOffsetY = 8; g.drawImage(m.portrait, W / 2 - 265, 60, 530, 662); g.restore(); }
+  const o = g.createLinearGradient(0, H * 0.58, 0, H); o.addColorStop(0, 'rgba(27,16,56,0)'); o.addColorStop(1, 'rgba(27,16,56,.92)'); g.fillStyle = o; g.fillRect(x, y, w, h); g.restore(); g.lineWidth = 6; g.strokeStyle = ENCRE; g.beginPath(); g.roundRect(x, y, w, h, 32); g.stroke();
+  const b = g.createLinearGradient(0, 10, 0, 130); b.addColorStop(0, m.def ? '#9fb2d0' : '#5aa8ff'); b.addColorStop(1, m.def ? '#5d6f92' : '#1f55d0'); bloc(g, 12, 12, 122, 122, 34, b); if (m.piece) g.drawImage(m.piece, 27, 27, 92, 92);
+  g.beginPath(); g.arc(W - 84, 84, 72, 0, 7); g.fillStyle = metal(g, m.def); g.fill(); g.lineWidth = 8; g.strokeStyle = ENCRE; g.stroke(); g.beginPath(); g.arc(W - 84, 84, 58, 0, 7); const j = g.createRadialGradient(W - 104, 60, 6, W - 84, 84, 62); j.addColorStop(0, c1); j.addColorStop(1, c2); g.fillStyle = j; g.fill(); if (m.icone) g.drawImage(m.icone, W - 134, 34, 100, 100);
+  texte(g, m.nom, W / 2, 572, 84, W - 90, 18); const v = g.createLinearGradient(0, 622, 0, 702); v.addColorStop(0, '#ff7bd8'); v.addColorStop(1, '#a51cc4'); bloc(g, W / 2 - 100, 622, 200, 82, 26, v);   // la force s'écrit par-dessus : elle compte à la révélation
 }
-
-export function dessinerDos(ctx, couleur, genre = 'attaque') {
-  metal = genre === 'defense' ? 'argent' : 'or';
-  ctx.clearRect(0, 0, W, H); cadre(ctx);
-  const g = or(ctx, 0, 0, W, H), cx = W / 2, cy = H / 2;
-  ctx.strokeStyle = g; ctx.fillStyle = g;
-  for (const [r, w] of [[205, 3], [190, 1.2], [150, 2], [95, 1.5]]) { ctx.lineWidth = w; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke(); }
-  ctx.lineWidth = 1.2;
-  for (let i = 0; i < 24; i++) { const a = (i / 24) * Math.PI * 2, r0 = i % 2 ? 100 : 60, r1 = i % 2 ? 150 : 190; ctx.beginPath(); ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); ctx.stroke(); }
-  for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2 + 0.13; etoile(ctx, cx + Math.cos(a) * 170, cy + Math.sin(a) * 170, 7, 2); ctx.fill(); }
-  for (const s of [-1, 1]) { ctx.beginPath(); ctx.arc(cx, cy + s * 262, 26, 0, Math.PI * 2); ctx.lineWidth = 2; ctx.stroke(); etoile(ctx, cx, cy + s * 262, 14, 3.5, 8); ctx.fill(); }
-  ctx.beginPath(); ctx.arc(cx - 6, cy - 248 * 0 - 0, 0, 0, 0); ctx.stroke();
-  ctx.save(); ctx.shadowColor = couleur; ctx.shadowBlur = 60; gemme(ctx, cx, cy, 46, couleur); ctx.restore(); gemme(ctx, cx, cy, 46, couleur);
+export function dessinerDos(g, m) {
+  g.clearRect(0, 0, W, H); bloc(g, 5, 5, W - 10, H - 10, 50, metal(g, m.def)); const f = g.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, 440); f.addColorStop(0, '#a77cf0'); f.addColorStop(0.6, '#5a3fb8'); f.addColorStop(1, '#2c1a6c'); bloc(g, 32, 32, W - 64, H - 64, 32, f, 6); g.save(); g.beginPath(); g.roundRect(35, 35, W - 70, H - 70, 30); g.clip(); rayons(g, W / 2, H / 2, 700, 12, 'rgba(255,255,255,.12)'); g.restore();
+  g.save(); g.translate(W / 2, H / 2 + 20); g.rotate(-0.12); bloc(g, -84, -150, 168, 190, 12, '#35284f', 10); g.fillStyle = '#59b8ff'; g.fillRect(-79, -8, 158, 40); g.strokeRect(-79, -8, 158, 40); g.beginPath(); g.ellipse(0, 48, 148, 26, 0, 0, 7); g.fillStyle = '#2c2146'; g.fill(); g.lineWidth = 10; g.strokeStyle = ENCRE; g.stroke(); g.restore(); texte(g, 'Gibus', W / 2, H / 2 + 170, 96, 380, 20);
 }
-

@@ -1,11 +1,7 @@
 // Éléments d'interface partagés par les pages du menu : liens qui gardent le numéro de version, carte dessinée, fenêtre de confirmation.
-import { dessinerFace, dessinerDos, W, H } from './carte-dessin.js';
-import { rarityOf } from './pouvoir.js';
-import { niveauDe, COULEURS_NIVEAU } from './sons.js';
-import { STYLES } from './styles.js';
-import { ZONES } from './regles.js';
-import { infoCarte } from './mots.js';
-import { illustrer } from './illustration.js';
+import { carteMage } from './carte-mage.js';
+import { infoMage } from './echecs-mages.js';
+import { estDefenseur, familleDe } from './echecs-regles.js';
 
 export const VERSION = new URLSearchParams(location.search).get('v');
 export const lien = (page) => (VERSION ? page + (page.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(VERSION) : page);
@@ -49,39 +45,12 @@ export function el(tag, attrs = {}, ...enfants) {
 }
 export const virgule = (x) => String(x).replace('.', ',');
 
-// ---------- carte dessinée (même dessin que la carte de la révélation) ----------
-const images = new Map();
-function image(url, fin) {
-  if (images.has(url)) { const i = images.get(url); if (i.complete) fin(i); else i.addEventListener('load', () => fin(i)); return; }
-  const i = new Image(); images.set(url, i); i.addEventListener('load', () => fin(i)); i.src = url;
-}
 export const genreNom = (c) => (c.genre === 'attaque' ? 'Attaque' : c.defense === 'esquive' ? 'Esquive' : 'Parade');
-export function couleurCarte(c) { return COULEURS_NIVEAU[niveauDe(c.points) - 1]; }
-export function lueurCarte(c) { if (c.couleurs) return '#' + c.couleurs[0].toString(16).padStart(6, '0'); const s = STYLES[c.style]; return s && s.couleur != null ? '#' + s.couleur.toString(16).padStart(6, '0') : rarityOf(c.points).color; }
 
-// canvas de la face d'une carte ; se redessine quand l'illustration et la police sont arrivées
-export function carteCanvas(c, dos = false) {
-  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
-  const ctx = cv.getContext('2d'), s = STYLES[c.style] || STYLES.tigre, couleur = couleurCarte(c), gemmes = rarityOf(c.points).intensity;
-  const nom = c.nom || s.nom || '';
-  let img = null;
-  const dessiner = () => { if (dos) dessinerDos(ctx, couleur, c.genre); else dessinerFace(ctx, img, couleur, gemmes, nom, c.genre); };
-  dessiner();
-  const info = infoCarte(c);
-  if (!dos && info) img = illustrer(info, c.mot || c.nom, { onPret: dessiner });                 // carte fabriquée à partir d'un mot : fond + emblème dessinés sur le téléphone
-  else if (!dos) image(new URL('./fx/' + s.image, location.href).href, (i) => { img = i; dessiner(); });
-  if (document.fonts && document.fonts.load) document.fonts.load('900 40px Cinzel').then(dessiner, () => {});
-  return cv;
-}
-
-// élément carte : canvas + puissance dans le médaillon + genre + répartition ; options : zones (afficher la répartition), badges (deck / base)
-export function carteElement(c, { zones = true, choisie = false, grise = false, badge = '' } = {}) {
-  const d = el('div', { class: 'carte' + (c.genre === 'defense' ? ' arg' : ' orc') + (choisie ? ' choisie' : '') + (grise ? ' grise' : ''), role: 'img', 'aria-label': `${c.nom}, ${genreNom(c).toLowerCase()}, ${c.points} points` });
-  d.style.setProperty('--rc', lueurCarte(c));
-  d.append(carteCanvas(c), el('div', { class: 'pts' }, String(Math.round(c.points))), el('div', { class: 'gn ' + (c.genre === 'attaque' ? 'att' : 'def') }, zones || c.genre === 'attaque' ? genreNom(c) : 'Défenseur'));
-  if (zones) d.append(el('div', { class: 'zn' }, ZONES.map((z) => el('i', {}, el('b', {}, z.nom.slice(0, 3)), c.repartition[z.id] + '%'))));
-  if (badge) d.append(el('div', { class: 'tag' }, el('span', { class: 'badge deck' }, badge)));
-  return d;
+// élément carte : la même carte que pendant la partie (portrait du mage, emblème, pièce, force) ; options : choisie, grise, badge (« Équipe »)
+export function carteElement(c, { choisie = false, grise = false, badge = '' } = {}) {
+  const d = carteMage(c, infoMage(c), 0, estDefenseur(c) ? 'defense' : familleDe(c)); if (choisie) d.classList.add('choisie'); if (grise) d.classList.add('grise');
+  if (badge) d.append(el('div', { class: 'tag' }, badge)); return d;
 }
 
 // ---------- fenêtres ----------

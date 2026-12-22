@@ -1,8 +1,9 @@
 // Arène 3D : l'avatar rejoue le geste capturé (chapeau de magicien, traînées d'énergie), puis le pouvoir se révèle
 // comme l'ouverture d'un pack. Tout est calculé sur le téléphone ; effets 100 % procéduraux (aucune ressource externe).
 import * as THREE from 'three';
-import { loadVRM, makeAvatar, addOutline } from './avatar.js';
-import { loadFrozen, loadClip, AVATAR_KEY } from './store.js';
+import { makeAvatar } from './avatar.js';
+import { herosVRM, lireHeros, auHasard, DEFAUT } from './heros.js';
+import { loadFrozen, loadClip } from './store.js';
 import { chargerBiblio, avecJambesDeduites } from './jambes-deduites.js';
 import { makeJeu } from './jeu.js';
 import { parler } from './voix.js';
@@ -11,20 +12,14 @@ import { makeEffets } from './effets.js';
 import { makeAttaque, DIST, SAL, H_FIRST, H_LAST, setRafale } from './attaque.js';
 import { makePlanche } from './planche.js';
 import { makeCarte } from './carte.js';
+import { matiereCarte } from './carte-dessin.js';
 import { infoCarte } from './mots.js';
 import { role } from './echecs-mages.js';
-import { illustrer } from './illustration.js';
 import { STYLES, styleDe } from './styles.js';
 import { makeSons, niveauDe, COULEURS_NIVEAU } from './sons.js';
 import { makeBus, makeGroup, charge as sonCharge, impact as sonImpact, reveal as sonReveal } from './son.js';
 
 const $ = (id) => document.getElementById(id);
-const AVATARS = [
-  // personnages de style anime du projet VRoid (licence lue dans les fichiers : tout usage autorisé, crédit non obligatoire), allégés par tools/alleger-vrm.py
-  { id: 'vita', url: '../avatars/anime-F.vrm', label: 'Vita' },
-  { id: 'fumiriya', url: '../avatars/anime-S.vrm', label: 'Fumiriya' },
-  { id: 'shibu', url: '../avatars/anime-D.vrm', label: 'Shibu' },
-];
 // minutage (secondes depuis l'appui) — la prise dure 5 s
 const RECUL = 1.12;      // le dôme est posé 12 % plus loin que la carte, sur la même ligne de vue
 const T_INTRO = 1.2, T_CLIP = 5, T_CHARGE = 0.9;      // T_CLIP : durée du geste enregistré (secondes de geste)
@@ -198,26 +193,21 @@ async function boot() {
   imp.forEach((p, i) => { pl['impact' + i] = p; });
 const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   // les coups alternent entre la couleur du niveau et sa version claire
   for (const k in pl) scene.add(pl[k].mesh); A.pl = pl; pl.dome.mesh.renderOrder = -3;   // dessinées avant la carte : elles restent derrière elle
-  let imgEsprit = params.get('esprit') || (infoMot ? null : new URL('./fx/' + ST.image, location.href).href);
-  if (infoMot && !imgEsprit) { const cv = await new Promise((ok) => { const c = illustrer(infoMot, carteJeu.mot || carteJeu.nom, { onPret: () => ok(c) }); }); imgEsprit = cv.toDataURL('image/png'); }   // carte fabriquée à partir d'un mot : son illustration   // ?esprit=<adresse> pour essayer une autre illustration
-  const carte = makeCarte({ color: rc, imageUrl: imgEsprit, gemmes: inten, nom: (carteJeu && carteJeu.nom) || ST.nom || A.power.name, hauteur: 1.65, genre: (carteJeu && carteJeu.genre) || 'attaque' }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
+  const carteVue = carteJeu || { id: 'essai', nom: ST.nom || A.power.name, genre: 'attaque', style: ST.id || 'tigre', points: A.power.power };
+  const carte = makeCarte({ color: rc, matiere: await matiereCarte(carteVue), hauteur: 1.65 }); scene.add(carte.group); A.carte = carte;   // la carte du pouvoir (style tarot), en scène
   document.getElementById('card').classList.add('tarot');
   A.fx = fx;
   const DEBUT = new THREE.Color(ST.debut ?? rc);
 
   // ----- avatar -----
   let av = null, handNodes = [null, null];
-  A.avatarId = AVATARS.find((a) => a.id === ((LOCAL && params.get('avatar')) || localStorage.getItem(AVATAR_KEY)))?.id || AVATARS[(frozen.seed >>> 0) % AVATARS.length].id;
-  async function loadAvatar(id) {
-    const def = AVATARS.find((a) => a.id === id) || AVATARS[0];
-    say('Chargement de ton avatar…', def.label + ' (une seule fois, puis il reste sur le téléphone)');
-    const vrm = await loadVRM(def.url, (e) => { if (e.total) $('sub').textContent = `${def.label} : ${Math.round((100 * e.loaded) / e.total)} %`; });
-    addOutline(vrm);                                      // contour noir façon dessin animé
-    const next = makeAvatar(vrm, clip);
+  const moi = lireHeros() || DEFAUT; A.avatarId = moi.nom || 'moi';
+  async function loadAvatar() {                          // le petit mage composé par le joueur dans l'atelier, piloté par son vrai geste
+    say('Ton mage arrive…', 'Une seule fois, puis il reste sur le téléphone');
+    const vrm = await herosVRM(moi, 1.75), next = makeAvatar(vrm, clip);
     if (av) { scene.remove(av.group); av.dispose(); }
-    av = next; A.avatarId = def.id; scene.add(av.group);
+    av = next; scene.add(av.group);
     handNodes = [vrm.humanoid.getNormalizedBoneNode('leftHand'), vrm.humanoid.getNormalizedBoneNode('rightHand')];
-    try { if (!localStorage.getItem(AVATAR_KEY)) localStorage.setItem(AVATAR_KEY, def.id); } catch (e) { /* mémoire pleine : l'avatar ne sera juste pas retenu */ }   // ne remplace jamais le combattant choisi au menu
     poseAt(0); clearTrails();
   }
   const tmp = new Float32Array(99);
@@ -371,7 +361,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
     flipped = true; $('stagecard').hidden = false; $('skip').hidden = true; title.hidden = true;
     $('cRar').textContent = A.power.rarity.label.toUpperCase();
     $('cName').textContent = A.power.name;
-    $('cStats').textContent = `${Math.round(A.power.percent)} % de ressemblance · ${fm(A.power.moves)} mouvements comptés`;
+    $('cStats').textContent = carteJeu && carteJeu.base ? '' : `${Math.round(A.power.percent)} % de ressemblance · ${fm(A.power.moves)} mouvements comptés`;
     if (A.virtual) { flipAt = clockNow(); card.querySelector('.in').style.transition = 'none'; } else requestAnimationFrame(() => requestAnimationFrame(() => card.classList.add('flip')));
     cheerT = clockNow(); setPhase('reveal');
     speak(A.power.name); A.said.push(A.power.name);
@@ -380,7 +370,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
   function skip() { if (A.phase === 'show') { audioSkip(); t0 = clockNow() - (T_IMPACT + 0.1) * 1000 / speed; } }
   $('skip').addEventListener('click', skip);
   $('again').addEventListener('click', start);
-  $('other').addEventListener('click', async () => { if ($('other').disabled) return; $('other').disabled = true; const i = AVATARS.findIndex((a) => a.id === A.avatarId); try { await loadAvatar(AVATARS[(i + 1) % AVATARS.length].id); $('center').hidden = true; start(); } catch (e) { fatal('Cet avatar ne se charge pas.', String(e.message || e)); } finally { $('other').disabled = false; } });
+  $('other').addEventListener('click', () => { location.href = 'avatar.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); });
   $('mute').addEventListener('click', () => { A.muted = !A.muted; $('mute').textContent = 'Son : ' + (A.muted ? 'non' : 'oui'); $('mute').setAttribute('aria-pressed', String(A.muted)); applyMute(); if (A.muted) try { speechSynthesis.cancel(); } catch (e) { /* idem */ } });
 
   // ----- boucle -----
@@ -510,8 +500,8 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
   }
 
   // ----- lancement -----
-  await loadAvatar(A.avatarId);
-  try { const od = AVATARS[(AVATARS.findIndex((a) => a.id === A.avatarId) + 1) % AVATARS.length]; const ov = await loadVRM(od.url); atk.setOpponent(ov); addOutline(ov, 0.008, 0x000000); }   // l'adversaire : un autre avatar, assombri
+  await loadAvatar();
+  try { atk.setOpponent(await herosVRM(auHasard(Math.random, { rival: true }), 1.75)); }                       // l'adversaire : un rival tiré au hasard
   catch (e) { console.warn('adversaire', e); }
   A.stats = () => {                    // pour les tests : proportion de pixels « allumés » et nombre de teintes dans l'image 3D
     const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(4 * w * h);
@@ -555,7 +545,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
   const go = document.createElement('button'); go.className = 'go'; go.textContent = 'Révéler mon pouvoir'; go.addEventListener('click', start);
   setPhase('ready'); A.ready = true;
   const quitte = document.createElement('a'); quitte.className = 'btn'; quitte.textContent = carteJeu ? 'Collection' : 'Menu'; quitte.href = (carteJeu ? 'collection.html' : 'index.html') + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : '');   // toujours une sortie
-  say('Ton geste est prêt.', `Ton avatar : ${AVATARS.find((a) => a.id === A.avatarId).label}.`, [go, quitte]);
+  say('Ton geste est prêt.', moi.nom ? `${moi.nom} va le rejouer pour toi.` : 'Ton mage va le rejouer pour toi.', [go, quitte]);
   if (carteJeu && !document.getElementById('versCollection')) { const c = document.createElement('a'); c.className = 'btn'; c.id = 'versCollection'; c.textContent = 'Ma collection'; c.href = 'collection.html' + (params.get('v') ? '?v=' + encodeURIComponent(params.get('v')) : ''); $('after').prepend(c); }   // après la révélation : où est ma carte
   loop();
 }

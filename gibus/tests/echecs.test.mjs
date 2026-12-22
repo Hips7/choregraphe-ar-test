@@ -31,7 +31,7 @@ test('on ne traverse personne, on ne se pose pas sur un ennemi, on peut rejoindr
 const tir = (e, i, c, v) => R.jouer(e, i, R.C(...c), v == null ? {} : { visee: v }).filter((x) => x.type === 'tir');
 test('rayon (objet) : le premier ennemi seulement, à 4 cases au plus', () => {
   const e = plateau([{ camp: 0, f: 'objet', p: [1, 6] }, { camp: 1, f: 'arene', p: [0, 2] }, { camp: 1, f: 'ia', p: [0, 1] }]);
-  const r = tir(e, 0, [0, 5])[0]; assert.deepEqual(r.touches.map((t) => t.j), [4]); assert.equal(r.touches[0].degats, 400); assert.equal(e.vie[4], 850);
+  const r = tir(e, 0, [0, 5])[0]; assert.deepEqual(r.touches.map((t) => t.j), [4]); assert.equal(r.touches[0].degats, 450); assert.equal(e.vie[4], 800);
   const loin = plateau([{ camp: 0, f: 'objet', p: [1, 6] }, { camp: 1, f: 'arene', p: [0, 0] }]); assert.equal(tir(loin, 0, [0, 5])[0].touches.length, 0);
 });
 test('foudre (élément) : les deux premières cases ennemies en ligne', () => { const e = plateau([{ camp: 0, f: 'element', p: [0, 6] }, { camp: 1, f: 'arene', p: [1, 5] }, { camp: 1, f: 'ia', p: [1, 4] }, { camp: 1, f: 'temps', p: [1, 3] }]); assert.deepEqual(tir(e, 0, [1, 6])[0].touches.map((t) => t.j), [4, 5]); });
@@ -43,7 +43,7 @@ test('griffes, contact, croix, visée, onde, bombe : zones exactes', () => {
 test('pas de tir allié : une onde ne blesse que l\'adversaire', () => { const e = plateau([{ camp: 0, f: 'arene', p: [3, 4] }, { camp: 0, f: 'ia', p: [3, 5] }, { camp: 1, f: 'temps', p: [3, 1] }]); const v = e.vie[1]; tir(e, 0, [3, 3]); assert.equal(e.vie[1], v); assert.ok(e.vie[4] < 1250); });
 test('combo : rejoindre un allié fait tirer les deux ; les deux sont exposés au même coup', () => {
   const e = plateau([{ camp: 0, f: 'temps', p: [2, 4] }, { camp: 0, f: 'ia', p: [3, 4] }, { camp: 1, f: 'element', p: [3, 0] }, { camp: 1, f: 'objet', p: [6, 6] }]);
-  const r = tir(e, 0, [3, 4]); assert.equal(r.length, 2); assert.equal(r[1].combo, true); assert.equal(e.vie[4], 1250 - 400 - 325);
+  const r = tir(e, 0, [3, 4]); assert.equal(r.length, 2); assert.equal(r[1].combo, true); assert.equal(e.vie[4], 1250 - 385 - 325);
   const riposte = tir(e, 4, [3, 1])[0]; assert.deepEqual(riposte.touches.map((t) => t.j), [0, 1]);
 });
 test('copie : bouge et tire comme le dernier mage adverse, à 60 %', () => {
@@ -51,10 +51,10 @@ test('copie : bouge et tire comme le dernier mage adverse, à 60 %', () => {
   const r = tir(e, 0, [2, 4])[0]; assert.equal(r.famille, 'invocation'); assert.equal(r.touches[0].degats, 300);
 });
 test('copie contre copie : jamais de boucle', () => { const e = plateau([{ camp: 0, f: 'copie', p: [3, 6] }, { camp: 1, f: 'copie', p: [3, 0] }]); tir(e, 0, [3, 5]); assert.equal(R.famEff(e, 4), 'arene'); tir(e, 4, [3, 1]); assert.equal(R.famEff(e, 0), 'arene'); });
-test('défenseur : bouclier de 30 % sur lui et ses voisins, absorbé avant la vie, retiré à son tour suivant ; frappe à 40 %', () => {
+test('défenseur : bouclier de 40 % sur lui et ses voisins, absorbé avant la vie, retiré à son tour suivant ; frappe à 40 %', () => {
   const e = plateau([{ camp: 0, f: 'temps', p: [3, 5], o: { genre: 'defense' } }, { camp: 0, f: 'ia', p: [4, 5] }, { camp: 1, f: 'ia', p: [3, 3] }, { camp: 1, f: 'arene', p: [6, 0] }]);
-  const r = tir(e, 0, [3, 4])[0]; assert.equal(r.famille, 'defense'); assert.equal(r.touches[0].degats, 200); assert.deepEqual([e.bou[0], e.bou[1]], [150, 150]);
-  const l = R.viseesDepuis(e, 4, R.C(2, 3)), k = l.liste.findIndex((v) => v.seul === 1), t = tir(e, 4, [2, 3], k)[0]; assert.equal(t.touches[0].absorbe, 150); assert.equal(e.vie[1], 1250 - 175);
+  const r = tir(e, 0, [3, 4])[0]; assert.equal(r.famille, 'defense'); assert.equal(r.touches[0].degats, 200); assert.deepEqual([e.bou[0], e.bou[1]], [200, 200]);
+  const l = R.viseesDepuis(e, 4, R.C(2, 3)), k = l.liste.findIndex((v) => v.seul === 1), t = tir(e, 4, [2, 3], k)[0]; assert.equal(t.touches[0].absorbe, 200); assert.equal(e.vie[1], 1250 - 125);
   R.jouer(e, 1, R.C(5, 5)); assert.equal(e.bou[0], 0);
 });
 test('premier pouvoir de la partie à moitié', () => { const e = plateau([{ camp: 0, f: 'arene', p: [3, 5] }, { camp: 1, f: 'ia', p: [3, 3] }]); e.n = 0; assert.equal(tir(e, 0, [3, 4])[0].touches[0].degats, 125); });

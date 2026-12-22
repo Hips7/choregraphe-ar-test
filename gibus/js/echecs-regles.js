@@ -1,19 +1,19 @@
 // Échecs magiques : règles pures (sans navigateur, testées sous Node). Plateau commun de 7 × 7, quatre mages par camp.
 // Un coup = déplacer un mage ; son pouvoir part de sa case d'arrivée. La famille du pouvoir donne la façon de bouger et la zone touchée.
 // Règles décidées le 21/12 : seuls les pouvoirs blessent, pas de tir allié, deux alliés sur la même case tirent ensemble (combo), on ne se pose jamais sur un adversaire.
-// Chiffres réglés par simulation (milliers de parties) : familles entre 45 et 54 % de victoires, partie médiane de 25 coups.
+// Chiffres réglés par simulation (milliers de parties) : à cartes égales, familles entre 46 et 54 % de victoires, équipe avec un défenseur 49 %, partie de 22 à 25 coups (réglage du 22/12).
 import { hash } from './mots.js';
 
 export const N = 7, MAGES = 4, COUPS_MAX = 60, TEMPS_TOUR = 20;
-export const PART_BOUCLIER = 0.3, PART_DEFENSEUR = 0.4, PART_PREMIER = 0.5;
+export const PART_BOUCLIER = 0.4, PART_DEFENSEUR = 0.4, PART_PREMIER = 0.5;
 export const COLONNES = [0, 2, 4, 6];
 
 // famille → pièce d'échecs, dégâts (part de la force), phrases affichées au joueur
 export const ROLES = {
-  invocation: { piece: 'Cavalier', bouge: 'saute en L', zone: 'griffes', part: 0.85, tir: 'Griffe 6 cases devant lui : 3 de large, 2 de profondeur.' },
-  objet: { piece: 'Fou', bouge: 'glisse en diagonale', zone: 'rayon', part: 0.8, tir: 'Rayon en ligne droite : le premier ennemi, jusqu\'à 4 cases.', portee: 4 },
+  invocation: { piece: 'Cavalier', bouge: 'saute en L', zone: 'griffes', part: 0.75, tir: 'Griffe 6 cases d\'un côté : 3 de large, 2 de profondeur.' },
+  objet: { piece: 'Fou', bouge: 'glisse en diagonale', zone: 'rayon', part: 0.9, tir: 'Rayon en ligne droite : le premier ennemi, jusqu\'à 4 cases.', portee: 4 },
   transformation: { piece: 'Dame', bouge: 'glisse dans tous les sens', zone: 'contact', part: 0.8, tir: 'Frappe une case voisine.' },
-  temps: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'croix', part: 0.8, tir: 'Tous les ennemis sur sa ligne et sur sa colonne.' },
+  temps: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'croix', part: 0.77, tir: 'Tous les ennemis sur sa ligne et sur sa colonne.' },
   ia: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'visée', part: 0.65, tir: 'Un ennemi au choix, jusqu\'à 4 cases.', portee: 4 },
   element: { piece: 'Tour', bouge: 'glisse en ligne droite', zone: 'chaîne', part: 0.6, tir: 'Traverse les 2 premiers ennemis en ligne, jusqu\'à 4 cases.', portee: 4 },
   copie: { piece: 'Double', bouge: 'comme le dernier mage adverse', zone: 'imite', part: 0.6, tir: 'Imite le dernier mage adverse joué.' },

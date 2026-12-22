@@ -21,10 +21,10 @@ export function miniPlateau(c, quoi = 'bouge', taille = 140) {
   const base = familleDe(c) === 'copie' ? { ...c, famille: 'arene' } : c, e = nouvelEtat([base], []), centre = C(3, 3); e.fixe.length = 1; e.pos = [centre]; e.vie = [1];
   const copie = familleDe(c) === 'copie' && !(estDefenseur(c) && quoi !== 'bouge'), l = new Set(quoi === 'bouge' ? coups(e, 0) : zoneTotale(e, 0)), im = new Image();
   const dessine = () => {
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const on = l.has(C(x, y)); g.fillStyle = (x + y) % 2 ? '#150f38' : '#2a215f'; g.fillRect(x * u, y * u, u, u); if (on && !copie) { g.fillStyle = quoi === 'bouge' ? 'rgba(94,242,255,.62)' : 'rgba(255,61,99,.68)'; g.fillRect(x * u + 2, y * u + 2, u - 4, u - 4); } }
-    g.fillStyle = '#07061a'; g.beginPath(); g.arc(S / 2, S / 2, u * 0.62, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#e2c27a'; g.stroke(); if (im.complete && im.naturalWidth) g.drawImage(im, S / 2 - u * 0.45, S / 2 - u * 0.45, u * 0.9, u * 0.9);
-    if (copie) { g.fillStyle = '#e2c27a'; g.font = `800 ${u * 1.1}px Cinzel, Georgia, serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [x, y] of [[1.2, 1.2], [5.8, 1.2], [1.2, 5.8], [5.8, 5.8]]) g.fillText('?', x * u, y * u); }
-    g.lineWidth = 3; g.strokeStyle = '#8a6a2c'; g.strokeRect(1.5, 1.5, S - 3, S - 3);
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const on = l.has(C(x, y)); g.fillStyle = (x + y) % 2 ? '#1c3f9e' : '#2b58c6'; g.fillRect(x * u, y * u, u, u); if (on && !copie) { g.fillStyle = quoi === 'bouge' ? '#5cf0ff' : '#ff4a6e'; g.fillRect(x * u + 2, y * u + 2, u - 4, u - 4); } }
+    g.fillStyle = '#101a4a'; g.beginPath(); g.arc(S / 2, S / 2, u * 0.62, 0, 7); g.fill(); g.lineWidth = 3; g.strokeStyle = '#ffd23e'; g.stroke(); if (im.complete && im.naturalWidth) g.drawImage(im, S / 2 - u * 0.45, S / 2 - u * 0.45, u * 0.9, u * 0.9);
+    if (copie) { g.fillStyle = '#ffd23e'; g.font = `400 ${u * 1.2}px "Lilita One", sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [x, y] of [[1.2, 1.2], [5.8, 1.2], [1.2, 5.8], [5.8, 5.8]]) g.fillText('?', x * u, y * u); }
+    g.lineWidth = 3; g.strokeStyle = '#101a4a'; g.strokeRect(1.5, 1.5, S - 3, S - 3);
   };
   im.onload = dessine; im.src = new URL('../icones/' + (familleDe(c) === 'copie' ? 'mirror-mirror' : 'piece-' + PIECES[familleDe(c)]) + '.svg', import.meta.url).href; dessine(); cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', quoi === 'bouge' ? 'Cases où il peut aller' : 'Cases qu\'il frappe'); return cv;
 }

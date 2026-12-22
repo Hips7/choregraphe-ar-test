@@ -1,0 +1,405 @@
+{
+"invocation": [
+{
+"f": "invocation1.mp3",
+"t": "Miaougri, miaougra, croque !",
+"d": 1.73
+},
+{
+"f": "invocation2.mp3",
+"t": "Papattes et moustaches, grrraou !",
+"d": 1.69
+},
+{
+"f": "invocation3.mp3",
+"t": "Touffi, touffa, à table !",
+"d": 1.66
+},
+{
+"f": "invocation4.mp3",
+"t": "Griffouillis, griffouilla, miam !",
+"d": 1.58
+}
+],
+"objet": [
+{
+"f": "objet1.mp3",
+"t": "Zouba, zouba, lancé !",
+"d": 1.58
+},
+{
+"f": "objet2.mp3",
+"t": "Patatrac au bout du bâton !",
+"d": 1.37
+},
+{
+"f": "objet3.mp3",
+"t": "Volicopte et patapouf !",
+"d": 1.58
+},
+{
+"f": "objet4.mp3",
+"t": "Tiens, cadeau, boudoum !",
+"d": 0.97
+}
+],
+"element": [
+{
+"f": "element1.mp3",
+"t": "Zappizap, badaboum !",
+"d": 1.55
+},
+{
+"f": "element2.mp3",
+"t": "Crapoti, crapota, zoum !",
+"d": 1.76
+},
+{
+"f": "element3.mp3",
+"t": "Zigzagoula, prends ça !",
+"d": 1.3
+},
+{
+"f": "element4.mp3",
+"t": "Bouillabi, bouillaba, wouch !",
+"d": 1.73
+}
+],
+"transformation": [
+{
+"f": "transformation1.mp3",
+"t": "Gonfli, gonfla, costaud !",
+"d": 1.62
+},
+{
+"f": "transformation2.mp3",
+"t": "Moi grandou, toi crêpou !",
+"d": 1.19
+},
+{
+"f": "transformation3.mp3",
+"t": "Baraboum, gros bidou !",
+"d": 1.37
+},
+{
+"f": "transformation4.mp3",
+"t": "Pas content, tout grandou !",
+"d": 1.04
+}
+],
+"temps": [
+{
+"f": "temps1.mp3",
+"t": "Tic toc, tic toc, ding !",
+"d": 1.66
+},
+{
+"f": "temps2.mp3",
+"t": "Tourni, retourni, stopi !",
+"d": 1.66
+},
+{
+"f": "temps3.mp3",
+"t": "Dodo la pendule, bing !",
+"d": 1.48
+},
+{
+"f": "temps4.mp3",
+"t": "Attendi, attenda, trop tard !",
+"d": 2.27
+}
+],
+"ia": [
+{
+"f": "ia1.mp3",
+"t": "Bip bip, boup, visé !",
+"d": 1.66
+},
+{
+"f": "ia2.mp3",
+"t": "Zéro, un, zéro, pouf !",
+"d": 1.84
+},
+{
+"f": "ia3.mp3",
+"t": "Calculi, calcula, boum !",
+"d": 1.58
+},
+{
+"f": "ia4.mp3",
+"t": "Bizouip, je te vois !",
+"d": 1.19
+}
+],
+"arene": [
+{
+"f": "arene1.mp3",
+"t": "Tremblote, tremblota, badaboum !",
+"d": 2.09
+},
+{
+"f": "arene2.mp3",
+"t": "Saute, plancher, saute !",
+"d": 1.94
+},
+{
+"f": "arene3.mp3",
+"t": "Hop là, tout le monde vole !",
+"d": 1.37
+},
+{
+"f": "arene4.mp3",
+"t": "Gromelo, gromela, patatras !",
+"d": 1.51
+}
+],
+"absurde": [
+{
+"f": "absurde1.mp3",
+"t": "Coin coin, cadabra !",
+"d": 1.15
+},
+{
+"f": "absurde2.mp3",
+"t": "Fromage, chaussette, kaboum !",
+"d": 1.62
+},
+{
+"f": "absurde3.mp3",
+"t": "Surprise, patate !",
+"d": 1.37
+},
+{
+"f": "absurde4.mp3",
+"t": "Pouet pouet, attention la tête !",
+"d": 1.69
+}
+],
+"copie": [
+{
+"f": "copie1.mp3",
+"t": "Pareil, pareil, mais mieux !",
+"d": 1.55
+},
+{
+"f": "copie2.mp3",
+"t": "Copi, copia, tralala !",
+"d": 1.48
+},
+{
+"f": "copie3.mp3",
+"t": "Toi faire, moi faire !",
+"d": 1.3
+},
+{
+"f": "copie4.mp3",
+"t": "Miroiti, miroita, hop !",
+"d": 1.69
+}
+],
+"defense": [
+{
+"f": "defense1.mp3",
+"t": "Bulli, bulla, bouboule !",
+"d": 1.3
+},
+{
+"f": "defense2.mp3",
+"t": "Pas touche, bouboulette !",
+"d": 1.15
+},
+{
+"f": "defense3.mp3",
+"t": "Bouboule, protège !",
+"d": 1.33
+},
+{
+"f": "defense4.mp3",
+"t": "Glouglou, dans la bulle !",
+"d": 1.04
+}
+],
+"choisi": [
+{
+"f": "choisi1.mp3",
+"t": "Oui oui ?",
+"d": 0.54
+},
+{
+"f": "choisi2.mp3",
+"t": "Moi moi moi !",
+"d": 0.65
+},
+{
+"f": "choisi3.mp3",
+"t": "Prêt, chef !",
+"d": 1.01
+},
+{
+"f": "choisi4.mp3",
+"t": "Hé hé, à moi !",
+"d": 0.83
+},
+{
+"f": "choisi5.mp3",
+"t": "Hmm ?",
+"d": 0.5
+}
+],
+"hop": [
+{
+"f": "hop1.mp3",
+"t": "Hop !",
+"d": 0.47
+},
+{
+"f": "hop2.mp3",
+"t": "Youpla !",
+"d": 0.43
+},
+{
+"f": "hop3.mp3",
+"t": "Hopla hop !",
+"d": 0.79
+},
+{
+"f": "hop4.mp3",
+"t": "Zou !",
+"d": 0.25
+}
+],
+"aie": [
+{
+"f": "aie1.mp3",
+"t": "Aïe aïe aïe !",
+"d": 1.15
+},
+{
+"f": "aie2.mp3",
+"t": "Ouille !",
+"d": 0.36
+},
+{
+"f": "aie3.mp3",
+"t": "Hé ! Ça pique !",
+"d": 0.83
+},
+{
+"f": "aie4.mp3",
+"t": "Oh là là !",
+"d": 0.54
+},
+{
+"f": "aie5.mp3",
+"t": "Ouh, mon bidou !",
+"d": 0.94
+}
+],
+"mort": [
+{
+"f": "mort1.mp3",
+"t": "Oh non, non, noooon !",
+"d": 1.51
+},
+{
+"f": "mort2.mp3",
+"t": "Bobo, dodo.",
+"d": 0.86
+},
+{
+"f": "mort3.mp3",
+"t": "Je reviendraaai !",
+"d": 0.94
+},
+{
+"f": "mort4.mp3",
+"t": "Maman !",
+"d": 0.47
+}
+],
+"gagne": [
+{
+"f": "gagne1.mp3",
+"t": "Youpi, tralala, gagné !",
+"d": 1.69
+},
+{
+"f": "gagne2.mp3",
+"t": "On est les meilleurs, yé yé yé !",
+"d": 1.62
+},
+{
+"f": "gagne3.mp3",
+"t": "Hourra, gâteau pour tout le monde !",
+"d": 1.69
+}
+],
+"perd": [
+{
+"f": "perd1.mp3",
+"t": "Snif, snif, c'est pas juste !",
+"d": 1.76
+},
+{
+"f": "perd2.mp3",
+"t": "Oh non, mon chapeau !",
+"d": 1.04
+},
+{
+"f": "perd3.mp3",
+"t": "Revanche, revanche !",
+"d": 1.44
+}
+],
+"rate": [
+{
+"f": "rate1.mp3",
+"t": "Oups, raté !",
+"d": 1.15
+},
+{
+"f": "rate2.mp3",
+"t": "Ah, y a personne ?",
+"d": 1.19
+},
+{
+"f": "rate3.mp3",
+"t": "Hé, revenez !",
+"d": 0.86
+}
+],
+"fatal": [
+{
+"f": "fatal1.mp3",
+"t": "Abra, cata, super, mega, patatra !",
+"d": 2.3
+},
+{
+"f": "fatal2.mp3",
+"t": "Attention, attention, ça va faire boum !",
+"d": 2.2
+},
+{
+"f": "fatal3.mp3",
+"t": "Et maintenant, le grand, le gros, l'énorme sort !",
+"d": 2.74
+}
+],
+"rire": [
+{
+"f": "rire1.mp3",
+"t": "Hi hi hi hi !",
+"d": 0.4
+},
+{
+"f": "rire2.mp3",
+"t": "Ha ha ha, trop facile !",
+"d": 1.3
+},
+{
+"f": "rire3.mp3",
+"t": "Hé hé hé !",
+"d": 0.54
+}
+]
+}

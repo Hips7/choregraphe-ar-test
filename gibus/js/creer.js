@@ -21,10 +21,10 @@ else {
 
   $('page').hidden = false;
   $('geste').append(...[[Math.round(power.power), 'points de force'], [Math.round(frozen.percent) + ' %', 'de ressemblance'], [virgule(Math.round(frozen.moves * 10) / 10), 'mouvements comptés']]
-    .map(([v, l]) => el('div', { class: 'grow' }, el('div', { style: 'font:900 1.6rem var(--sans)' }, v), el('div', { class: 'mut small' }, l))));
+    .map(([v, l]) => el('div', { class: 'grow chiffre' }, el('b', {}, v), el('div', { class: 'mut small' }, l))));
 
   function dessine() {
-    const c = carte(); $('apercu').replaceChildren(carteElement(c, { zones: false })); $('mage').replaceChildren(blocMage(c, el));
+    const c = carte(); $('apercu').replaceChildren(carteElement(c)); $('mage').replaceChildren(blocMage(c, el));
     document.querySelectorAll('#genre button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.genre === E.genre)));
     $('genreAide').textContent = E.genre === 'attaque' ? 'Un attaquant frappe fort avec le pouvoir de sa famille.' : 'Un défenseur bouge comme sa famille. À chaque arrivée, il protège ses voisins et repousse les ennemis collés à lui. Un seul par équipe.';
   }

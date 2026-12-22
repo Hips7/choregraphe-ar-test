@@ -7,29 +7,24 @@ import { avecJambesDeduites } from './jambes-deduites.js';
 import { repartitionValide, REPARTITION_DEFAUT, NB_DECK, PUISSANCE_MAX } from './regles.js';
 import { completer, equipeValide, MAGES } from './echecs-regles.js';
 
-export const KEYS = { cartes: 'gibus.cartes.v1', deck: 'gibus.deck.v2', deckV1: 'gibus.deck.v1', clip: (id) => 'gibus.clip.' + id, avatar: 'gibus.avatar.v1', equipe: 'gibus.equipe.v1' };
-// personnages de style anime (VRoid, licence lue dans les fichiers : tout usage autorisé), allégés par tools/alleger-vrm.py
-export const AVATARS = [
-  { id: 'vita', url: '../avatars/anime-F.vrm', label: 'Vita' },
-  { id: 'fumiriya', url: '../avatars/anime-S.vrm', label: 'Fumiriya' },
-  { id: 'shibu', url: '../avatars/anime-D.vrm', label: 'Shibu' },
-];
+export const KEYS = { cartes: 'gibus.cartes.v1', deck: 'gibus.deck.v2', deckV1: 'gibus.deck.v1', clip: (id) => 'gibus.clip.' + id, equipe: 'gibus.equipe.v1' };
 export const STYLES_IDS = ['tigre', 'foudre', 'sakura', 'montagne', 'vent'];
 
 // ---------- cartes de base (jouables tout de suite, sans rien filmer) ----------
-const B = (id, nom, genre, points, repartition, style, geste, defense) => ({ id: 'base-' + id, nom, genre, ...(genre === 'defense' ? { defense: defense || 'parade' } : {}), points, repartition, style, moves: GESTES[geste].moves, pourcent: 100, geste: { type: 'base', id: geste }, cree: '2026-12-20T00:00:00.000Z', base: true });
+// Le nom, l'image et la famille d'une carte vont ensemble (22/12) : on lit « Horloge », on voit une horloge, elle joue avec le temps.
+const B = (id, nom, genre, points, repartition, style, geste, { defense = 'parade', icone, famille, sous, couleurs } = {}) => ({ id: 'base-' + id, nom, genre, ...(genre === 'defense' ? { defense } : {}), points, repartition, style, moves: GESTES[geste].moves, pourcent: 100, geste: { type: 'base', id: geste }, cree: '2026-12-20T00:00:00.000Z', base: true, ...(icone ? { mot: nom.toLowerCase(), icone, famille, sous, couleurs } : {}) });
 export const CARTES_BASE = [
-  B('tigre', 'Rugissement du Tigre', 'attaque', 420, { tete: 30, ventre: 50, jambes: 20 }, 'tigre', 'frappes'),
-  B('foudre', 'Dragon de Foudre', 'attaque', 500, { tete: 60, ventre: 30, jambes: 10 }, 'foudre', 'lance'),
-  B('montagne', 'Colère de la Montagne', 'attaque', 560, { tete: 20, ventre: 70, jambes: 10 }, 'montagne', 'paumes'),
-  B('sakura', 'Tempête de Sakura', 'attaque', 360, { tete: 20, ventre: 30, jambes: 50 }, 'sakura', 'tourbillon'),
-  B('vent', 'Ailes du Vent', 'attaque', 300, { tete: 40, ventre: 20, jambes: 40 }, 'vent', 'ondes'),
-  B('pierre', 'Garde de Pierre', 'defense', 350, { tete: 30, ventre: 40, jambes: 30 }, 'montagne', 'garde'),
-  B('croix', 'Croix de Fer', 'defense', 450, { tete: 50, ventre: 40, jambes: 10 }, 'tigre', 'croix'),
-  B('mur', 'Mur du Silence', 'defense', 300, { tete: 20, ventre: 60, jambes: 20 }, 'foudre', 'mur'),
-  B('jade', 'Pas de Jade', 'defense', 440, { tete: 30, ventre: 30, jambes: 40 }, 'vent', 'ondes', 'esquive'),   // esquive : tout ou rien
-  B('lune', 'Voile de Lune', 'defense', 400, { tete: 40, ventre: 30, jambes: 30 }, 'sakura', 'croix'),          // 21/12 : deck de 10 → 10 cartes de base au moins
-  B('brume', 'Pas de Brume', 'defense', 360, { tete: 20, ventre: 40, jambes: 40 }, 'sakura', 'garde', 'esquive'),
+  B('tigre', 'Tigre', 'attaque', 420, { tete: 30, ventre: 50, jambes: 20 }, 'tigre', 'frappes'),
+  B('foudre', 'Foudre', 'attaque', 500, { tete: 60, ventre: 30, jambes: 10 }, 'foudre', 'lance'),
+  B('montagne', 'Montagne', 'attaque', 560, { tete: 20, ventre: 70, jambes: 10 }, 'montagne', 'paumes'),
+  B('sakura', 'Sakura', 'attaque', 360, { tete: 20, ventre: 30, jambes: 50 }, 'sakura', 'tourbillon'),
+  B('vent', 'Horloge', 'attaque', 300, { tete: 40, ventre: 20, jambes: 40 }, 'vent', 'ondes', { icone: 'stopwatch', famille: 'temps', sous: 'horloge', couleurs: [0x6fd8ff, 0xffe58a] }),
+  B('pierre', 'Muraille', 'defense', 350, { tete: 30, ventre: 40, jambes: 30 }, 'montagne', 'garde', { icone: 'brick-wall', famille: 'arene', sous: 'mur', couleurs: [0xc8506e, 0xffd0d8] }),
+  B('croix', 'Bouclier', 'defense', 450, { tete: 50, ventre: 40, jambes: 10 }, 'tigre', 'croix', { icone: 'checked-shield', famille: 'objet', sous: 'bouclier', couleurs: [0xd8dde8, 0xffe58a] }),
+  B('mur', 'Antivirus', 'defense', 300, { tete: 20, ventre: 60, jambes: 20 }, 'foudre', 'mur', { icone: 'cpu', famille: 'ia', sous: 'ia', couleurs: [0x9be22e, 0xeaffb0] }),
+  B('jade', 'Jumeaux', 'defense', 440, { tete: 30, ventre: 30, jambes: 40 }, 'vent', 'ondes', { defense: 'esquive', icone: 'duality', famille: 'copie', sous: 'clone', couleurs: [0x5f7bff, 0xffffff] }),   // esquive : ancien combat seulement
+  B('lune', 'Sablier', 'defense', 400, { tete: 40, ventre: 30, jambes: 30 }, 'sakura', 'croix', { icone: 'sands-of-time', famille: 'temps', sous: 'sablier', couleurs: [0xb06fff, 0xffe58a] }),
+  B('brume', 'Canard', 'defense', 360, { tete: 20, ventre: 40, jambes: 40 }, 'sakura', 'garde', { defense: 'esquive', icone: 'duck', famille: 'absurde', sous: 'canard', couleurs: [0x3fe0d8, 0xfff15f] }),
 ];
 export const DECK_DEFAUT = ['base-tigre', 'base-foudre', 'base-montagne', 'base-sakura', 'base-vent', 'base-pierre', 'base-croix', 'base-mur', 'base-jade', 'base-lune'];
 
@@ -98,8 +93,7 @@ export function makeJeu(storage = stockageLocal()) {
     return [...mel(CARTES_BASE.filter((c) => c.genre === 'attaque')).slice(0, nAtt), ...mel(CARTES_BASE.filter((c) => c.genre === 'defense')).slice(0, NB_DECK - nAtt)].map((c) => ({ ...c }));
   }
 
-  const avatar = () => { try { return storage.getItem(KEYS.avatar); } catch (e) { return null; } };
-  return { cartesJoueur, toutes, parId, clipDeCarte, creerCarte, supprimerCarte, deck, deckIds, setDeck, deckPret, deckOrdinateur, avatar, equipe, setEquipe, equipePrete };
+  return { cartesJoueur, toutes, parId, clipDeCarte, creerCarte, supprimerCarte, deck, deckIds, setDeck, deckPret, deckOrdinateur, equipe, setEquipe, equipePrete };
 }
 
 export { REPARTITION_DEFAUT };

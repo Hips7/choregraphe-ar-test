@@ -1,7 +1,7 @@
 // Mémoire locale (sur le téléphone seulement) : résultat figé + geste 3D, partagés par la page de capture et l'arène.
 import { packClip, unpackClip } from './clip.js';
 
-export const STORE_KEY = 'gibus.resultat-fige.v1', CLIP_KEY = 'gibus.geste-3d.v1', AVATAR_KEY = 'gibus.avatar.v1';
+export const STORE_KEY = 'gibus.resultat-fige.v1', CLIP_KEY = 'gibus.geste-3d.v1';
 
 export function loadFrozen() {
   try {

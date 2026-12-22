@@ -1,4 +1,4 @@
-// Vidéo du dernier coup fatal : l'image 3D est recopiée dans un petit canvas debout (540 × 960) avec le nom de la carte et la marque, puis filmée par le téléphone.
+// Vidéo du coup fatal : l'image 3D est recopiée dans un petit canvas debout (540 × 960) avec le nom de la carte et la marque, puis filmée par le téléphone.
 // Rien ne part sur Internet : le fichier reste sur le téléphone jusqu'à ce que le joueur le partage.
 const L = 540, H = 960, MB = 'https://cdn.jsdelivr.net/npm/mediabunny@1/+esm';
 const FORMATS = ['video/mp4;codecs=avc1,mp4a.40.2', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4;codecs=avc1,opus', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4', 'video/webm'];
@@ -21,8 +21,8 @@ export function makeVideo(source, bus) {
   function image() {
     if (!rec || rec.state !== 'recording') return; const sw = source.width, sh = source.height, k = Math.max(L / sw, H / sh), w = L / k, h = H / k; g.drawImage(source, (sw - w) / 2, (sh - h) / 2, w, h, 0, 0, L, H);
     g.textAlign = 'center'; g.lineJoin = 'round';
-    if (texte) { const u = Math.min(1, (performance.now() - tTexte) / 180); g.save(); g.translate(L / 2, texte.haut); g.scale(1.6 - 0.6 * u, 1.6 - 0.6 * u); g.globalAlpha = u; let t = texte.taille; do { g.font = `900 ${t}px Cinzel, Georgia, serif`; t -= 2; } while (g.measureText(texte.txt).width > L - 40 && t > 18); g.lineWidth = 9; g.strokeStyle = '#000'; g.strokeText(texte.txt, 0, 0); g.fillStyle = '#fff1c4'; g.fillText(texte.txt, 0, 0); g.restore(); }
-    g.font = '900 30px Cinzel, Georgia, serif'; g.lineWidth = 6; g.strokeStyle = '#000'; g.strokeText('GIBUS', L / 2, H - 32); g.fillStyle = '#e2c27a'; g.fillText('GIBUS', L / 2, H - 32);
+    if (texte) { const u = Math.min(1, (performance.now() - tTexte) / 180); g.save(); g.translate(L / 2, texte.haut); g.scale(1.6 - 0.6 * u, 1.6 - 0.6 * u); g.globalAlpha = u; let t = texte.taille; do { g.font = `400 ${t}px "Lilita One", sans-serif`; t -= 2; } while (g.measureText(texte.txt).width > L - 40 && t > 18); g.lineWidth = 9; g.strokeStyle = '#1b1038'; g.strokeText(texte.txt, 0, 0); g.fillStyle = '#ffe36b'; g.fillText(texte.txt, 0, 0); g.restore(); }
+    g.font = '400 32px "Lilita One", sans-serif'; g.lineWidth = 6; g.strokeStyle = '#1b1038'; g.strokeText('GIBUS', L / 2, H - 32); g.fillStyle = '#fff'; g.fillText('GIBUS', L / 2, H - 32);
   }
   const titre = (txt, haut = 180, taille = 54) => { texte = txt ? { txt, haut, taille } : null; tTexte = performance.now(); };
   const arreter = () => { if (rec && rec.state !== 'inactive') rec.stop(); return prete || Promise.resolve(null); };

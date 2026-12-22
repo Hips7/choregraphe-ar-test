@@ -85,7 +85,7 @@ export function makeAttaque({ scene, color, inten, projectile = true }) {
     // VRM 0.x regarde vers -Z : il fait déjà face au joueur ; VRM 1.0 regarde vers +Z : on le retourne
     if (!(vrm.meta && vrm.meta.metaVersion === '0')) root.rotation.y = Math.PI;
     oppMats = [];
-    vrm.scene.traverse((o) => { if (o.isMesh) { const m = new THREE.MeshStandardMaterial({ color: 0x241a3c, roughness: 0.45, metalness: 0.35, emissive: new THREE.Color(0x0c0618) }); m.onBeforeCompile = (sh) => {   // liseré lumineux sur les contours : le corps a du volume au lieu d'une silhouette plate
+    vrm.scene.traverse((o) => { if (o.isMesh && vrm.petit) { o.frustumCulled = false; return; } if (o.isMesh) { const m = new THREE.MeshStandardMaterial({ color: 0x241a3c, roughness: 0.45, metalness: 0.35, emissive: new THREE.Color(0x0c0618) }); m.onBeforeCompile = (sh) => {   // liseré lumineux sur les contours : le corps a du volume au lieu d'une silhouette plate
         sh.uniforms.uRim = rimU; sh.uniforms.uRimK = rimK;
         sh.fragmentShader = 'uniform vec3 uRim; uniform float uRimK;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += uRim * uRimK * pow(1.0 - clamp(abs(dot(normalize(vNormal), normalize(vViewPosition))), 0.0, 1.0), 2.2);');
       };

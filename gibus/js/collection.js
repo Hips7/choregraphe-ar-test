@@ -13,9 +13,9 @@ function dessine() {
   const eq = jeu.equipe().map((c) => c.id);
   const liste = jeu.toutes().filter((c) => filtre === 'tout' || c.genre === filtre);
   $('grille').replaceChildren(...liste.map((c) => {
-    const d = carteElement(c, { zones: false, badge: eq.includes(c.id) ? 'Équipe' : '' });
+    const d = carteElement(c, { badge: eq.includes(c.id) ? 'Équipe' : '' });
     d.tabIndex = 0; d.setAttribute('role', 'button'); d.addEventListener('click', () => detail(c)); d.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); detail(c); } });
-    return el('div', { class: 'item' }, d, el('div', { class: 'nom' }, c.nom, c.base ? el('span', { class: 'badge base', style: 'margin-left:6px' }, 'Base') : null, el('div', { class: 'mut small' }, roleCourt(c))));
+    return el('div', { class: 'item' }, d, el('div', { class: 'nom' }, roleCourt(c)));
   }));
   document.querySelectorAll('#onglets button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.f === filtre)));
 }
@@ -23,8 +23,8 @@ document.querySelectorAll('#onglets button').forEach((b) => b.addEventListener('
 
 function detail(c) {
   const eq = jeu.equipe(), dedans = eq.some((x) => x.id === c.id);
-  const f = fenetre([
-    el('div', { class: 'fiche' }, carteElement(c, { zones: false }),
+  const f = fenetre([el('h3', {}, c.nom),
+    el('div', { class: 'fiche' }, carteElement(c),
       el('div', { class: 'row' }, el('span', { class: 'badge ' + (c.genre === 'attaque' ? 'att' : 'def') }, genreNom(c)), el('span', { class: 'badge base' }, 'Niveau ' + niveauDe(c.points)), c.base && el('span', { class: 'badge base' }, 'Carte de base'))),
     blocMage(c, el),
     el('p', { class: 'mut small' }, `${c.moves} mouvement${c.moves > 1 ? 's' : ''}` + (c.base ? '' : ` · ${c.pourcent} % de ressemblance`)),

@@ -8,23 +8,23 @@
 <title>Gibus – créer une carte</title>
 <style>
   :root {
-    --ink: #07061a; --stage: #141033; --line: #3a3166; --paper: #f3ead2; --mut: #b7aed0;
-    --go: #3fe0a0; --stop: #ff4d5e; --gibus: #e2c27a; --sky: #5ef2ff; --or: #e2c27a; --or-c: #fff1c4; --or-d: #8a6a2c; --arcane: #9b6bff;
-    --cadre: inset 0 0 0 1px rgba(226,194,122,.55), inset 0 0 0 4px rgba(7,6,26,.9), inset 0 0 0 5px rgba(226,194,122,.22);
+    --ink: #2c2058; --stage: #141033; --line: #1b2a80; --paper: #fff; --mut: #cfdcff;
+    --go: #3fe0a0; --stop: #ff4d5e; --gibus: #ffe36b; --sky: #5ef2ff; --or: #ffe36b; --or-c: #fff1c4; --or-d: #8a6a2c; --arcane: #9b6bff;
+    --cadre: inset 0 3px 0 #8db4ff;
     --r: 14px;
   }
-  @font-face { font-family: 'Cinzel'; src: url(fonts/cinzel-latin.woff2) format('woff2'); font-weight: 400 900; font-display: swap; }
+  @font-face { font-family: 'Lilita One'; src: url(fonts/lilita-latin.woff2) format('woff2'); font-display: swap; }
   * { box-sizing: border-box; min-width: 0; }
   html { -webkit-text-size-adjust: 100%; }
-  body { margin: 0; background: var(--ink); color: var(--paper); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background-image: radial-gradient(ellipse at 50% -8%, rgba(155,107,255,.22), transparent 55%); background-attachment: fixed; animation: entree .38s ease-out both; }
+  body { margin: 0; background: #4a35a0; color: var(--paper); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background-image: radial-gradient(ellipse at 50% 0%, #a77cf0, #6a4fd0 45%, #3b2a90); background-attachment: fixed; animation: entree .38s ease-out both; }
   @keyframes entree { from { opacity: 0; filter: brightness(2) blur(3px); } }
   main { max-width: 520px; margin: 0 auto; padding: 12px 14px calc(28px + env(safe-area-inset-bottom)); }
   header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
-  h1 { margin: 0; font: 800 1.5rem/1.1 Cinzel, Georgia, serif; letter-spacing: .08em; background: linear-gradient(180deg, var(--or-c), var(--or) 60%, var(--or-d)); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+  h1 { margin: 0; font: 400 2rem/1.1 'Lilita One', system-ui, sans-serif; color: var(--or); -webkit-text-stroke: 7px #1b1038; paint-order: stroke fill; }
   h1 b { font-weight: inherit; }
   #step { color: var(--mut); font-size: .95rem; text-align: right; }
 
-  .stage { position: relative; margin: 0 auto; background: var(--stage); border-radius: var(--r); overflow: hidden; width: 100%; aspect-ratio: 3 / 4; box-shadow: 0 0 0 1px rgba(226,194,122,.55), 0 0 0 4px #000, 0 0 30px rgba(155,107,255,.25); }
+  .stage { position: relative; margin: 0 auto; background: var(--stage); border-radius: var(--r); overflow: hidden; width: 100%; aspect-ratio: 3 / 4; border: 3px solid #1b1038; box-shadow: 0 4px 0 rgba(16,16,70,.55); }
   .scene { position: absolute; inset: 0; }
   .scene.mirror { transform: scaleX(-1); }
   video, canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -44,12 +44,12 @@
   #hint.err { color: #ffb4bb; }
 
   .actions { display: grid; gap: 10px; margin: 4px -14px 10px; padding: 14px 14px calc(10px + env(safe-area-inset-bottom)); position: sticky; bottom: 0; z-index: 5;
-             background: linear-gradient(to bottom, rgba(14,20,32,0), var(--ink) 22%); }
-  button { font: 700 1rem/1.15 Cinzel, Georgia, serif; letter-spacing: .06em; border: 0; border-radius: 12px; padding: 16px 14px; min-height: 56px; color: var(--paper); background: linear-gradient(180deg, #251d4d, #140f2e 70%); box-shadow: var(--cadre), 0 4px 0 #000; cursor: pointer; transition: transform .08s, filter .15s; }
+             background: linear-gradient(rgba(59,42,144,0), #3b2a90 26%); }
+  button { font: 400 1.12rem/1.1 'Lilita One', system-ui, sans-serif; border: 2.5px solid #1b1038; border-radius: 14px; padding: 13px 14px 16px; min-height: 54px; color: #fff; -webkit-text-stroke: 4px var(--k, #1b1038); paint-order: stroke fill; background: linear-gradient(#6fa8ff, #2f6fe8 50%, #1f4fc0); box-shadow: inset 0 2.5px 0 #b8d4ff, inset 0 -3px 0 #17388f, 0 3px 0 rgba(16,16,70,.7); cursor: pointer; transition: transform .08s; }
   button:active:not(:disabled) { transform: translateY(3px); filter: brightness(1.25); }
-  button.main { background: radial-gradient(ellipse at 50% 0%, #fff 0, #c8fbff 14%, #5ef2ff 46%, #0b7f9c 100%); color: #031820; font-size: 1.12rem; box-shadow: inset 0 0 0 1px rgba(255,241,196,.9), inset 0 0 0 4px rgba(3,24,32,.35), 0 4px 0 #000, 0 0 28px rgba(94,242,255,.45); }
-  button.ok { background: radial-gradient(ellipse at 50% 0%, #fff 0, #c2ffe6 14%, var(--go) 48%, #0b7a52 100%); color: #03251a; box-shadow: var(--cadre), 0 4px 0 #000, 0 0 24px rgba(63,224,160,.4); }
-  button.ghost { background: rgba(12,10,36,.78); box-shadow: inset 0 0 0 1px rgba(226,194,122,.35), 0 3px 0 #000; }
+  button.main { --k: #7a3a00; background: linear-gradient(#ffe36b, #ffb81c 50%, #f09000); font-size: 1.35rem; box-shadow: inset 0 2.5px 0 #fff6c0, inset 0 -3px 0 #b96500, 0 3px 0 rgba(16,16,70,.7); }
+  button.ok { --k: #0d4a24; background: linear-gradient(#8bf08a, #35c25a 50%, #1f9a45); box-shadow: inset 0 2.5px 0 #d6ffc8, inset 0 -3px 0 #12692d, 0 3px 0 rgba(16,16,70,.7); }
+  button.ghost { background: linear-gradient(#6a62c8, #463c9c); box-shadow: inset 0 2.5px 0 #9a92ea, inset 0 -3px 0 #2c2470, 0 3px 0 rgba(16,16,70,.6); }
   button:disabled { opacity: .45; }
   button:focus-visible, label:focus-within { outline: 3px solid var(--sky); outline-offset: 2px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -57,10 +57,10 @@
   .opts label { display: flex; align-items: center; gap: 8px; min-height: 36px; }
   .opts input { width: 22px; height: 22px; accent-color: var(--gibus); }
 
-  .card { background: linear-gradient(180deg, #1b1640, #120f2c); border-radius: var(--r); padding: 16px; margin: 0 0 14px; box-shadow: var(--cadre), 0 4px 0 #000; }
+  .card { background: linear-gradient(#4a7dff, #2b4fd8 14%, #1d2f9c); border: 2.5px solid #1b1038; border-radius: var(--r); padding: 16px; margin: 0 0 14px; box-shadow: var(--cadre), 0 4px 0 #000; }
   .card.best { box-shadow: var(--cadre), 0 4px 0 #000, 0 0 26px rgba(226,194,122,.35); }
   .card.refused { border-color: var(--stop); }
-  .card h2 { margin: 0 0 8px; font: 700 1rem/1.2 Cinzel, Georgia, serif; letter-spacing: .06em; color: var(--or); }
+  .card h2 { margin: 0 0 8px; font: 700 1rem/1.2 'Lilita One', system-ui, sans-serif; color: var(--or); }
   .score { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
   .score .v { font-size: 3.4rem; font-weight: 800; line-height: 1; }
   .score .u { font-size: 1.3rem; color: var(--mut); font-weight: 700; }
@@ -81,7 +81,7 @@
   tr.best td { color: var(--gibus); font-weight: 800; }
   tr.refused td { color: var(--mut); }
   footer { color: var(--mut); font-size: .8rem; margin-top: 18px; }
-  .menulink { font: 700 .9rem Cinzel, Georgia, serif; letter-spacing: .06em; color: var(--paper); text-decoration: none; border-radius: 10px; padding: 8px 16px; margin-left: 8px; background: rgba(12,10,36,.78); box-shadow: inset 0 0 0 1px rgba(226,194,122,.45), 0 3px 0 #000; }
+  .menulink { font: 400 1rem 'Lilita One', system-ui, sans-serif; color: #fff; -webkit-text-stroke: 3.5px #1b1038; paint-order: stroke fill; text-decoration: none; border: 2.5px solid #1b1038; border-radius: 13px; padding: 8px 16px 11px; margin-left: 8px; background: linear-gradient(#6a62c8, #463c9c); box-shadow: inset 0 2.5px 0 #9a92ea, 0 3px 0 rgba(16,16,70,.6); }
   [hidden] { display: none !important; }
   @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .1s linear; } }
   /* ----- mode à distance ----- */
@@ -158,68 +158,72 @@
 <button id="rcancel" hidden>Annuler</button>
 <script type="importmap">
 { "imports": {
-  "./js/app.js": "./js/app.js?v=20261222-0002",
-  "./js/arene.js": "./js/arene.js?v=20261222-0002",
-  "./js/attaque.js": "./js/attaque.js?v=20261222-0002",
-  "./js/avatar.js": "./js/avatar.js?v=20261222-0002",
-  "./js/captation-crop.js": "./js/captation-crop.js?v=20261222-0002",
-  "./js/captation-test.js": "./js/captation-test.js?v=20261222-0002",
-  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261222-0002",
-  "./js/carte-mage.js": "./js/carte-mage.js?v=20261222-0002",
-  "./js/carte.js": "./js/carte.js?v=20261222-0002",
-  "./js/clip.js": "./js/clip.js?v=20261222-0002",
-  "./js/collection.js": "./js/collection.js?v=20261222-0002",
-  "./js/combat-fx.js": "./js/combat-fx.js?v=20261222-0002",
-  "./js/combat.js": "./js/combat.js?v=20261222-0002",
-  "./js/combattant.js": "./js/combattant.js?v=20261222-0002",
-  "./js/coup-fatal.js": "./js/coup-fatal.js?v=20261222-0002",
-  "./js/creer.js": "./js/creer.js?v=20261222-0002",
-  "./js/deck.js": "./js/deck.js?v=20261222-0002",
-  "./js/duel-plan.js": "./js/duel-plan.js?v=20261222-0002",
-  "./js/echecs-fx.js": "./js/echecs-fx.js?v=20261222-0002",
-  "./js/echecs-ia.js": "./js/echecs-ia.js?v=20261222-0002",
-  "./js/echecs-mages.js": "./js/echecs-mages.js?v=20261222-0002",
-  "./js/echecs-plateau.js": "./js/echecs-plateau.js?v=20261222-0002",
-  "./js/echecs-regles.js": "./js/echecs-regles.js?v=20261222-0002",
-  "./js/echecs-rivaux.js": "./js/echecs-rivaux.js?v=20261222-0002",
-  "./js/echecs-video.js": "./js/echecs-video.js?v=20261222-0002",
-  "./js/echecs.js": "./js/echecs.js?v=20261222-0002",
-  "./js/effets.js": "./js/effets.js?v=20261222-0002",
-  "./js/equipe.js": "./js/equipe.js?v=20261222-0002",
-  "./js/esprit.js": "./js/esprit.js?v=20261222-0002",
-  "./js/frame.js": "./js/frame.js?v=20261222-0002",
-  "./js/fx-familles.js": "./js/fx-familles.js?v=20261222-0002",
-  "./js/gestes-base.js": "./js/gestes-base.js?v=20261222-0002",
-  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261222-0002",
-  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261222-0002",
-  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261222-0002",
-  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261222-0002",
-  "./js/illustration.js": "./js/illustration.js?v=20261222-0002",
-  "./js/jambes-deduites.js": "./js/jambes-deduites.js?v=20261222-0002",
-  "./js/jambes-test.js": "./js/jambes-test.js?v=20261222-0002",
-  "./js/jambes.js": "./js/jambes.js?v=20261222-0002",
-  "./js/jeu.js": "./js/jeu.js?v=20261222-0002",
-  "./js/menu-lien.js": "./js/menu-lien.js?v=20261222-0002",
-  "./js/menu.js": "./js/menu.js?v=20261222-0002",
-  "./js/mocap-test.js": "./js/mocap-test.js?v=20261222-0002",
-  "./js/mots.js": "./js/mots.js?v=20261222-0002",
-  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261222-0002",
-  "./js/naturel.js": "./js/naturel.js?v=20261222-0002",
-  "./js/petits-mages.js": "./js/petits-mages.js?v=20261222-0002",
-  "./js/planche.js": "./js/planche.js?v=20261222-0002",
-  "./js/pose.js": "./js/pose.js?v=20261222-0002",
-  "./js/pouvoir.js": "./js/pouvoir.js?v=20261222-0002",
-  "./js/profil.js": "./js/profil.js?v=20261222-0002",
-  "./js/regles.js": "./js/regles.js?v=20261222-0002",
-  "./js/similarity.js": "./js/similarity.js?v=20261222-0002",
-  "./js/son.js": "./js/son.js?v=20261222-0002",
-  "./js/sons.js": "./js/sons.js?v=20261222-0002",
-  "./js/store.js": "./js/store.js?v=20261222-0002",
-  "./js/styles.js": "./js/styles.js?v=20261222-0002",
-  "./js/ui.js": "./js/ui.js?v=20261222-0002",
-  "./js/voix.js": "./js/voix.js?v=20261222-0002"
+  "./js/app.js": "./js/app.js?v=20261222-0256",
+  "./js/arene.js": "./js/arene.js?v=20261222-0256",
+  "./js/atelier.js": "./js/atelier.js?v=20261222-0256",
+  "./js/attaque.js": "./js/attaque.js?v=20261222-0256",
+  "./js/avatar.js": "./js/avatar.js?v=20261222-0256",
+  "./js/captation-crop.js": "./js/captation-crop.js?v=20261222-0256",
+  "./js/captation-test.js": "./js/captation-test.js?v=20261222-0256",
+  "./js/carte-dessin.js": "./js/carte-dessin.js?v=20261222-0256",
+  "./js/carte-mage.js": "./js/carte-mage.js?v=20261222-0256",
+  "./js/carte.js": "./js/carte.js?v=20261222-0256",
+  "./js/clip.js": "./js/clip.js?v=20261222-0256",
+  "./js/collection.js": "./js/collection.js?v=20261222-0256",
+  "./js/couleurs-carte.js": "./js/couleurs-carte.js?v=20261222-0256",
+  "./js/creer.js": "./js/creer.js?v=20261222-0256",
+  "./js/duel-plan.js": "./js/duel-plan.js?v=20261222-0256",
+  "./js/echecs-fx.js": "./js/echecs-fx.js?v=20261222-0256",
+  "./js/echecs-ia.js": "./js/echecs-ia.js?v=20261222-0256",
+  "./js/echecs-mages.js": "./js/echecs-mages.js?v=20261222-0256",
+  "./js/echecs-plateau.js": "./js/echecs-plateau.js?v=20261222-0256",
+  "./js/echecs-regles.js": "./js/echecs-regles.js?v=20261222-0256",
+  "./js/echecs-rivaux.js": "./js/echecs-rivaux.js?v=20261222-0256",
+  "./js/echecs-video.js": "./js/echecs-video.js?v=20261222-0256",
+  "./js/echecs.js": "./js/echecs.js?v=20261222-0256",
+  "./js/effets.js": "./js/effets.js?v=20261222-0256",
+  "./js/emblemes-3d.js": "./js/emblemes-3d.js?v=20261222-0256",
+  "./js/equipe.js": "./js/equipe.js?v=20261222-0256",
+  "./js/esprit.js": "./js/esprit.js?v=20261222-0256",
+  "./js/finale.js": "./js/finale.js?v=20261222-0256",
+  "./js/frame.js": "./js/frame.js?v=20261222-0256",
+  "./js/fx-familles.js": "./js/fx-familles.js?v=20261222-0256",
+  "./js/gestes-base.js": "./js/gestes-base.js?v=20261222-0256",
+  "./js/gestes-finaux-apercu.js": "./js/gestes-finaux-apercu.js?v=20261222-0256",
+  "./js/gestes-finaux-gen.js": "./js/gestes-finaux-gen.js?v=20261222-0256",
+  "./js/gestes-finaux-lib.js": "./js/gestes-finaux-lib.js?v=20261222-0256",
+  "./js/gestes-finaux.js": "./js/gestes-finaux.js?v=20261222-0256",
+  "./js/heros.js": "./js/heros.js?v=20261222-0256",
+  "./js/illustration.js": "./js/illustration.js?v=20261222-0256",
+  "./js/jambes-deduites.js": "./js/jambes-deduites.js?v=20261222-0256",
+  "./js/jambes-test.js": "./js/jambes-test.js?v=20261222-0256",
+  "./js/jambes.js": "./js/jambes.js?v=20261222-0256",
+  "./js/jeu.js": "./js/jeu.js?v=20261222-0256",
+  "./js/menu-lien.js": "./js/menu-lien.js?v=20261222-0256",
+  "./js/menu.js": "./js/menu.js?v=20261222-0256",
+  "./js/mocap-test.js": "./js/mocap-test.js?v=20261222-0256",
+  "./js/mots.js": "./js/mots.js?v=20261222-0256",
+  "./js/naturel-compare.js": "./js/naturel-compare.js?v=20261222-0256",
+  "./js/naturel.js": "./js/naturel.js?v=20261222-0256",
+  "./js/petits-mages.js": "./js/petits-mages.js?v=20261222-0256",
+  "./js/planche.js": "./js/planche.js?v=20261222-0256",
+  "./js/pose.js": "./js/pose.js?v=20261222-0256",
+  "./js/pouvoir.js": "./js/pouvoir.js?v=20261222-0256",
+  "./js/profil.js": "./js/profil.js?v=20261222-0256",
+  "./js/regles.js": "./js/regles.js?v=20261222-0256",
+  "./js/scene-heros.js": "./js/scene-heros.js?v=20261222-0256",
+  "./js/similarity.js": "./js/similarity.js?v=20261222-0256",
+  "./js/son.js": "./js/son.js?v=20261222-0256",
+  "./js/sons.js": "./js/sons.js?v=20261222-0256",
+  "./js/squelette-mage.js": "./js/squelette-mage.js?v=20261222-0256",
+  "./js/store.js": "./js/store.js?v=20261222-0256",
+  "./js/styles.js": "./js/styles.js?v=20261222-0256",
+  "./js/ui.js": "./js/ui.js?v=20261222-0256",
+  "./js/vie-plateau.js": "./js/vie-plateau.js?v=20261222-0256",
+  "./js/voix-mages.js": "./js/voix-mages.js?v=20261222-0256",
+  "./js/voix.js": "./js/voix.js?v=20261222-0256"
 } }
 </script>
-<script type="module" src="js/app.js?v=20261222-0002"></script>
+<script type="module" src="js/app.js?v=20261222-0256"></script>
 </body>
 </html>

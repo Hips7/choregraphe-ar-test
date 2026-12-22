@@ -1,10 +1,8 @@
-// La carte du pouvoir, style tarot / oracle : cadre doré ciselé, illustration dans une fenêtre en arche, nom dans un cartouche,
-// gemmes de rareté ; dos en rosace céleste avec une gemme centrale. Elle monte de derrière le combattant en tournant sur elle-même.
+// La carte du pouvoir en 3D : elle monte de derrière le combattant en tournant sur elle-même.
 // C'est la MÊME carte qu'à la fin : faceUrl() / dosUrl() donnent les deux dessins à la carte finale (#card.tarot dans pouvoir.html).
 import * as THREE from 'three';
 
-import { W, H, dessinerFace, dessinerDos, MEDAILLON as MED } from './carte-dessin.js';
-export const MEDAILLON = MED;
+import { W, H, dessinerFace, dessinerDos } from './carte-dessin.js';
 
 const VERT = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
 const FRAG = `varying vec2 vUv; uniform sampler2D map; uniform float uOp, uShine;
@@ -16,15 +14,11 @@ void main(){
   #include <colorspace_fragment>
 }`;
 
-export function makeCarte({ color, imageUrl, gemmes, nom, hauteur = 1.5, genre = 'attaque' }) {
-  const css = '#' + color.getHexString();
+// matiere : images et couleurs préparées par matiereCarte (carte-dessin.js)
+export function makeCarte({ color, matiere, hauteur = 1.5 }) {
   const mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
-  const cf = mk(), cb = mk(); let img = null;
+  const cf = mk(), cb = mk(); dessinerFace(cf.getContext('2d'), matiere); dessinerDos(cb.getContext('2d'), matiere);
   const tf = new THREE.CanvasTexture(cf), tb = new THREE.CanvasTexture(cb); tf.colorSpace = tb.colorSpace = THREE.SRGBColorSpace;
-  const redraw = () => { dessinerFace(cf.getContext('2d'), img, css, gemmes, nom, genre); dessinerDos(cb.getContext('2d'), css, genre); tf.needsUpdate = tb.needsUpdate = true; };
-  redraw();
-  const im = new Image(); im.onload = () => { img = im; redraw(); }; im.src = imageUrl;
-  if (document.fonts && document.fonts.load) document.fonts.load(`900 40px Cinzel`).then(redraw, () => {});
   const geo = new THREE.PlaneGeometry(hauteur * 5 / 7, hauteur);
   const mat = (map) => new THREE.ShaderMaterial({ uniforms: { map: { value: map }, uOp: { value: 0 }, uShine: { value: -1 } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, fog: false });
   const front = new THREE.Mesh(geo, mat(tf)), back = new THREE.Mesh(geo, mat(tb)); back.rotation.y = Math.PI; front.position.z = 0.002; back.position.z = -0.002;
