@@ -106,58 +106,10 @@ async function boot() {
   scene.add(key, key.target);
   const glow = new THREE.PointLight(rc, 0, 6, 1.6); glow.position.set(0, 0.6, 1.2); scene.add(glow);
 
-  // ----- octogone -----
-  const R = 3.1, arena = new THREE.Group(); scene.add(arena);
-  const floorMat = new THREE.MeshStandardMaterial({ color: 0x1a2440, roughness: 0.55, metalness: 0.2 });
-  const floor = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 0.12, 8, 1).rotateY(Math.PI / 8), floorMat); floor.position.y = -0.06; arena.add(floor);
-  const edgeMat = new THREE.MeshBasicMaterial({ color: rc, transparent: true, opacity: 0.25 });
-  const edge = new THREE.Mesh(new THREE.RingGeometry(R - 0.12, R, 8, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 8), edgeMat); edge.position.y = 0.005; arena.add(edge);
-  const logo = new THREE.Mesh(new THREE.RingGeometry(0.95, 1.02, 48).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.35 })); logo.position.y = 0.006; arena.add(logo);
-  // grillage : 8 poteaux + panneaux en losanges
-  const wire = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.strokeStyle = '#9fc4ff'; g.lineWidth = 2; g.beginPath(); g.moveTo(0, 32); g.lineTo(32, 0); g.lineTo(64, 32); g.lineTo(32, 64); g.closePath(); g.stroke(); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(6, 3); return t; })();
-  const postMat = new THREE.MeshStandardMaterial({ color: 0x2b3a5e, roughness: 0.4, metalness: 0.6 });
-  const side = 2 * R * Math.sin(Math.PI / 8);
-  for (let i = 0; i < 8; i++) {
-    const a0 = (i / 8) * Math.PI * 2 + Math.PI / 8, a1 = ((i + 1) / 8) * Math.PI * 2 + Math.PI / 8;
-    const p0 = new THREE.Vector3(Math.cos(a0) * R, 0, Math.sin(a0) * R), p1 = new THREE.Vector3(Math.cos(a1) * R, 0, Math.sin(a1) * R);
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.7, 8), postMat); post.position.set(p0.x, 0.85, p0.z); arena.add(post);
-    const panel = new THREE.Mesh(new THREE.PlaneGeometry(side, 1.5), new THREE.MeshBasicMaterial({ map: wire, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }));
-    panel.position.set((p0.x + p1.x) / 2, 0.85, (p0.z + p1.z) / 2); panel.lookAt(0, 0.85, 0); arena.add(panel);
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, side, 6).rotateZ(Math.PI / 2), postMat);
-    rail.position.set((p0.x + p1.x) / 2, 1.62, (p0.z + p1.z) / 2); rail.rotation.y = -Math.atan2(p1.z - p0.z, p1.x - p0.x); arena.add(rail);
-  }
-  // décor « studio » sombre et élégant (demande de Philippe : pas de cage ni de ring) : seul le sol reste, presque noir et brillant,
-  // avec une flaque de lumière douce sous les combattants et un halo chaud derrière eux (comme une figurine photographiée)
-
-  floor.geometry.dispose(); floor.geometry = new THREE.CylinderGeometry(30, 30, 0.12, 64, 1);   // assez grand pour que son bord se perde dans le noir
-  const glowTexS = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'); const r = g.createRadialGradient(128, 128, 0, 128, 128, 128);
-    r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.35, 'rgba(255,255,255,0.45)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c); })();
-  const warm = new THREE.Color(0xe0a84a);   // or chaud (pas orange vif)
-  const pool = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTexS, color: new THREE.Color(0xfff2dc).multiplyScalar(0.22), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
-  pool.position.set(0, 0.004, DIST / 2); pool.scale.set(1, 1, 1.6);   // retirés (19/12) : la flaque faisait un nuage gris et les halos une tache floue
-  const halo = (x, z, ry, w, h) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: glowTexS, color: warm.clone().multiplyScalar(0.55), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.position.set(x, h * 0.32, z); m.rotation.y = ry; scene.add(m); return m; };
-  const backHalos = [halo(0, -5.5, 0, 9, 7), halo(7.5, DIST / 2, -Math.PI / 2, 12, 7)]; for (const h of backHalos) h.visible = false;   // derrière, en vue de face puis en vue de profil
+  // ----- décor « studio » (demande de Philippe : pas de cage ni de ring) : seul un sol sombre, assez grand pour que son bord se perde dans le noir -----
+  const floor = new THREE.Mesh(new THREE.CylinderGeometry(30, 30, 0.12, 64, 1), new THREE.MeshStandardMaterial({ color: 0x1a2440, roughness: 0.55, metalness: 0.2 }));
+  floor.position.y = -0.06; scene.add(floor);
   const rim = new THREE.DirectionalLight(0xffd9a0, 1.4); rim.position.set(2, 3, -4); scene.add(rim);   // côté caméra en vue de profil : masqué pendant le combat
-  // projecteurs (cônes de lumière, décor)
-  const beamMat = new THREE.MeshBasicMaterial({ color: 0x9fc4ff, transparent: true, opacity: 0.05, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
-  for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.ConeGeometry(1.1, 7, 24, 1, true), beamMat); const a = (i / 4) * Math.PI * 2 + 0.4; b.position.set(Math.cos(a) * 4.2, 3.5, Math.sin(a) * 4.2); b.lookAt(0, 0, 0); b.rotateX(Math.PI / 2); b.position.y = 3.2; arena.add(b); }
-  // foule : silhouettes sombres sur trois rangs
-  const crowdN = 150, crowd = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.45, 3, 8), new THREE.MeshStandardMaterial({ color: 0x0d1424, roughness: 0.9 }), crowdN);
-  const heads = new THREE.InstancedMesh(new THREE.SphereGeometry(0.17, 10, 8), new THREE.MeshStandardMaterial({ color: 0x131c31, roughness: 0.9 }), crowdN);
-  const seats = [], seatQ = [];
-  for (let i = 0; i < crowdN; i++) { const row = i % 3, a = (i / crowdN) * Math.PI * 2 + row * 0.07, r = 6.4 + row * 1.0 + Math.sin(i * 12.9) * 0.15; seats.push({ x: Math.cos(a) * r, z: Math.sin(a) * r, y: 0.1 + row * 0.45, ph: i * 1.7, a }); seatQ.push(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -a - Math.PI / 2, 0))); }
-  arena.add(crowd, heads);
-  for (const c of arena.children) if (c !== floor) c.visible = false;   // décor studio : on ne garde que le sol (cage, projecteurs, foule cachés)
-  const M4 = new THREE.Matrix4(), V3 = new THREE.Vector3(), S3 = new THREE.Vector3(1, 1, 1);
-  let cheer = 0;
-  function updateCrowd(t) {
-    for (let i = 0; i < crowdN; i++) {
-      const s = seats[i], bob = Math.max(0, Math.sin(t * (4 + (i % 5)) + s.ph)) * (0.03 + cheer * 0.22);
-      M4.compose(V3.set(s.x, s.y + 0.45 + bob, s.z), seatQ[i], S3); crowd.setMatrixAt(i, M4);
-      M4.compose(V3.set(s.x, s.y + 1.05 + bob, s.z), seatQ[i], S3); heads.setMatrixAt(i, M4);
-    }
-    crowd.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true;
-  }
 
   // ----- effets d'énergie (tout en code) -----
   const dot = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); })();
@@ -347,7 +299,7 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
   function setPhase(p) { A.phase = p; document.body.dataset.phase = p; }
   function start() {
     $('center').hidden = true; $('after').hidden = true; $('styles').hidden = true; $('stagecard').hidden = true; $('zones').hidden = true; card.classList.remove('flip');
-    $('skip').hidden = false; t0 = clockNow(); stopFrom = -1; stopDone = false; played = false; flipped = false; counted = false; cheer = 0; fx.reset(); flipAt = -1; { const inn = card.querySelector('.in'); inn.style.transform = ''; inn.style.transition = ''; }
+    $('skip').hidden = false; t0 = clockNow(); stopFrom = -1; stopDone = false; played = false; flipped = false; counted = false; fx.reset(); flipAt = -1; { const inn = card.querySelector('.in'); inn.style.transform = ''; inn.style.transition = ''; }
     clearTrails(); audioStart(); setPhase('show'); toLandscape();
   }
   // le combat se regarde téléphone tourné : on essaie de basculer en plein écran paysage (Android) ; sinon on le propose
@@ -404,9 +356,8 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
         hemi.intensity = 0.55 * (1 - 0.8 * dark); scene.fog.color.setHex(0x040406).multiplyScalar(1 - 0.85 * dark); scene.background.copy(scene.fog.color);
         key.intensity = 60 * Math.min(1, t / 0.8) * (1 - 0.45 * dark); glow.intensity = 0.3 + (charge * 0.45 + (A.phase === 'reveal' || A.phase === 'done' ? 0.25 : 0)) * (0.7 + inten * 0.15);
         vig.style.opacity = String(0.12 * Math.min(1, t / 3) + charge * 0.22 + (A.phase === 'reveal' || A.phase === 'done' ? 0.08 : 0));
-        edgeMat.opacity = 0.25 + 0.15 * Math.min(1, t / 3) + charge * 0.4 + (A.phase === 'reveal' || A.phase === 'done' ? 0.3 : 0);
         // impact
-        if (!played && t >= T_HIT) { played = true; cheer = 1; fx.impact(atk.target); }
+        if (!played && t >= T_HIT) { played = true; fx.impact(atk.target); }
         if (!flipped && t >= T_FLIP) reveal();
         if (A.phase === 'reveal' && !counted) { const k = Math.min(1, (now - cheerT) / (T_COUNT * 1000 / speed)); $('cPow').textContent = String(Math.round(A.power.power * (1 - Math.pow(1 - k, 3)))); if (k >= 1) { counted = true; $('after').hidden = false; $('styles').hidden = !!carteJeu; setPhase('done'); } }
       } else if (A.phase === 'done') {
@@ -468,7 +419,6 @@ const PAL = [rc.clone(), rc.clone().lerp(new THREE.Color(0xffffff), 0.55)];   //
           imp[i].mesh.scale.setScalar(last ? 2.0 : 1);   // grosse explosion finale
         });
       }
-      cheer = Math.max(0, cheer - dt * 0.35); updateCrowd(now / 1000);
       // caméra : petit tour autour de l'octogone, un peu plus près à l'impact
       const orb = A.orbit != null ? A.orbit : Math.sin(t * 0.35) * 0.3;               // reste entre les deux poteaux de face (à ±22°)
       const cz = A.czoom || 0, dist = A.camDist * (A.phase === 'loading' || A.phase === 'ready' ? 1.15 : (1 - Math.min(0.12, Math.max(0, (t - T_IMPACT)) * 0.2)) * (1 + 0.35 * cz));

@@ -263,8 +263,8 @@ function draw(now) {
 const HAND_MS = 2000, HAND_GRACE_MS = 400;
 function handsUp(lm) {                                   // nombre de mains au-dessus de la tête (0, 1, 2)
   if (!lm) return 0;
-  const nose = lm[0]; if (!nose || (nose.visibility ?? 1) < 0.5) return 0;
-  return [15, 16].filter((i) => lm[i] && (lm[i].visibility ?? 1) >= 0.5 && lm[i].y < nose.y - 0.04).length;
+  const nose = lm[0]; if (!nose || (nose.v ?? 1) < 0.5) return 0;
+  return [15, 16].filter((i) => lm[i] && (lm[i].v ?? 1) >= 0.35 && lm[i].y < nose.y - 0.04).length;
 }
 // 1 main levée 2 s = nouvel essai · 2 mains levées 2 s = revoir son geste. Il faut d'abord être bien placé, mains basses.
 function handStep(now) {

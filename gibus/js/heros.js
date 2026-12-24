@@ -47,6 +47,9 @@ const FAB = {
   canard: () => [jouet('duck', 0xffd21f, 0xfff3a0, 0.85, 0, HAUT + 0.33, 0, -0.35)], gateau: () => [jouet('cake-slice', 0xff7fb0, 0xffe3ef, 0.8, 0, HAUT + 0.3, 0, 0.2)], pieuvre: () => [jouet('octopus', 0x9a5cff, 0xe3c8ff, 1.0, 0, HAUT + 0.3, 0.05)],
   aureole: () => [piece(new THREE.TorusGeometry(0.42, 0.06, 10, 40), M(0xffe27a, { emissive: 0xffd040, emissiveIntensity: 0.9 }), 0, HAUT + 0.32, 0, [1, 1, 1], [Math.PI / 2 - 0.15, 0, 0])],
 };
+// chaque chapeau descend sur la tête : [enfoncement, taille, recul] ; chaque tête corrige [hauteur, largeur]
+const POSE = { gibus: [0.2, 1.08], couronne: [0.2, 1.1], lapin: [0.14, 1], cornes: [0.1, 1], champi: [0.12, 1.08], helice: [0, 1.06], fleur: [0.12, 1.05], canard: [0.12, 1], gateau: [0.12, 1], pieuvre: [0.14, 1.1] };
+const CRANES = { noble: [0.1, 1.12], crane: [-0.03, 0.93], barbu: [-0.01, 0.98] };
 const OEIL = 0.4;
 const VIS = {
   lunettes: () => [-1, 1].map((s) => piece(new THREE.TorusGeometry(0.15, 0.035, 8, 24), M(0x241a3a), s * 0.2, OEIL, FACE + 0.02)).concat(piece(new THREE.BoxGeometry(0.12, 0.03, 0.03), M(0x241a3a), 0, OEIL, FACE + 0.03), ...[-1, 1].map((s) => piece(new THREE.CircleGeometry(0.14, 20), M(0x9fe6ff, { transparent: true, opacity: 0.4 }), s * 0.2, OEIL, FACE + 0.02))),
@@ -66,7 +69,7 @@ export async function assembler(cfg) {
   const autre = cloneSquelette(mod.get(T.m)); for (const n of T.p) { const p = os(autre, n); if (!p) continue; const l = []; p.traverse((c) => { if (c.isSkinnedMesh) l.push(c); }); l.forEach((m) => { m.userData.tete = true; greffer(o, m); }); }
   const tete = os(o, 'head'), teinte = new THREE.Color().setHSL(COULEURS[a.couleur], 0.85, 0.52);
   const rigide = (mn, n, parent) => { const s = os(mod.get(mn), n); if (!s) return; const k = s.clone(); k.visible = true; k.traverse((c) => { c.visible = true; }); os(o, parent).add(k); };
-  if (!T.sansChapeau || a.chapeau === 'aureole') { if (Array.isArray(h)) rigide(h[0], h[1], 'head'); else if (FAB[a.chapeau]) tete.add(...FAB[a.chapeau](teinte)); }
+  if (!T.sansChapeau || a.chapeau === 'aureole') { if (Array.isArray(h)) rigide(h[0], h[1], 'head'); else if (FAB[a.chapeau]) { const [y, k, z = 0] = POSE[a.chapeau] || [0, 1], [dy, dk] = CRANES[a.tete] || [0, 1], g = new THREE.Group(); g.add(...FAB[a.chapeau](teinte)); g.scale.setScalar(k * dk); g.position.set(0, HAUT * (1 - k * dk) - y + dy, z); tete.add(g); } }
   if (VIS[a.visage]) tete.add(...VIS[a.visage]());
   if (Array.isArray(ob)) rigide(ob[0], ob[1], 'handslot' + ob[2]); else if (ob) { const g = jouet(ob, { salmon: 0xff7a5c, 'ice-cream-cone': 0xff8fc0, 'duck': 0xffd21f, 'coffee-cup': 0x59b8ff, anchor: 0x7f92b8 }[ob], 0xffffff, 0.95, 0, 0.25, 0, 0); g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 1, 0))); os(o, 'handslotr').add(g); }
   const v4 = (hex, k) => { const c = new THREE.Color(hex); return new THREE.Vector4(c.r, c.g, c.b, k); }, peau = PEAUX[a.peau], poil = POILS[a.poil];

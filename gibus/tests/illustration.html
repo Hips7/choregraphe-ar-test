@@ -1,8 +1,0 @@
-<!doctype html><meta charset="utf-8"><title>Illustrations</title><body style="margin:0;background:#111;display:flex;flex-wrap:wrap;gap:6px;padding:6px">
-<script type="module">
-import { analyser } from '../js/mots.js'; import { illustrer } from '../js/illustration.js';
-const index = await (await fetch('../icones/index.json')).json();
-const mots = (new URLSearchParams(location.search).get('m') || 'tigre de feu|météore|horloge|séisme|robot|pizza|miroir|géant').split('|');
-for (const m of mots) { const info = analyser(m, index); const cv = illustrer(info, m, { onPret: () => { cv.style.opacity = 1; } }); cv.style.cssText = 'width:200px;border:1px solid #444'; document.body.append(cv); }
-window.__pret = true;
-</script>
