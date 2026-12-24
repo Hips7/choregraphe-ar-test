@@ -4,7 +4,7 @@ import { buildClip } from './clip.js';
 import { loadFrozen, saveFrozen, saveClip, loadClip, clearFrozen } from './store.js';
 import { hashClip } from './pouvoir.js';
 import { prepareTrack, compareTracks, analyzeMovements, computePower, poseAt, KP_LIST, LIMB_PAIRS, DURATION, SIM_MIN, SIM_MAX, MAX_MOVES, POWER_CAP } from './similarity.js';
-import { bodyInFrame, FrameGate, inFrameRatio, MARGIN } from './frame.js';
+import { bodyInFrame, corpsSuivi, FrameGate, inFrameRatio, MARGIN } from './frame.js';
 import { loadLandmarker, CameraSource, ReplaySource } from './pose.js';
 
 const $ = (id) => document.getElementById(id);
@@ -145,7 +145,7 @@ function finishCaptureInner() {
   const track = prepareTrack(frames, { aspect: w / h });
   const inside = inFrameRatio(frames);
   if (!track.ok) return fail('je ne t\'ai pas assez vu sur ces 5 secondes. Mets-toi de face, en entier, avec plus de lumière, puis recommence.');
-  if (inside < MIN_IN_FRAME) return fail(`tu es sorti du cadre pendant la prise (entier dans le cadre seulement ${fmt(inside * 100)} % du temps). Recule un peu et recommence.`);
+  if (inside < MIN_IN_FRAME) return fail(`ta tête ou tes pieds sont sortis de l\'image (bien vu seulement ${fmt(inside * 100)} % du temps). Recule un peu et recommence.`);
   const mv = analyzeMovements(track), moves = mv.count;
   if (kind === 'orig') {
     if (moves === 0) return fail('je n\'ai vu aucun mouvement. Fais un geste plus grand et plus vif (bras, jambes), puis recommence.');
@@ -315,7 +315,7 @@ function tick(now) {
         S.nFrames = (S.nFrames || 0) + 1;
         const r = bodyInFrame(lm);
         S.live = { lm, ok: r.ok, missing: r.missing };
-        gate.update(r.ok);
+        gate.update(S.phase === 'recording' ? corpsSuivi(lm) : r.ok);     // pendant la prise, les mains peuvent sortir du cadre
         if (S.phase === 'recording') S.rec.frames.push({ t: (now - S.rec.t0) / 1000, lm, w: S.src.world || null });
       }
       step(now);
@@ -412,11 +412,11 @@ function render() {
       if (!S.orig) { stepEl.textContent = 'Étape 1 sur 2 · filme ton geste'; A.append(btn('Filmer le geste (5 s)', 'main', () => startCapture('orig'))); }
       else {
         stepEl.textContent = 'Étape 2 sur 2 · refais-le pareil';
+        if (S.best) A.append(btn('Valider', 'ok', validateBest));
         A.append(btn(S.attempts.length ? 'Refaire un essai' : 'Refaire le geste (copie)', 'main', () => startCapture('copy')));
         const row = document.createElement('div'); row.className = 'row';
         row.append(btn('Revoir mon geste', 'ghost', startReview));
         row.append(btn('Nouveau geste', 'ghost', () => { if (!S.attempts.length || window.confirm('Filmer un autre geste ? Les essais actuels seront effacés.')) { S.orig = null; S.attempts = []; S.best = null; S.last = null; setHint(''); render(); } }));
-        row.append(btn('Valider', 'ok', validateBest, !S.best));
         A.append(row);
       }
       break;

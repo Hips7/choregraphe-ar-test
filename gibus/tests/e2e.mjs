@@ -45,6 +45,8 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('energy')).display), 'block');
   assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector('#bar i')).backgroundColor), 'rgb(125, 249, 255)');
   assert.equal(await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return Math.round(r.width); }) >= 359, true);   // la caméra occupe toute la largeur de l'écran
+  const cam = await page.evaluate(() => { const r = document.getElementById('stage').getBoundingClientRect(); return { haut: r.top, bas: innerHeight - r.bottom }; });
+  assert.ok(cam.haut >= -1 && cam.bas >= -1 && Math.abs(cam.haut - cam.bas) < 3, 'image de la caméra entière et centrée : ' + JSON.stringify(cam));   // 24/12 : elle était coupée en deux
   await waitS(page, "S.phase==='idle' && S.orig");
   assert.ok(await page.locator('#rscore').isVisible(), 'score géant affiché après la prise'); await shot(page, '04b-score-geant');
   const said = await S(page, 'S.said'); assert.ok(said.includes('Parfait. Ne bouge plus.') && said.includes('3') && said.includes('1') && !said.some((x) => /vas-y/i.test(x)) && said.includes('Stop.'), 'voix : ' + said.join(' | '));
@@ -88,7 +90,7 @@ await step('parcours complet : geste, copie, essais, refus, sortie du cadre, val
   // prise 4 : le joueur sort du cadre pendant la prise → prise rejetée, pas d'essai ajouté
   await act(page, /Refaire un essai/);
   await waitS(page, "S.phase==='idle'&&S.attempts.length===2&&S.hintErr");
-  assert.match(await page.locator('#hint').innerText(), /sorti du cadre/);
+  assert.match(await page.locator('#hint').innerText(), /sont sortis de l'image/);
   await shot(page, '08-sorti-du-cadre');
   // prise 5 : bon essai, le meilleur est gardé
   await act(page, /Refaire un essai/);

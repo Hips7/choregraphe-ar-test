@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bodyInFrame, FrameGate, inFrameRatio } from '../js/frame.js';
+import { bodyInFrame, FrameGate, inFrameRatio, corpsSuivi } from '../js/frame.js';
 import { perform } from './synth.mjs';
 
 const body = () => perform('still', { seed: 1, dropout: 0, outliers: 0 })[10].lm;
@@ -45,4 +45,12 @@ test('part des images où le corps est entier dans le cadre sur une prise', () =
   assert.ok(inFrameRatio(frames) > 0.99);
   const out = frames.map((f, k) => { if (k > 60 && k < 100) { const lm = f.lm.map((p) => ({ ...p })); lm[28].y = 1.05; return { ...f, lm }; } return f; });
   assert.ok(inFrameRatio(out) < 0.8);
+});
+
+test('pendant la prise : une main ou un genou hors cadre est accepté, pas un pied ni la tête', () => {
+  const m = body(); m[16].y = -0.2; m[15].x = 1.3; m[25].v = 0.1; assert.equal(corpsSuivi(m), true);
+  const p = body(); p[28].y = 1.05; assert.equal(corpsSuivi(p), false);
+  const t = body(); t[0].y = -0.02; assert.equal(corpsSuivi(t), false);
+  const b = body(); b[23].v = 0.2; assert.equal(corpsSuivi(b), false);
+  assert.equal(corpsSuivi(null), false);
 });

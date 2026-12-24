@@ -36,8 +36,15 @@ export class FrameGate {
   reset() { this.green = false; this.good = 0; this.bad = 0; }
 }
 
-// Part des images d'une prise où le corps entier est dans le cadre (images sans corps comprises).
+// Pendant la prise, on est plus souple : les mains, coudes et genoux peuvent sortir. Il faut garder la tête, le buste et les pieds
+// dans l'image (sans marge). Le buste doit être vraiment vu ; la tête et les pieds peuvent être cachés un instant (demi-tour, accroupi).
+const SUIVI = [0, 11, 12, 23, 24, 27, 28], BUSTE = [11, 12, 23, 24];
+export function corpsSuivi(lm) {
+  return !!lm && SUIVI.every((i) => lm[i] && lm[i].x >= 0 && lm[i].x <= 1 && lm[i].y >= 0 && lm[i].y <= 1) && BUSTE.every((i) => (lm[i].v ?? 1) >= MIN_VISIBILITY);
+}
+
+// Part des images d'une prise où le corps est bien suivi (images sans corps comprises).
 export function inFrameRatio(frames) {
   if (!frames.length) return 0;
-  return frames.filter((f) => f && f.lm && bodyInFrame(f.lm).ok).length / frames.length;
+  return frames.filter((f) => f && f.lm && corpsSuivi(f.lm)).length / frames.length;
 }
