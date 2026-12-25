@@ -49,6 +49,31 @@ const EAU = {   // la source de magie autour du plateau : grandes cellules lumin
       #include <colorspace_fragment>
     }` };
 
+// dalles mobiles : une petite image de 7x7 donne à chaque dalle sa hauteur, sa brûlure, sa lueur et sa pente ; toujours un seul objet à dessiner
+function makeDalles(bloc) {
+  const NN = N * N, A = new Float32Array(NN * 4), B = new Float32Array(NN * 4), tx = (d) => { const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; return t; }, tA = tx(A), tB = tx(B), U = { dA: { value: tA }, dB: { value: tB }, dT: { value: 0 } }, l = [];
+  const TETE = 'attribute vec3 ci; uniform sampler2D dA, dB; varying vec4 vA, vB; varying vec3 vL;\n', CORPS = `vec2 cu = (vec2(mod(ci.x + 0.5, 7.0), floor((ci.x + 0.5) / 7.0) + 0.5)) / 7.0; cu.x = (floor(mod(ci.x + 0.5, 7.0)) + 0.5) / 7.0; vA = texture2D(dA, cu); vB = texture2D(dB, cu);
+    float bouge = vA.x < 0.0 ? 1.0 : smoothstep(-0.42, -0.36, position.y); transformed.y += (vA.x * 2.0 + vA.w * ci.y + vB.w * ci.z) * bouge; vL = vec3(ci.y, transformed.y, ci.z);`;
+  const branche = (m, couleur) => { m.onBeforeCompile = (s) => { Object.assign(s.uniforms, U); s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + TETE).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + CORPS);
+    if (couleur) s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float dT; varying vec4 vA, vB; varying vec3 vL; vec2 hh(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5); } float nz(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i).x, hh(i + vec2(1, 0)).x, f.x), mix(hh(i + vec2(0, 1)).x, hh(i + vec2(1, 1)).x, f.x), f.y); }
+      float fele(vec2 p) { vec2 i = floor(p), f = fract(p); float m = 9.0, m2 = 9.0; for (int y = -1; y < 2; y++) for (int x = -1; x < 2; x++) { vec2 g = vec2(x, y); float d = length(g + hh(i + g) - f); if (d < m) { m2 = m; m = d; } else if (d < m2) m2 = d; } return m2 - m; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      vec3 lueurD = vec3(0.0); bool dessus = vL.y > vA.x * 2.0 - 0.1; vec2 pq = dessus ? vL.xz : vec2(vL.x + vL.z, vL.y);
+      if (!dessus && vA.x > 0.12) { float rg = floor(vL.y / 0.42); vec2 br = vec2(fract((pq.x + mod(rg, 2.0) * 0.5) / 1.0), fract(vL.y / 0.42)); float jt = min(min(br.x, 1.0 - br.x) * 1.0, min(br.y, 1.0 - br.y) * 0.42); diffuseColor.rgb = mix(vec3(0.10, 0.06, 0.24), mix(vec3(0.62, 0.55, 0.95), vec3(0.82, 0.76, 1.0), hh(vec2(rg, floor(pq.x + mod(rg, 2.0) * 0.5))).x), smoothstep(0.02, 0.06, jt)); }
+      float rempartK = smoothstep(0.3, 0.6, vA.x); if (rempartK > 0.0) { float haut = vL.y - vA.x * 2.0, bx = min(0.975 - abs(vL.x), 1.27 - abs(vL.z)); diffuseColor.rgb = mix(diffuseColor.rgb, dessus ? vec3(0.80, 0.86, 1.0) * (0.75 + 0.35 * nz(pq * 4.0)) : diffuseColor.rgb * vec3(0.95, 1.05, 1.15), rempartK); float ar = dessus ? 1.0 - smoothstep(0.05, 0.13, bx) : smoothstep(-0.22, -0.1, haut); lueurD += vec3(0.35, 0.75, 1.0) * ar * rempartK * 1.1 + (dessus ? vec3(0.03, 0.05, 0.1) : vec3(0.10, 0.13, 0.26)) * rempartK; }
+      if (vA.y > 0.003 || vA.z > 0.003) { float bruit = nz(pq * 2.3 + vA.y) * 0.6 + nz(pq * 6.0) * 0.4, suie = smoothstep(bruit * 0.75, bruit * 0.75 + 0.25, vA.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.028, 0.05) * (0.6 + bruit), suie * 0.96); float f1 = fele(pq * 1.5 + 3.7 * floor(vB.x * 3.0)), vein = 1.0 - smoothstep(0.0, 0.085, f1), large = 1.0 - smoothstep(0.0, 0.34, f1), pulse = 0.75 + 0.25 * sin(dT * 34.0 + bruit * 9.0);
+        lueurD += (vB.rgb * (large * 0.65 + vein * 1.6) + vec3(1.0) * vein * vein * 0.9 * vA.z) * vA.z * pulse; }`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += lueurD;'); }; m.customProgramCacheKey = () => 'dalles' + couleur; return m; };
+  branche(bloc.material, true); bloc.customDepthMaterial = branche(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), false);
+  // f(age, u) → { h hauteur (cases), b brûlure, g lueur, px, pz pente } ; plusieurs effets s'ajoutent sur une même dalle
+  function anime(c, dur, delai, f, col = 0xffffff) { if (c >= 0 && c < NN) l.push({ c, dur, age: -delai, f, col: new THREE.Color(col) }); }
+  const hauteur = (x, z) => { const i = Math.round(x) + 3, j = Math.round(z / PROF) + 3; return i < 0 || j < 0 || i >= N || j >= N ? 0 : A[(j * N + i) * 4]; };
+  let sale = false;
+  function maj(dt) { U.dT.value += dt; if (!l.length && !sale) return; A.fill(0); B.fill(0); sale = l.length > 0; for (let k = l.length - 1; k >= 0; k--) { const e = l[k]; e.age += dt; if (e.age < 0) continue; if (e.age >= e.dur) { l.splice(k, 1); continue; } const r = e.f(e.age, e.age / e.dur), i = e.c * 4, g = r.g || 0; A[i] += r.h || 0; A[i + 1] = Math.max(A[i + 1], r.b || 0); if (g >= A[i + 2]) { A[i + 2] = g; B[i] = e.col.r; B[i + 1] = e.col.g; B[i + 2] = e.col.b; } A[i + 3] += r.px || 0; B[i + 3] += r.pz || 0; } tA.needsUpdate = tB.needsUpdate = true; }
+  return { anime, maj, hauteur, vide: () => { l.length = 0; } };
+}
+
 const EAU_Y = -0.5;
 export function makePlateau(scene) {
   scene.background = new THREE.Color(0x2c2058);
@@ -61,9 +86,9 @@ export function makePlateau(scene) {
   const L = N * 2, D = N * 2 * PROF, dalles = [];
   for (let c = 0; c < N * N; c++) {
     const g = new RoundedBoxGeometry(1.95, 0.5, 2 * PROF - 0.05, 2, 0.07), x = X(c), y = Y(c), uv = g.attributes.uv, k = Math.floor(rnd() * 4), l = (x + y) % 2, t = 0.92 + rnd() * 0.08, n = g.attributes.position.count; g.translate((x - 3) * 2, -0.25 - rnd() * 0.035, (y - 3) * 2 * PROF);
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (k + 0.01 + uv.getX(i) * 0.98) / 4, (1 - l + 0.01 + uv.getY(i) * 0.98) / 2); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(t), 3)); dalles.push(g);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (k + 0.01 + uv.getX(i) * 0.98) / 4, (1 - l + 0.01 + uv.getY(i) * 0.98) / 2); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(t), 3)); { const ci = new Float32Array(n * 3), q = g.attributes.position; for (let i = 0; i < n; i++) ci.set([c, q.getX(i) - (x - 3) * 2, q.getZ(i) - (y - 3) * 2 * PROF], i * 3); g.setAttribute('ci', new THREE.BufferAttribute(ci, 3)); } dalles.push(g);
   }
-  const bloc = pose(mergeGeometries(dalles), std({ map: peindreDalles(), vertexColors: true }));
+  const bloc = pose(mergeGeometries(dalles), std({ map: peindreDalles(), vertexColors: true })), mob = makeDalles(bloc);
   // ----- socle de pierre, filet d'or -----
   const boites = (l) => mergeGeometries(l.map(([w, h, d, x, y, z, r]) => new RoundedBoxGeometry(w, h, d, 3, r).translate(x, y, z))), bord = [], or = [];
   for (const k of [-1, 1]) { bord.push([0.75, 0.95, D + 1.5, k * (L / 2 + 0.42), -0.3, 0, 0.16], [L + 1.5, 0.95, 0.75, 0, -0.3, k * (D / 2 + 0.42), 0.16]); or.push([0.16, 0.12, D + 0.5, k * (L / 2 + 0.3), 0.19, 0, 0.05], [L + 0.5, 0.12, 0.16, 0, 0.19, k * (D / 2 + 0.3), 0.05]); }
@@ -180,8 +205,9 @@ export function makePlateau(scene) {
     else if (m.genreMort === 'ballon') { const u = Math.min(1, d / 0.85); o.scale.set(e * (1 + 1.5 * u), e * (1 + 0.7 * u), e * (1 + 1.5 * u)); o.position.y = 0.07 + u * 0.9; o.position.x = Math.sin(d * 60) * 0.05 * u; if (u >= 1) { m.g.visible = false; if (fxP) fxP.eclateBallon(m.x + m.dx, m.z, m.couleurs); } }
     else { const u = Math.max(0, d - 0.55); if (u > 0) { m.objet.visible = true; m.objet.scale.setScalar(0.65 * Math.min(1, u * 4) * (1 - Math.max(0, u - 0.9) * 2)); m.objet.position.set(Math.sin(u * 7) * 0.22, 0.6 + u * 2.1, 0); m.objet.rotation.y = Math.sin(u * 5) * 0.6; o.scale.setScalar(e * Math.max(0.001, 1 - u * 1.8)); m.perso.eclat = Math.min(1, u * 2); } if (u > 1.35) m.g.visible = false; }
   }
-  function maj(now, dt) {
-    vie.maj(now, dt, nuitVue);
+  let retourNow = 0;
+  function maj(now, dt) { retourNow = now;
+    vie.maj(now, dt, nuitVue); mob.maj(dt);
     const pul = 0.86 + 0.14 * Math.sin(now * 4.5); eau.material.uniforms.t.value = now * 0.7; for (const l of lueurs) l.m.opacity = l.a * (0.85 + 0.15 * Math.sin(now * l.v + l.p));
     if (Math.abs(nuitVoulue - nuitVue) > 0.003) { nuitVue += (nuitVoulue - nuitVue) * Math.min(1, dt * (nuitVoulue ? 16 : 5)); ciel.intensity = 1.75 * (1 - 0.46 * nuitVue); soleil.intensity = 2.7 * (1 - 0.62 * nuitVue); soleil.color.lerpColors(jour, soir, nuitVue); eau.material.uniforms.k.value = 1 - 0.4 * nuitVue; }
     cases.forEach((l, k) => { for (const e of l) { e.a += ((e.on ? 1 : 0) - e.a) * Math.min(1, dt * 14); e.m.visible = e.a > 0.02; if (e.m.visible) e.m.material.opacity = Math.min(1, e.a * e.k * (k ? 0.95 : pul)); } });
@@ -197,7 +223,7 @@ export function makePlateau(scene) {
       const kk = Math.min(1, dt * 9); m.dx += ((m.dxC || 0) - m.dx) * kk; m.ech += (m.echC - m.ech) * kk; m.leve += ((m.sel ? 1 : 0) - m.leve) * kk; let da = m.tour - m.perso.o.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); m.perso.o.rotation.y += da * Math.min(1, dt * 14);
       m.sec = Math.max(0, m.sec - dt * 2.8); m.flash = Math.max(0, m.flash - dt * 5); m.perso.maj(dt);
       m.haut = (m.haut || 0) + ((m.porte ? 0.55 : 0) - (m.haut || 0)) * Math.min(1, dt * 14); y += m.haut; if (!m.porte) m.balance = (m.balance || 0) * 0.85;
-      const d = deforme(m, now), E = HAUT * m.ech * (1 + 0.1 * m.leve), dansBulle = m.bou > 0 && !m.eff ? 0.1 + 0.05 * Math.sin(now * 2.2 + m.i) : 0; m.g.position.set(m.x + m.dx + d.dx + (m.sec && !m.eff ? Math.sin(now * 70) * 0.07 * m.sec : 0), 0, m.z);
+      const d = deforme(m, now), E = HAUT * m.ech * (1 + 0.1 * m.leve), dansBulle = m.bou > 0 && !m.eff ? 0.1 + 0.05 * Math.sin(now * 2.2 + m.i) : 0; m.g.position.set(m.x + m.dx + d.dx + (m.sec && !m.eff ? Math.sin(now * 70) * 0.07 * m.sec : 0), Math.max(-0.35, mob.hauteur(m.x, m.z)), m.z);
       m.perso.o.position.y = 0.065 + y + d.y + dansBulle + (d.rx ? 0.6 * (1 - Math.cos(d.rx)) : 0) + (m.sec && !m.eff ? 0.18 * Math.sin(m.sec * Math.PI) : 0); m.perso.o.scale.set(E * d.l, E * d.h, E * d.l); m.perso.o.rotation.x = d.rx; m.perso.o.rotation.z = d.rz + m.balance + (dansBulle ? 0.08 * Math.sin(now * 1.7 + m.i) : 0); if (d.ry) m.perso.o.rotation.y = m.tour + d.ry;
       { const f = m.familier, k = (m.famV += ((m.sel && !m.eff ? 1 : 0) - m.famV) * Math.min(1, dt * 9)) * 0.72 * m.ech; f.visible = k > 0.02; f.scale.setScalar(k); f.position.set(0, m.hautP * m.ech + 0.62 + y + 0.07 * Math.sin(now * 3), 0); f.rotation.y = 0.6 * Math.sin(now * 2.2); f.rotation.x = -0.35; }
       m.perso.eclat = d.noir && m.flash < 0.2 ? d.noir : Math.min(0.9, Math.max(m.flash * 0.9, m.cible ? 0.14 + 0.14 * Math.sin(now * 9) : 0)); m.perso.lueur = m.flash > 0.2 ? 0xffffff : d.noir ? 0x14101c : m.cible ? 0xff5060 : 0xffffff;
@@ -226,5 +252,5 @@ export function makePlateau(scene) {
   // le mage choisi est soulevé et suit le doigt ; porter(null) le repose
   function porter(i, x, z) { for (const m of mages) if (m && m.porte && m.i !== i) { m.porte = null; m.perso.repos(0.15); } if (i == null) return; const m = mages[i]; if (!m.porte) { finEff(m); debout(m); m.perso.boucle('Jump_Idle', 1.6); } m.porte = { x: Math.max(-3.7, Math.min(3.7, x)), z: Math.max(-3.7 * PROF, Math.min(3.9 * PROF, z)) }; }
   function mageSous(camera, x, y, w, h) { let best = null, bd = 1e9; const v = new THREE.Vector3(); for (const m of mages) { if (!m || m.mort) continue; v.set(m.x + m.dx, 0.6, m.z).project(camera); const px = (v.x * 0.5 + 0.5) * w, py = (0.5 - v.y / 2) * h; v.set(m.x + m.dx + 1, 0.6, m.z).project(camera); const u = Math.abs((v.x * 0.5 + 0.5) * w - px), dx = Math.abs(x - px) / u, dy = Math.abs(y - py) / u; if (dx < 0.42 * m.ech && dy < 0.62) { const d = dx + dy * 0.7; if (d < bd) { bd = d; best = m.i; } } } return best; }
-  return { mages, reagir, lacher: (m) => { finEff(m); debout(m); m.dep = null; m.bou = 0; m.anim = 0; m.flash = m.sec = 0; m.perso.o.rotation.set(0, 0, 0); }, camera: null, scene: (oui) => { vie.montre(!oui); allume(0, []); allume(1, []); curseur.visible = false; },  vie, HAUT, brancher: (f) => { fxP = f; vie.brancher(f); }, tourJoueur: (v) => { tourMoi = v; }, ajouter, decor, ranger, pos, deplacer, tourner, animer, allume, montrerFantome, maj, cadrer, caseSous, solSous, porter, PROF, mageSous, dessinePlaque, qualite, nuit: (k) => { nuitVoulue = k; }, bloc };
+  return { mages, reagir, lacher: (m) => { finEff(m); debout(m); m.dep = null; m.bou = 0; m.anim = 0; m.flash = m.sec = 0; m.perso.o.rotation.set(0, 0, 0); }, camera: null, scene: (oui) => { vie.montre(!oui); allume(0, []); allume(1, []); curseur.visible = false; },  vie, HAUT, brancher: (f) => { fxP = f; vie.brancher(f); }, tourJoueur: (v) => { tourMoi = v; }, ajouter, decor, ranger, pos, deplacer, tourner, animer, allume, montrerFantome, maj, cadrer, retour: (i) => reagir(i, "grille", retourNow), caseSous, solSous, porter, PROF, mageSous, dessinePlaque, qualite, dalles: mob, nuit: (k) => { nuitVoulue = k; }, bloc };
 }

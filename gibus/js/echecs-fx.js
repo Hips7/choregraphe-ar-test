@@ -2,6 +2,7 @@
 // Neuf familles + le défenseur ; l'élément de la carte (feu, glace, eau…) change la matière ; le niveau (1-10) règle taille et nombre. Case = 1 unité en largeur, PROF en profondeur.
 import * as THREE from 'three';
 import { PROF } from './echecs-plateau.js';
+import { makeEnergie } from './energie.js';
 import { embleme3d, geometrie } from './emblemes-3d.js';
 
 const rnd = (a, b) => a + Math.random() * (b - a), pick = (l) => l[Math.floor(Math.random() * l.length)], TAU = Math.PI * 2, clamp = (x) => Math.max(0, Math.min(1, x)), ss = (x) => { x = clamp(x); return x * x * (3 - 2 * x); };
@@ -34,7 +35,7 @@ function ton(c1, c2 = c1) {
 const PIERRE = [new THREE.Color(0x2a1a55), new THREE.Color(0x8a72c4), new THREE.Color(0xc3b0ee), new THREE.Color(0xe8dcff)], FUMEE = [new THREE.Color(0x33246b), new THREE.Color(0x7a64c2), new THREE.Color(0xa48fe2), new THREE.Color(0xcfc0f8)];
 
 export function makeFxPlateau(scene, camera0, plateau = null) {
-  let camera = camera0;                                                         // change pendant le coup fatal
+  let camera = camera0; const E = makeEnergie(scene, () => camera), D = plateau && plateau.dalles;                                                         // change pendant le coup fatal
   const poly = (g, p, f) => { g.beginPath(); p.forEach(([x, y]) => g.lineTo(x, y)); g.closePath(); g.fillStyle = gris(f); g.fill(); };
   const emboite = (g, forme, niveaux) => niveaux.forEach(([k, f]) => { g.beginPath(); forme(g, k); g.closePath(); g.fillStyle = gris(f); g.fill(); });
   const NIV = [[1, 0], [0.87, 90], [0.58, 170], [0.36, 255]];
@@ -119,7 +120,7 @@ export function makeFxPlateau(scene, camera0, plateau = null) {
   const taches = []; let H = 0; const dans = (t, fn) => taches.push({ t: H + t, fn });
   function maj(dt) {
     H += dt; for (let i = 0; i < taches.length; i++) if (taches[i].t <= H) { const t = taches.splice(i--, 1)[0]; t.fn(); }
-    camera.getWorldDirection(dirC); majJouets(dt);
+    camera.getWorldDirection(dirC); majJouets(dt); E.maj(dt);
     for (let i = vifs.length - 1; i >= 0; i--) {
       const p = vifs[i], s = p.s; p.age += dt; if (p.age < 0) continue; const u = p.age / p.dur; if (u >= 1) { mortS(p); vifs.splice(i, 1); continue; }
       p.vy -= p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.g > 0 && p.y < 0.06) { p.y = 0.06; p.vy *= -0.35; p.vx *= 0.6; p.vz *= 0.6; } if (p.suit) p.suit(p, u, dt);
@@ -134,7 +135,7 @@ export function makeFxPlateau(scene, camera0, plateau = null) {
       else { v.vy -= 11 * dt; v.x += v.vx * dt; v.y += v.vy * dt; v.z += v.vz * dt; if (v.y < 0.07) { v.y = 0.07; v.vy *= -0.4; v.vx *= 0.6; v.vz *= 0.6; } m.position.set(v.x, v.y, v.z); m.rotation.x += v.r * dt; m.rotation.z += v.r * 0.7 * dt; if (u > 0.8) m.scale.multiplyScalar(1 - 6 * dt); } }
     for (const e of lampes) { e.t += dt; e.l.intensity = e.i * Math.pow(clamp(1 - e.t / e.dur), 1.5); }
   }
-  function vide() { jouets.forEach(finJouet); jouets.length = 0; vifs.forEach(mortS); vifs.length = 0; for (const r of rubans) { r.m.visible = false; libresR.push(r.m); } rubans.length = 0; for (const v of vol) { v.m.visible = false; libresV[v.t].push(v.m); } vol.length = 0; taches.length = 0; for (const e of lampes) e.l.intensity = e.i = 0; }
+  function vide() { E.vide(); jouets.forEach(finJouet); jouets.length = 0; vifs.forEach(mortS); vifs.length = 0; for (const r of rubans) { r.m.visible = false; libresR.push(r.m); } rubans.length = 0; for (const v of vol) { v.m.visible = false; libresV[v.t].push(v.m); } vol.length = 0; taches.length = 0; for (const e of lampes) e.l.intensity = e.i = 0; }
 
   // ---------- la matière de l'élément ----------
   const elemDe = (info) => info.elem || (info.famille === 'element' ? info.sous : null);
@@ -155,14 +156,58 @@ export function makeFxPlateau(scene, camera0, plateau = null) {
     if (niv >= 3) onde(x, z, 1.15 * k, pal, 0.45, 0.05); if (niv >= 4) pierres(x, z, Math.min(9, niv - 1), 2.4, 0.13); if (niv >= 7) { onde(x, z, 1.7 * k, pal, 0.55, 0.13); spawn({ sol: true, tex: T.fissures, pal, x, y: 0.03, z, s0: 1.3 * k, s1: 1.7 * k, rot: rnd(0, 6), dur: 1.1, use: 0.5, ordre: 5 }); } if (niv >= 9 && seul) ruban({ x, y: 7, z: z - 2 }, { x, y: 0.1, z }, 0.5 * k, pal, 0.35);
   }
 
+  // ---------- pouvoirs « spectacle » : énergie + damier qui réagit ----------
+  const caseDe = (x, z) => { const i = Math.round(x) + 3, j = Math.round(z / PROF) + 3; return i < 0 || j < 0 || i > 6 || j > 6 ? -1 : j * 7 + i; }, voisines = (c) => [c % 7 ? c - 1 : -1, c % 7 < 6 ? c + 1 : -1, c - 7, c + 7].filter((v) => v >= 0 && v < 49);
+  const saute = (h, t = 0.35) => (a) => ({ h: a < t ? h * Math.sin((a / t) * Math.PI) : 0 });
+  function choc(x, z, k, col, y = 0.6, delai = 0) { E.halo(x, y, z, 4.2 * k, col, 0.4, delai, 1.1); E.planche('explosion', x, y + 0.1, z, 3.6 * k, { col, dur: 0.75, delai }); E.braises(x, y, z, Math.round(26 * k), 3.2 * k, col, { delai }); dans(delai, () => { eclaire(x, z, col, 16, 0.5); pierres(x, z, 6, 2.6, 0.12); }); }
+  // un rempart de dalles sort du sol entre l'attaque et sa cible. Renvoie le point d'impact sur le mur
+  function rempart(t, dx, dz, quand, debut, col) {
+    const cx = Math.round(t.x) + 3 - dx, cz = Math.round(t.z / PROF) + 3 - dz, lat = dx && !dz ? [0, 1] : [1, 0], occ = new Set(plateau.mages.filter((m) => m && !m.mort).map((m) => caseDe(m.x, m.z)));
+    for (const k of [0, -1, 1]) { const i = cx + lat[0] * k, j = cz + lat[1] * k; if (i < 0 || j < 0 || i > 6 || j > 6) continue; const c = j * 7 + i; if (occ.has(c)) continue; const H1 = k ? 1.15 : 1.6, de = debut + Math.abs(k) * 0.07, t1 = debut + 1.25 + quand; const tq = debut + quand - de, tf = t1 - de;
+      D.anime(c, 2.6, de, (a) => { const mt = Math.min(1, a / 0.2), h = a < 0.45 ? H1 * (1 - Math.exp(-6 * mt) * Math.cos(mt * 9)) : H1, coup = a > tq ? Math.exp(-(a - tq) * 5) : 0; return { h: a > tf ? H1 * (1 - ss((a - tf) / 0.45)) : h + coup * 0.05 * Math.sin(a * 90), b: a > tq ? 0.62 * (1 - ss((a - tf) / 0.7)) * (k ? 0.45 : 1) : 0, g: a > tq ? (k ? 0.5 : 1) * Math.exp(-(a - tq) * 1.6) : 0.0 }; }, col);
+      const p = { x: i - 3, z: (j - 3) * PROF }; dans(de, () => { pierres(p.x, p.z, 4, 1.8, 0.1); volutes(p.x, p.z, 5, 0.5, 0.22, PIERRE, 0, 0.5); }); dans(t1, () => { pierres(p.x, p.z, 7, 1.6, 0.16); volutes(p.x, p.z, 6, 0.5, 0.3, PIERRE, 0, 0.6); }); }
+    return { x: cx - 3 + dx * -0.45, y: 0.8, z: (cz - 3) * PROF - dz * 0.6 };
+  }
+  function spectacle(rec, info, niv, K) {
+    const { o, touches, cases, arr, reac, nuit, bruit, S, P, dist } = K, f = rec.famille, g = genreDe(info);
+    if (f === 'invocation' && K.ic === 'tiger-head') {
+      const m = cases.reduce((a, p) => ({ x: a.x + p.x / cases.length, z: a.z + p.z / cases.length }), { x: 0, z: 0 }), T0 = 0.95, zt = touches.length ? touches.reduce((q, t) => q + t.z / touches.length, 0) : m.z, TS = [T0, T0 + 0.22, T0 + 0.44], bleu = 0x2f9dff, feu = 0xff8a1e, larg = 4.5 * S, xt = touches.length ? touches.reduce((q, t) => q + t.x / touches.length, 0) : m.x, ex = Math.max(-1.7, Math.min(1.7, xt)); nuit(1.25, 2.5);
+      // le sol se bombe et se fend en bleu, puis s'enfonce sous les pattes
+      const cs = rec.cases, tout = new Set(cs); cs.forEach((c) => voisines(c).forEach((v) => tout.add(v))); [...tout].forEach((c) => { const p = P(c), d = Math.hypot(p.x - m.x, (p.z - m.z) / PROF), dedans = cs.includes(c); D.anime(c, 2.9, 0, (a) => { const q = a - T0; let h = a < 0.35 ? 0.05 * Math.sin(a * 60 + c) * (a / 0.35) : 0; for (const t of TS) if (a > t) h -= (dedans ? 0.075 : 0.04) * Math.exp(-(a - t) * 7) * Math.cos((a - t) * 26); return { h, g: q < 0 ? (dedans ? 0.9 : 0.16) * ss(a / 0.4) : (dedans ? 0.9 : 0.12) * Math.max(0, 1 - q / 1.5), b: dedans ? 0.5 * ss((a - T0) * 8) * (1 - ss((a - 2.2) / 0.7)) : 0, px: q > 0 ? (p.x - m.x) * 0.05 * Math.exp(-q * 4) : 0 }; }, a2(bleu)); void d; });
+      for (let i = 0; i < 3; i++) E.planche('chakra', ex + (i - 1) * 1.15, 1.0, zt - 1.6, 3.3, { fond: true, col: bleu, dur: 1.9, delai: 0.12 + i * 0.05, boucle: 1.6, ordre: 26 + (i % 2) * 6, force: 1.1 }); E.halo(ex, 1.6, zt - 1, 7, bleu, 2.1, 0.1, 0.9); E.braises(m.x, 0.2, m.z, 40, 2.4, 0x5fc4ff, { dur: 1.7, delai: 0.2, g: -0.6, haut: 1 });
+      E.esprit('esprit-tigre', 2.25, (q, a, U) => { let bond = 0, e = 0; for (const t of TS) if (a > t - 0.12) { const w = a - t + 0.12; bond = Math.max(bond, w < 0.12 ? ss(w / 0.12) : Math.exp(-(w - 0.12) * 9)); e = Math.max(e, w > 0.1 ? 0.55 * Math.exp(-(w - 0.1) * 22) : 0); } const s = larg * (0.75 + 0.25 * ss(a / 0.5)) * (1 + 0.16 * bond); U.a.value = clamp(a / 0.5); U.f.value = Math.max(0, (a - 1.75) / 0.45); U.e.value = e; q.scale.set(s * 0.962, s, 1); const mt = ss(a / 0.42); q.position.set(ex, -0.9 + 2.3 * mt - 0.1 * bond, zt - 1.75 + 1.7 * bond); q.rotateZ(0.03 * Math.sin(a * 5)); });
+      TS.forEach((t, i) => { const r = [-0.35, 0.4, -0.05][i], x = m.x + [-0.25, 0.3, 0][i]; E.griffures(x, (m.z + zt) / 2, 2.5 + i * 0.25, { rot: r, delai: t, dur: 2.2 - i * 0.2, col: feu }); E.griffures(x, (m.z + zt) / 2, 3.6, { rot: r, delai: t - 0.02, dur: 0.26, col: feu, sol: false, y: 0.8 }); dans(t, () => { eclaire(m.x, m.z, feu, 14, 0.35); pierres(x, m.z, 7, 3, 0.13); }); E.braises(x, 0.3, m.z, 24, 3.6, feu, { delai: t }); });
+      touches.forEach((t, i) => { arr[t.t.j] = TS[i % 3]; reac[t.t.j] = 'toupie'; choc(t.x, t.z, 0.62, feu, 0.6, TS[i % 3]); }); bruit(m.x, m.z + 0.4, T0, 'griffe'); return 2.75;
+    }
+    if (f === 'element' && g === 'foudre') {
+      const col = 0x7a4dff, clairC = 0xa98bff, suite = touches.length ? touches : [cases[cases.length - 1] || o], fin = suite[suite.length - 1], dx = Math.sign(Math.round(fin.x - o.x)), dz = Math.sign(Math.round((fin.z - o.z) / PROF)), cheb = (p) => Math.round(Math.max(Math.abs(p.x - o.x), Math.abs(p.z - o.z) / PROF)), pare = suite.find((t) => t.t && t.t.absorbe && cheb(t) > 1); nuit(1.35, 2.2);
+      E.eclair({ x: o.x + 1.2, y: 9, z: o.z - 3 }, { x: o.x, y: 1.3, z: o.z }, { larg: 0.9, col, dur: 0.4, delai: 0.1, amp: 0.1 }); E.halo(o.x, 1.2, o.z, 3, col, 0.7, 0.1, 0.8); E.planche('foudre', o.x, 1.1, o.z, 2, { force: 0.7, col: clairC, dur: 0.5, delai: 0.15 }); dans(0.1, () => eclaire(o.x, o.z, clairC, 16, 0.5));
+      const T1 = 0.42, but = pare || fin, L = Math.max(1, cheb(but)), ti = T1 + 0.16, mur = pare ? rempart(pare, dx, dz, 0.3, ti - 0.3, 0x8fb4ff) : null, bout = mur || { x: fin.x, y: 0.5, z: fin.z }, DUR = 1.05, src = { x: o.x, y: 1.1, z: o.z };
+      if (mur) dans(0, () => {}); const n = mur ? L - 2 : L;
+      // la foudre court sur les dalles et les grille : elles sautent, noircissent, rougeoient, puis refroidissent
+      const c0 = rec.case, pas = dx + dz * 7; for (let i = 0; i <= n; i++) { const c = c0 + pas * i, dl = T1 + i * 0.05; if (c < 0 || c > 48) break; const grille = (cc, k, d) => D.anime(cc, DUR + 1.5, d, (a) => ({ h: (a < 0.3 ? 0.2 * k * Math.sin((a / 0.3) * Math.PI) : 0) + (a > 0.3 && a < DUR ? 0.02 * k * Math.sin(a * 80 + cc) : 0), b: k * ss(a * 9) * (1 - ss((a - DUR - 0.5) / 1)), g: k * (a < DUR ? 1 : Math.max(0, 1 - (a - DUR) / 0.9)), px: a < DUR ? 0.03 * k * Math.sin(a * 60 + cc * 2) : 0 }), col); grille(c, i ? 1 : 0.7, dl); if (i) for (const v of voisines(c)) if ((v - c0) % pas || (dx && Math.floor(v / 7) !== Math.floor(c0 / 7)) || (dz && v % 7 !== c0 % 7)) grille(v, 0.42 + 0.12 * Math.random(), dl + 0.08);
+        const p = P(c); if (i) { E.eclair({ x: p.x - 0.5 * (dz ? 1 : 0), y: 0.2, z: p.z - 0.6 * (dx ? 1 : 0) }, { x: p.x + (dz ? rnd(1, 1.7) : 0.3) * (i % 2 ? 1 : -1), y: 0.12, z: p.z + (dx ? rnd(1, 1.7) : 0.3) * (i % 2 ? 1 : -1) }, { larg: 0.24, col: clairC, dur: DUR - 0.1, delai: dl + 0.05, amp: 0.2, branches: 0, sol: true }); volutes(p.x, p.z, 3, 0.3, 0.2, SUIE, dl + DUR, 0.9); } E.braises(p.x, 0.2, p.z, 9, 2.2, clairC, { delai: dl, t: 0.11 }); }
+      for (let k = 0; k < 3; k++) E.eclair(src, bout, { larg: [0.85, 0.5, 0.4][k], col: k ? clairC : col, dur: DUR - k * 0.1, delai: T1 + k * 0.03, amp: [0.07, 0.14, 0.18][k], branches: k ? 1 : 3, sol: true });
+      if (mur) { E.planche('explosion', mur.x, 0.9, mur.z, 2.4, { col: clairC, dur: 0.6, delai: ti, force: 0.8 }); E.halo(mur.x, 0.9, mur.z, 2.6, clairC, 0.7, ti, 0.7); E.braises(mur.x, 0.9, mur.z, 34, 3.4, clairC, { delai: ti }); dans(ti, () => { eclaire(mur.x, mur.z + dz * -0.6, clairC, 9, 1.1); pierres(mur.x, mur.z, 7, 2.6, 0.12); }); for (let k = 0; k < 7; k++) E.eclair(mur, { x: mur.x + rnd(-1.8, 1.8), y: rnd(0.6, 2.4), z: mur.z - dz * rnd(0.2, 1.4) - dx * 0.4 }, { larg: 0.3, col: clairC, dur: 0.22, delai: ti + k * 0.1, amp: 0.16, branches: 0 }); arr[pare.t.j] = ti; bruit(mur.x, mur.z, ti, 'mur'); suite.filter((t) => t !== pare).forEach((t) => { arr[t.t.j] = ti; });
+        // l'éclair renvoyé noircit le lanceur : pour rire, sans dégât
+        dans(ti + 0.95, () => { E.eclair(mur, src, { larg: 0.6, col: clairC, dur: 0.3, amp: 0.16 }); choc(o.x, o.z, 0.5, clairC, 0.8); plateau.retour && plateau.retour(rec.i); volutes(o.x, o.z, 8, 0.4, 0.26, SUIE, 0.2, 1.1); }); return 3; }
+      suite.forEach((t, i) => { const dl = T1 + 0.08 + i * 0.2; E.eclair({ x: t.x + rnd(-1, 1), y: 9, z: t.z - 3 }, { x: t.x, y: 0.4, z: t.z }, { larg: 1.1, col, dur: 0.5, delai: dl, amp: 0.09, branches: 4 }); choc(t.x, t.z, 0.8, clairC, 0.5, dl); E.planche('foudre', t.x, 0.8, t.z, 2.8, { col: clairC, dur: 0.8, delai: dl + 0.15 }); if (t.t) { arr[t.t.j] = dl; reac[t.t.j] = 'grille'; volutes(t.x, t.z, 6, 0.3, 0.24, SUIE, dl + 0.9, 1.1); } }); bruit(suite[0].x, suite[0].z, T1 + 0.1, 'foudre'); return 2.6;
+    }
+    return 0;
+  }
+  const a2 = (c) => c, SUIE = [0x120c1c, 0x2a2238, 0x40364f, 0x5c5070].map((c) => new THREE.Color(c));
+
   // ---------- un pouvoir complet ----------
   // rec : { famille, copie, case, cases, d, centre, touches } ; P(case) → {x,z} ; posDe(j) → position du mage j.
   // Renvoie { arr[j] : secondes avant l'impact sur ce mage, reac[j] : ce qui lui arrive (voir reagir dans echecs-plateau.js), mots : bruits de bande dessinée, soi : réaction du lanceur, duree }
-  const BRUITS = { invocation: ['MIAM !', 'CROC !', 'GLOUPS !'], objet: ['BONK !', 'TCHAC !', 'PAF !'], foudre: ['BZZZT !', 'KRAKOUM !'], feu: ['CHAUD !', 'AÏE LES FESSES !'], glace: ['GLAGLA !', 'CRRRIC !'], eau: ['SPLASH !', 'PLOUF !'], vent: ['WIZZZ !', 'TOURNICOTI !'], feuille: ['BOING !', 'ATCHOUM !'], astre: ['TOING !', 'PLONK !'], transformation: ['SPROTCH !', 'BLAM !'], temps: ['TIC TAC !', 'OUIN !'], ia: ['BIP BIP !', 'BUG !'], arene: ['BADABOUM !', 'HOP LÀ !'], absurde: ['POUET !', 'COIN !', 'PROUT !'], defense: ['BLOUP !'] };
+  const BRUITS = { invocation: ['MIAM !', 'CROC !', 'GLOUPS !'], objet: ['BONK !', 'TCHAC !', 'PAF !'], foudre: ['BZZZT !', 'KRAKOUM !'], feu: ['CHAUD !', 'AÏE LES FESSES !'], glace: ['GLAGLA !', 'CRRRIC !'], eau: ['SPLASH !', 'PLOUF !'], vent: ['WIZZZ !', 'TOURNICOTI !'], feuille: ['BOING !', 'ATCHOUM !'], astre: ['TOING !', 'PLONK !'], transformation: ['SPROTCH !', 'BLAM !'], temps: ['TIC TAC !', 'OUIN !'], ia: ['BIP BIP !', 'BUG !'], arene: ['BADABOUM !', 'HOP LÀ !'], absurde: ['POUET !', 'COIN !', 'PROUT !'], defense: ['BLOUP !'], griffe: ['GRRROAAR !'], mur: ['RATÉ !', 'BLONG !'] };
   function pouvoir(rec, info, niv, P, posDe) {
     const [c1, c2] = info.couleurs, pal = ton(c1, c2), inv = ton(c2, c1), o = P(rec.case), S = 0.88 + niv * 0.032, arr = {}, reac = {}, mots = [], touches = rec.touches.map((t) => ({ t, ...posDe(t.j) })), cases = rec.cases.map(P), dist = (p) => Math.hypot(p.x - o.x, (p.z - o.z) / PROF), ic = info.icone;
     const g = genreDe(info), f = rec.famille, bruit = (x, z, delai, cle = f) => mots.push({ x, z, t: delai, txt: pick(BRUITS[cle] || BRUITS.absurde) }), J = (o2, id = ic, a = c1, b = c2) => jouet(id, a, b, o2);
     const vers = (t, delai, r, cle) => { arr[t.t.j] = delai; if (r) reac[t.t.j] = r; dans(delai, () => impact(info, t.x, t.z, niv, S * 0.8, touches.length < 3)); if (t === touches[0]) bruit(t.x, t.z, delai, cle); }, nuit = (k, d) => { if (!plateau) return; plateau.nuit(k); dans(d, () => plateau.nuit(0)); }, signe = (v) => Math.sign(Math.round(v));
+    // depart
+    const neuf = plateau && D && spectacle(rec, info, niv, { o, cases, touches, c1, c2, S, arr, reac, nuit, bruit, P, dist, ic });
+    if (neuf) return { arr, reac, mots, soi: null, duree: neuf };
     // il se concentre : anneau qui se referme et éclats aspirés
     spawn({ sol: true, tex: T.anneau, pal, x: o.x, y: 0.05, z: o.z, s0: 2.2, s1: 0.7, dur: 0.3, use: 0.6 }); lueur(o.x, o.z, 2.4, c1, 0.5, 0, 0.9, 0.6);
     if (rec.copie) for (const s of [-1, 1]) spawn({ tex: emblème('mirror-mirror'), pal: s > 0 ? pal : inv, x: o.x + s * 0.35, y: 1.1, z: o.z, vx: s * 0.9, s0: 0.5, s1: 1, dur: 0.6, use: 0.6 });
@@ -250,5 +295,5 @@ export function makeFxPlateau(scene, camera0, plateau = null) {
   function poussiere(x, z) { volutes(x, z + 0.1, 6, 0.4, 0.24, FUMEE, 0, 0.4); }
   function sillage(x, z, col) { spawn({ tex: pick(T.fumee), pal: FUMEE, x: x + rnd(-0.12, 0.12), y: 0.14, z, vy: 0.3, s0: 0.16, s1: 0.32, dur: 0.35, use: 0.3, ordre: 7 }); void col; }
   function liaison(a, b, c1, c2) { const or = ton(0xffb81c, 0xffe98a); onde(a.x, a.z, 1.3, or, 0.6); lueur(a.x, a.z, 3, 0xffb81c, 0.5); for (let i = 0; i < 12; i++) { const t = (i / 12) * TAU; spawn({ tex: T.etoile, pal: i % 2 ? or : ton(c1, c2), x: a.x + Math.cos(t) * 0.6, y: 0.3, z: a.z + Math.sin(t) * 0.5, vy: 2, s0: 0.4, s1: 0.15, dur: 0.6, use: 0.6 }); } void b; }
-  return { maj, vide, camera: (c) => { camera = c || camera0; }, jouet, eclats, eclateBallon, eclateBulle, scintille, eclabousse, etoilesTete, bulles, boum, gerbe, volutes, ruban, pierres, pic, lueur, eclaire, dans, ton, genreDe, matiereEn, pouvoir, impact, briser, poussiere, sillage, liaison, onde, emblème, spawn, T, precharger: (l) => { l.forEach(emblème); return Promise.all(l.map((id) => geometrie(id).catch(() => {}))); }, get vifs() { return vifs.length; } };
+  return { maj, vide, camera: (c) => { camera = c || camera0; }, jouet, eclats, eclateBallon, eclateBulle, scintille, eclabousse, etoilesTete, bulles, boum, gerbe, volutes, ruban, pierres, pic, lueur, eclaire, dans, ton, genreDe, matiereEn, pouvoir, impact, briser, poussiere, sillage, liaison, onde, emblème, spawn, T, precharger: (l) => { l.forEach(emblème); E.prechauffe(); return Promise.all([E.pretes(), ...l.map((id) => geometrie(id).catch(() => {}))]); }, get vifs() { return vifs.length; } };
 }
