@@ -24,7 +24,7 @@ body { min-height: 0; background-image: none; user-select: none; -webkit-user-se
 
 /* panneau du bas : les 4 cartes, puis une ligne d'information et le bouton */
 #bas { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px 10px calc(9px + var(--safe-b)); background: var(--trame), var(--bleu); border-top: 3px solid #132066; box-shadow: inset 0 3px 0 #8db4ff, 0 -4px 12px rgba(0,0,0,.35); }
-#main { display: grid; grid-template-columns: repeat(4, minmax(0, 104px)); justify-content: center; gap: 9px; }
+#main { display: grid; grid-template-columns: repeat(3, minmax(0, 104px)); justify-content: center; gap: 9px; }
 .slot { appearance: none; border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; transition: transform .16s cubic-bezier(.2,1.6,.4,1); }
 .slot.choisie { transform: translateY(-13px) scale(1.06); z-index: 2; } .slot.choisie .cm { box-shadow: 0 0 0 3px #fff, 0 0 22px 6px #6ff0ff, 0 4px 0 #101a5c; }
 .slot.morte { cursor: default; } .slot.morte .cm { filter: grayscale(1) brightness(.5); }
@@ -60,7 +60,7 @@ body { min-height: 0; background-image: none; user-select: none; -webkit-user-se
 .ecran h1 { margin: 0; font-size: clamp(48px, 16vw, 76px); line-height: 1; color: #ffe36b; --s: 10px; filter: drop-shadow(0 5px 0 var(--encre)); } .ecran h1.perdu { color: #ff9bab; }
 .ecran p { margin: 0; font: 400 1.05rem/1.3 var(--jeu); -webkit-text-stroke: 3.5px var(--encre); paint-order: stroke fill; } .ecran .mut { color: #cfe0ff; }
 .camp { width: 100%; padding: 10px 12px 12px; border: 2.5px solid var(--encre); border-radius: 18px; background: linear-gradient(rgba(31,85,208,.9), rgba(22,48,150,.9)); box-shadow: inset 0 2.5px 0 rgba(255,255,255,.3), 0 4px 0 rgba(16,16,70,.6); } .camp.lui { background: linear-gradient(rgba(208,40,74,.95), rgba(128,18,60,.95)); } .camp h2 { margin: 0 0 9px; font-size: 1.15rem; line-height: 1.2; }
-.quatre { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; } .quatre .r { margin-top: 12px; font: 400 .82rem/1.15 var(--jeu); -webkit-text-stroke: 3px var(--encre); paint-order: stroke fill; }
+.rang { display: grid; grid-template-columns: repeat(3, minmax(0, 116px)); justify-content: center; gap: 14px; } .rang .r { margin-top: 12px; font: 400 .82rem/1.15 var(--jeu); -webkit-text-stroke: 3px var(--encre); paint-order: stroke fill; }
 .vs { font-size: 2.2rem; line-height: .8; color: #ffe36b; --s: 7px; margin: -4px 0; }
 .boutons { display: grid; gap: 11px; width: 100%; } .boutons > .btn { font-size: 1.4rem; min-height: 58px; } .boutons .deux { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .gains { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; } .gains div { min-width: 112px; padding: 7px 14px 9px; border: 2.5px solid var(--encre); border-radius: 14px; background: linear-gradient(#3a2a70, #1b1038); box-shadow: inset 0 2px 0 #6a55b0; font-size: 1.7rem; line-height: 1.1; color: #ffe36b; } .gains small { display: block; font-size: .9rem; line-height: 1.25; color: #fff; -webkit-text-stroke-width: 3px; } .gains .moins { color: #ff9bab; }
@@ -71,7 +71,7 @@ body { min-height: 0; background-image: none; user-select: none; -webkit-user-se
 @media (orientation: landscape) and (max-height: 560px) {      /* téléphone couché : panneau à droite, plateau à gauche */
   #bas { left: auto; width: 300px; top: 0; border-top: 0; border-left: 3px solid #132066; padding: 12px 12px 10px; display: grid; align-content: end; } #haut { right: 300px; } #annonce { top: 24%; right: 300px; } #pied { flex-wrap: wrap; } #info { flex: 1 0 100%; } #actions { width: 100%; } #actions .btn { flex: 1; } #actions.vide { display: flex; visibility: hidden; } .boite { width: min(100%, 560px); }
 }
-@media (max-height: 700px) and (orientation: portrait) { #main { grid-template-columns: repeat(4, minmax(0, 82px)); gap: 12px; } }
+@media (max-height: 700px) and (orientation: portrait) { #main { grid-template-columns: repeat(3, minmax(0, 82px)); gap: 12px; } }
 .btn, button.btn { font-family: var(--jeu) !important; font-weight: 400 !important; text-transform: none; } .cm-n::first-letter { text-transform: uppercase; }
 .btn.energy, button.btn.energy, .btn.go, button.btn.go { color: #fff; } .btn.ghost, button.btn.ghost { background: linear-gradient(#6fa8ff, #2f6fe8 50%, #1f4fc0); box-shadow: inset 0 2.5px 0 #b8d4ff, inset 0 -3px 0 #17388f, 0 3px 0 rgba(16,16,70,.7); }
 .voile { background: rgba(20,14,60,.72); } .heros b::first-letter, #fiche h2::first-letter { text-transform: uppercase; }

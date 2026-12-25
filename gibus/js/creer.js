@@ -26,7 +26,7 @@ else {
   function dessine() {
     const c = carte(); $('apercu').replaceChildren(carteElement(c)); $('mage').replaceChildren(blocMage(c, el));
     document.querySelectorAll('#genre button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.genre === E.genre)));
-    $('genreAide').textContent = E.genre === 'attaque' ? 'Un attaquant frappe fort avec le pouvoir de sa famille.' : 'Un défenseur bouge comme sa famille. À chaque arrivée, il protège ses voisins et repousse les ennemis collés à lui. Un seul par équipe.';
+    $('genreAide').textContent = E.genre === 'attaque' ? 'Un attaquant frappe fort avec le pouvoir de sa famille.' : 'Un défenseur bouge comme sa famille. À chaque arrivée, il protège ses voisins et repousse les ennemis collés à lui. Il en faut un par équipe.';
   }
   document.querySelectorAll('#genre button').forEach((b) => b.addEventListener('click', () => { E.genre = b.dataset.genre; dessine(); }));
   const IDEES = [['Cavalier, griffes', 'tigre', 'dragon', 'loup'], ['Fou, rayon', 'épée', 'marteau', 'météore'], ['Tour, chaîne', 'éclair', 'flamme', 'glace'], ['Dame, contact', 'géant', 'loup-garou', 'berserk'], ['Roi, croix', 'horloge', 'sablier'], ['Roi, visée', 'laser', 'robot', 'drone'], ['Roi, onde', 'volcan', 'tornade', 'montagne'], ['Petite dame, bombe', 'canard', 'banane', 'clown'], ['Double, imite', 'miroir', 'clone', 'masque']];

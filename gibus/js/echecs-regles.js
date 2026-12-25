@@ -1,24 +1,24 @@
-// Échecs magiques : règles pures (sans navigateur, testées sous Node). Plateau commun de 7 × 7, quatre mages par camp.
+// Échecs magiques : règles pures (sans navigateur, testées sous Node). Plateau commun de 7 × 7, trois mages par camp (deux attaquants et un défenseur).
 // Un coup = déplacer un mage ; son pouvoir part de sa case d'arrivée. La famille du pouvoir donne la façon de bouger et la zone touchée.
 // Règles décidées le 21/12 : seuls les pouvoirs blessent, pas de tir allié, deux alliés sur la même case tirent ensemble (combo), on ne se pose jamais sur un adversaire.
-// Chiffres réglés par simulation (milliers de parties) : à cartes égales, familles entre 46 et 54 % de victoires, équipe avec un défenseur 49 %, partie de 22 à 25 coups (réglage du 22/12).
+// Chiffres réglés par simulation (milliers de parties) : à cartes égales, attaquants entre 43 et 53 % de victoires selon la famille, partie de 29 coups (réglage du 25/12, à trois contre trois : départ une ligne plus près et bouclier à 30 %, sinon 8 parties sur 10 s'enlisaient).
 import { hash } from './mots.js';
 
-export const N = 7, MAGES = 4, COUPS_MAX = 60, TEMPS_TOUR = 20;
-export const PART_BOUCLIER = 0.4, PART_DEFENSEUR = 0.4, PART_PREMIER = 0.5;
-export const COLONNES = [0, 2, 4, 6];
+export const N = 7, MAGES = 3, ATTAQUANTS = 2, COUPS_MAX = 60, TEMPS_TOUR = 20;
+export const PART_BOUCLIER = 0.3, PART_DEFENSEUR = 0.4, PART_PREMIER = 0.5;
+export const COLONNES = [1, 3, 5], LIGNES = [N - 2, 1];
 
 // famille → pièce d'échecs, dégâts (part de la force), phrases affichées au joueur
 export const ROLES = {
-  invocation: { piece: 'Cavalier', bouge: 'saute en L', zone: 'griffes', part: 0.75, tir: 'Griffe 6 cases d\'un côté : 3 de large, 2 de profondeur.' },
+  invocation: { piece: 'Cavalier', bouge: 'saute en L', zone: 'griffes', part: 0.73, tir: 'Griffe 6 cases d\'un côté : 3 de large, 2 de profondeur.' },
   objet: { piece: 'Fou', bouge: 'glisse en diagonale', zone: 'rayon', part: 0.9, tir: 'Rayon en ligne droite : le premier ennemi, jusqu\'à 4 cases.', portee: 4 },
-  transformation: { piece: 'Dame', bouge: 'glisse dans tous les sens', zone: 'contact', part: 0.8, tir: 'Frappe une case voisine.' },
-  temps: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'croix', part: 0.77, tir: 'Tous les ennemis sur sa ligne et sur sa colonne.' },
-  ia: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'visée', part: 0.65, tir: 'Un ennemi au choix, jusqu\'à 4 cases.', portee: 4 },
+  transformation: { piece: 'Dame', bouge: 'glisse dans tous les sens', zone: 'contact', part: 0.86, tir: 'Frappe une case voisine.' },
+  temps: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'croix', part: 0.84, tir: 'Tous les ennemis sur sa ligne et sur sa colonne.' },
+  ia: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'visée', part: 0.7, tir: 'Un ennemi au choix, jusqu\'à 4 cases.', portee: 4 },
   element: { piece: 'Tour', bouge: 'glisse en ligne droite', zone: 'chaîne', part: 0.6, tir: 'Traverse les 2 premiers ennemis en ligne, jusqu\'à 4 cases.', portee: 4 },
   copie: { piece: 'Double', bouge: 'comme le dernier mage adverse', zone: 'imite', part: 0.6, tir: 'Imite le dernier mage adverse joué.' },
-  arene: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'onde', part: 0.5, tir: 'Onde de choc : tous les ennemis à 3 cases ou moins.', portee: 3 },
-  absurde: { piece: 'Petite dame', bouge: 'glisse de 2 cases', zone: 'bombe', part: 0.45, tir: 'Bombe lancée à 3 cases : touche un carré de 3 × 3.' },
+  arene: { piece: 'Roi', bouge: 'avance d\'une case', zone: 'onde', part: 0.42, tir: 'Onde de choc : tous les ennemis à 3 cases ou moins.', portee: 3 },
+  absurde: { piece: 'Petite dame', bouge: 'glisse de 2 cases', zone: 'bombe', part: 0.5, tir: 'Bombe lancée à 3 cases : touche un carré de 3 × 3.' },
 };
 export const TIR_DEFENSEUR = 'Bouclier sur lui et ses voisins, et frappe les ennemis collés à lui.';
 
@@ -30,12 +30,12 @@ export const estDefenseur = (c) => c.genre === 'defense';
 export const forceDe = (c) => Math.round(400 + c.points / 3);
 export const vieDe = (c) => Math.round(2.5 * forceDe(c));
 
-// ---------- équipe : quatre cartes, quatre familles différentes, un défenseur au plus ----------
+// ---------- équipe : deux attaquants et un défenseur, de trois familles différentes ----------
 export function equipeValide(cartes) {
   if (cartes.length !== MAGES) return { ok: false, raison: `Choisis ${MAGES} mages (${cartes.length} pour l'instant).` };
   if (new Set(cartes.map((c) => c.id)).size !== MAGES) return { ok: false, raison: 'Le même mage est choisi deux fois.' };
-  if (new Set(cartes.map(familleDe)).size !== MAGES) return { ok: false, raison: 'Il faut 4 familles différentes.' };
-  if (cartes.filter(estDefenseur).length > 1) return { ok: false, raison: 'Un seul défenseur par équipe.' };
+  if (new Set(cartes.map(familleDe)).size !== MAGES) return { ok: false, raison: `Il faut ${MAGES} familles différentes.` };
+  const n = cartes.filter(estDefenseur).length; if (n !== 1) return { ok: false, raison: n ? 'Un seul défenseur par équipe.' : 'Il manque un défenseur.' };
   return { ok: true, raison: '' };
 }
 // peut-on ajouter cette carte ? renvoie '' ou la raison du refus
@@ -44,15 +44,20 @@ export function refusAjout(cartes, c) {
   if (cartes.length >= MAGES) return 'Équipe complète : retire d\'abord un mage.';
   const f = familleDe(c), meme = cartes.find((x) => familleDe(x) === f); if (meme) return `« ${meme.nom} » est déjà de cette famille.`;
   if (estDefenseur(c) && cartes.some(estDefenseur)) return 'Un seul défenseur par équipe.';
+  if (!estDefenseur(c) && cartes.filter((x) => !estDefenseur(x)).length >= ATTAQUANTS) return 'Il y a déjà 2 attaquants.';
   return '';
 }
-// complète une équipe : les cartes les plus fortes qui respectent les règles, avec un défenseur en dernier
+// complète une équipe avec les cartes les plus fortes qui respectent les règles. Si aucune combinaison ne marche, les cartes déjà choisies cèdent leur place, la dernière d'abord.
 export function completer(cartes, toutes) {
-  const eq = []; for (const c of cartes) if (!refusAjout(eq, c)) eq.push(c);
-  const reste = [...toutes].sort((a, b) => b.points - a.points);
-  const essais = [(c) => !estDefenseur(c), () => true];
-  for (const ok of essais) for (const c of reste) { if (eq.length >= MAGES) break; if (ok(c) && !refusAjout(eq, c)) eq.push(c); }
-  return eq;
+  const reste = [...toutes].sort((a, b) => b.points - a.points), garde = []; for (const c of cartes) if (!refusAjout(garde, c)) garde.push(c);
+  for (let n = garde.length; n >= 0; n--) {
+    const base = garde.slice(0, n), defenseurs = base.some(estDefenseur) ? [null] : reste.filter((c) => estDefenseur(c) && !refusAjout(base, c));
+    for (const d of defenseurs) {
+      const eq = [...base]; for (const c of reste) if (!estDefenseur(c) && !refusAjout(d ? [...eq, d] : eq, c)) eq.push(c);
+      if (d) eq.push(d); if (eq.length === MAGES) return eq;
+    }
+  }
+  return garde;
 }
 
 // ---------- géométrie précalculée ----------
@@ -77,12 +82,12 @@ const VISEES = {
 const VISEE_DEFENSE = range.map((c) => ({ cases: PRES[c], max: 0, d: -1 }));
 
 // ---------- état d'une partie ----------
-// mages 0-3 : camp 0 (en bas du plateau, ligne 6), mages 4-7 : camp 1 (ligne 0). Tableaux courts : l'ordinateur en copie des milliers par coup.
+// mages 0-2 : camp 0 (en bas du plateau, ligne 5), mages 3-5 : camp 1 (ligne 1). Tableaux courts : l'ordinateur en copie des milliers par coup.
 export function nouvelEtat(equipe0, equipe1, premier = 0) {
   const cartes = [...equipe0, ...equipe1];
   return {
     fixe: cartes.map((c) => ({ carte: c, famille: familleDe(c), defenseur: estDefenseur(c), force: forceDe(c), vieMax: vieDe(c) })),
-    pos: cartes.map((_, i) => C(COLONNES[i % MAGES], i < MAGES ? N - 1 : 0)), vie: cartes.map(vieDe), bou: cartes.map(() => 0),
+    pos: cartes.map((_, i) => C(COLONNES[i % MAGES], LIGNES[i < MAGES ? 0 : 1])), vie: cartes.map(vieDe), bou: cartes.map(() => 0),
     dernier: [null, null], tour: premier, n: 0,
   };
 }
@@ -99,7 +104,7 @@ export const surCase = (e, c) => { const l = []; for (let i = 0; i < 2 * MAGES; 
 export function coups(e, i, sortie = []) {
   const f = famEff(e, i), moi = camp(i), c = e.pos[i];
   // 0 : libre ; 1 : un allié seul (on peut le rejoindre) ; 2 : bloquée
-  const occ = (k) => { let a = 0; for (let j = 0; j < 8; j++) if (e.vie[j] > 0 && e.pos[j] === k) { if (camp(j) !== moi) return 2; a++; } return a; };
+  const occ = (k) => { let a = 0; for (let j = 0; j < 2 * MAGES; j++) if (e.vie[j] > 0 && e.pos[j] === k) { if (camp(j) !== moi) return 2; a++; } return a; };
   if (f === 'invocation') { for (const k of SAUTS[c]) if (occ(k) < 2) sortie.push(k); return sortie; }
   const [a, b, L] = GLISSE[f];
   for (let d = a; d < b; d++) { const r = RAY[c][d]; for (let k = 0; k < r.length && k < L; k++) { const q = occ(r[k]); if (q >= 2) break; sortie.push(r[k]); if (q) break; } }
@@ -166,7 +171,7 @@ export function apercu(e, i, c, visee = -1) {
   for (const r of tirs) for (const h of r.touches) { const a = total.get(h.j) || { j: h.j, degats: 0, absorbe: 0, mort: false }; a.degats += h.degats; a.absorbe += h.absorbe; a.mort = h.mort; total.set(h.j, a); }
   return { tirs, touches: [...total.values()], combo: tirs.length > 1 };
 }
-export function viseesDepuis(e, i, c) { const t = copieEtat(e); t.pos[i] = c; for (let j = camp(i) * 4; j < camp(i) * 4 + 4; j++) t.bou[j] = 0; return { liste: visees(t, i), meilleure: meilleureVisee(t, i), touches: visees(t, i).map((v) => cibles(t, camp(i), v)) }; }
+export function viseesDepuis(e, i, c) { const t = copieEtat(e); t.pos[i] = c; for (let j = camp(i) * MAGES; j < camp(i) * MAGES + MAGES; j++) t.bou[j] = 0; return { liste: visees(t, i), meilleure: meilleureVisee(t, i), touches: visees(t, i).map((v) => cibles(t, camp(i), v)) }; }
 
 // fin : null tant que la partie continue, sinon { vainqueur: 0|1|'nul', raison: 'elimination'|'limite' }
 export function fin(e) {

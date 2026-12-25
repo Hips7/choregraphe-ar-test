@@ -2,10 +2,10 @@
 import { N, MAGES, X, Y, camp, copieEtat, coups, jouer, elimine, vivants } from './echecs-regles.js';
 
 const CENTRE = Array.from({ length: N * N }, (_, c) => (3 - Math.max(Math.abs(X(c) - 3), Math.abs(Y(c) - 3))) * 8);
-// valeur d'une position pour le camp « moi » : force et vie des mages encore debout, boucliers, présence au centre
+// valeur d'une position pour le camp « moi » : force et vie des mages encore debout, présence au centre (un bouclier ne vaut rien en soi, sinon l'ordinateur se cache derrière)
 export function evaluer(e, moi) {
   let v = 0;
-  for (let i = 0; i < 2 * MAGES; i++) if (e.vie[i] > 0) { const m = e.fixe[i], q = m.force * (0.6 + e.vie[i] / m.vieMax) + e.bou[i] * 0.2 + 100 + CENTRE[e.pos[i]]; v += camp(i) === moi ? q : -q; }
+  for (let i = 0; i < 2 * MAGES; i++) if (e.vie[i] > 0) { const m = e.fixe[i], q = m.force * (0.6 + e.vie[i] / m.vieMax) + 100 + CENTRE[e.pos[i]]; v += camp(i) === moi ? q : -q; }
   return v;
 }
 function chercher(e, prof, a, b) {

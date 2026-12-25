@@ -1,4 +1,4 @@
-// Mon équipe : quatre mages, dans l'ordre où ils se placent sur la première ligne (de gauche à droite). Enregistré à chaque changement.
+// Mon équipe : deux attaquants et un défenseur, dans l'ordre où ils se placent sur la première ligne (de gauche à droite). Enregistré à chaque changement.
 import { makeJeu } from './jeu.js';
 import { MAGES, refusAjout } from './echecs-regles.js';
 import { blocMage, roleCourt, role } from './echecs-mages.js';

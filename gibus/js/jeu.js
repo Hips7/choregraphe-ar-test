@@ -81,8 +81,8 @@ export function makeJeu(storage = stockageLocal()) {
     return { ok: true, raison: '' };
   }
 
-  // équipe des échecs magiques : 4 identifiants dans l'ordre de placement (de gauche à droite). Jamais choisie : les 4 meilleures cartes permises.
-  function equipe() { const l = lire(KEYS.equipe); return Array.isArray(l) ? [...new Set(l)].map(parId).filter(Boolean).slice(0, MAGES) : completer([], toutes()); }
+  // équipe des échecs magiques : 3 identifiants dans l'ordre de placement (de gauche à droite). Jamais choisie : les meilleures cartes permises. Équipe de 4 d'avant le 25/12 : ses mages sont gardés dans la limite de 2 attaquants et 1 défenseur.
+  function equipe() { const l = lire(KEYS.equipe), c = Array.isArray(l) ? [...new Set(l)].map(parId).filter(Boolean) : null; return c && l.length <= MAGES ? c : completer(c || [], toutes()); }
   const setEquipe = (ids) => ecrire(KEYS.equipe, [...new Set(ids)].filter((id) => parId(id)).slice(0, MAGES));
   const equipePrete = (cartes = equipe()) => equipeValide(cartes);
 

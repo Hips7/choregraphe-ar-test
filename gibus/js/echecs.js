@@ -28,10 +28,11 @@ lierPages();
 const pad = (n) => String(n).padStart(2, '0'), jeu = makeJeu(), profil = makeProfil(), PF = profil.lire(), debutant = PF.victoires + PF.defaites + PF.nuls === 0;
 
 // ---------- équipes ----------
+const NB = R.MAGES, miens = Array.from({ length: NB }, (_, i) => i);
 const mots = (cle) => (LOCAL && params.get(cle) ? params.get(cle).split(',').map((m, k) => carteDeMot(m.replace(/^\*/, ''), INDEX, { id: cle + k, genre: m[0] === '*' ? 'defense' : 'attaque', points: 200 + k * 110, geste: ['frappes', 'lance', 'paumes', 'ondes'][k] })) : null);   // tests : équipes imposées (?moi=loup,épée…, * = défenseur)
 const moi = mots('moi') || jeu.equipe(), pret = R.equipeValide(moi), rang = ligueDe(PF.trophees).rang, niveauIA = debutant ? 0 : Math.min(4, 1 + rang);
 const lui = mots('lui') || (pret.ok ? equipeRivale(INDEX, moi, { facteur: debutant ? 0.85 : 0.94 + rang * 0.03 }) : []);
-const cartes = [...moi, ...lui], infos = cartes.map(infoMage), nivs = cartes.map((c) => niveauDe(c.points)), visuels = cartes.map((c, j) => roleVisuel(infos[j].famille, R.estDefenseur(c))), carteDe = (j) => carteMage(cartes[j], infos[j], j > 3 ? 1 : 0, visuels[j]);
+const cartes = [...moi, ...lui], infos = cartes.map(infoMage), nivs = cartes.map((c) => niveauDe(c.points)), visuels = cartes.map((c, j) => roleVisuel(infos[j].famille, R.estDefenseur(c))), carteDe = (j) => carteMage(cartes[j], infos[j], R.camp(j), visuels[j]);
 const G = { e: null, phase: 'charge', sel: null, dest: null, visee: -1, vis: null, regarde: null, tT: 0, temps: 0, drag: null, stats: cartes.map(() => ({ degats: 0, morts: 0 })), video: null, dernierTueur: null };
 
 // ---------- moteur ----------
@@ -67,7 +68,7 @@ const vP = new THREE.Vector3();
 function ecran(x, y, z) { vP.set(x, y, z).project(camera); const w = G.couche ? W - 300 : W; return [(vP.x * 0.5 + 0.5) * w, (0.5 - vP.y / 2) * H]; }
 function flotter(j, txt, cls = '', dy = 0) { const p = plateau.pos(j), [x, y] = ecran(p.x, cls.includes('prevu') ? 0.45 : 1.15, p.z), d = el('div', { class: 'degat ' + cls }, txt); d.style.left = Math.max(34, Math.min(W - 34, x)) + 'px'; d.style.top = y - dy + 'px'; $('flottants').append(d); if (!cls.includes('prevu')) setTimeout(() => d.remove(), 1200); return d; }
 // bulle de parole : la formule magique que le mage est en train de crier
-function bulleParole(i, txt) { const p = plateau.pos(i), [x, y] = ecran(p.x, 1.95, p.z), d = el('div', { class: 'parole' + (i > 3 ? ' lui' : '') }, txt); d.style.left = Math.max(96, Math.min(W - 96, x)) + 'px'; d.style.top = Math.max(84, y - 12) + 'px'; $('flottants').append(d); setTimeout(() => d.remove(), 1700); }
+function bulleParole(i, txt) { const p = plateau.pos(i), [x, y] = ecran(p.x, 1.95, p.z), d = el('div', { class: 'parole' + (i >= NB ? ' lui' : '') }, txt); d.style.left = Math.max(96, Math.min(W - 96, x)) + 'px'; d.style.top = Math.max(84, y - 12) + 'px'; $('flottants').append(d); setTimeout(() => d.remove(), 1700); }
 // bruit écrit en grosses lettres, comme dans une bande dessinée
 function onomatopee(txt, x, z) { const [a, b] = ecran(x, 1.5, z), d = el('div', { class: 'bruit' }, txt); d.style.top = Math.max(60, b - 34) + 'px'; d.style.setProperty('--r', Math.round(Math.random() * 24 - 12) + 'deg'); $('flottants').append(d); const l = d.offsetWidth / 2 + 12; d.style.left = Math.max(l, Math.min(W - l, a)) + 'px'; setTimeout(() => d.remove(), 1000); }
 function annonce(txt, sous = '') { const a = $('annonce'); a.className = ''; void a.offsetWidth; a.replaceChildren(txt, ...(sous ? [el('small', {}, sous)] : [])); a.classList.add('on'); }
@@ -79,7 +80,7 @@ function fiche(j, ap = null) {                                                  
   const c = cartes[j], f = $('fiche'), eff = R.famEff(G.e, j), r = R.ROLES[eff], def = G.e.fixe[j].defenseur, copie = G.e.fixe[j].famille === 'copie', rr = role(c), txt = def ? R.TIR_DEFENSEUR : r.tir;
   if (ap) f.replaceChildren(el('div', { class: 'bilan' }, ap.combo && el('b', { class: 'combo' }, 'Combo'), ...(ap.touches.length ? ap.touches.map((t) => el('b', { class: t.mort ? 'mort' : '' }, `${nomDe(t.j)} ${t.mort ? 'éliminé' : '−' + t.degats}`)) : [el('b', { class: 'rien' }, def ? 'Protège sans frapper' : 'Personne à portée')])));
   else f.replaceChildren(el('h2', {}, `${c.nom} · ${(copie ? 'double, ' : '') + r.piece.toLowerCase()}`), el('p', {}, `${txt} `, el('b', {}, `${Math.round(rr.degats * (G.e.n === 0 && R.camp(j) === 0 ? 0.5 : 1))} dégâts.`)));
-  f.classList.toggle('lui', j > 3); f.hidden = false; $('consigne').hidden = true;
+  f.classList.toggle('lui', j >= NB); f.hidden = false; $('consigne').hidden = true;
 }
 function consigne(txt, sous = '') { $('fiche').hidden = true; const c = $('consigne'); c.hidden = false; c.replaceChildren(txt, ...(sous ? [el('small', {}, sous)] : [])); }
 const main = [];                                                                // les 4 cartes du joueur, toujours visibles ; toucher une carte choisit son mage
@@ -97,7 +98,7 @@ function minuteur() {
 const BLEU = 0x1f8fff, ROUGE = 0xff2844, OR = 0xffb81c, VERT = 0x23e08a, prevus = [];
 function nettoyer() { prevus.splice(0).forEach((d) => d.remove()); for (const m of plateau.mages) if (m) { m.cible = false; m.perte = 0; m.sel = false; } plateau.montrerFantome(null); }
 function afficher() {
-  nettoyer(); majMain(); const e = G.e, i = G.sel, mien = G.phase === 'moi'; for (let j = 0; j < 8; j++) if (plateau.mages[j]) plateau.mages[j].jouable = j < 4 && mien ? (i == null ? true : i === j) : undefined;
+  nettoyer(); majMain(); const e = G.e, i = G.sel, mien = G.phase === 'moi'; for (let j = 0; j < 2 * NB; j++) if (plateau.mages[j]) plateau.mages[j].jouable = j < NB && mien ? (i == null ? true : i === j) : undefined;
   const act = $('actions'); act.classList.add('vide'); $('viser').hidden = true;
   if (!mien) { plateau.allume(0, []); plateau.allume(1, []); return; }
   if (G.regarde != null) { const j = G.regarde; plateau.mages[j].sel = true; plateau.allume(0, R.coups(e, j).map((c) => ({ c, col: ROUGE, force: 0.7 }))); plateau.allume(1, []); fiche(j); return; }   // possibilités d'un mage adverse
@@ -120,11 +121,11 @@ canvas.addEventListener('pointerdown', (ev) => {
   if (cf.actif) return; if (G.phase !== 'moi' || doigt) return; const x = ev.clientX, y = ev.clientY, w = G.couche ? W - 300 : W, j = plateau.mageSous(camera, x, y, w, H), c = plateau.caseSous(camera, x, y, w, H);
   try { canvas.setPointerCapture(ev.pointerId); } catch (e) { /* sans importance */ }
   doigt = { id: ev.pointerId, x, y, j, c, glisse: false };
-  if (j != null && j < 4 && !(G.sel === j)) { doigt.neuf = true; choisir(j); }
+  if (j != null && j < NB && !(G.sel === j)) { doigt.neuf = true; choisir(j); }
 });
 canvas.addEventListener('pointermove', (ev) => {
   if (!doigt || ev.pointerId !== doigt.id || G.phase !== 'moi') return; if (!doigt.glisse && Math.hypot(ev.clientX - doigt.x, ev.clientY - doigt.y) < 14) return;
-  if (doigt.j == null || doigt.j > 3 || G.sel !== doigt.j) return; const w = G.couche ? W - 300 : W, s = plateau.solSous(camera, ev.clientX, ev.clientY, w, H); if (!s) return;
+  if (doigt.j == null || doigt.j >= NB || G.sel !== doigt.j) return; const w = G.couche ? W - 300 : W, s = plateau.solSous(camera, ev.clientX, ev.clientY, w, H); if (!s) return;
   if (!doigt.glisse) { doigt.glisse = true; afficher(); }
   const { x, z } = s, loin = (c) => { const p = P(c); return Math.hypot(p.x - x, (p.z - z) / plateau.PROF); }; plateau.porter(G.sel, x, z);
   let c = null, d = 1.6; for (const k of R.coups(G.e, G.sel)) { const l = loin(k); if (l < d) { d = l; c = k; } } if (loin(G.e.pos[G.sel]) < Math.min(0.55, d)) c = null;   // la case permise la plus proche du doigt ; revenir au départ annule
@@ -134,7 +135,7 @@ const relache = (ev) => {
   if (!doigt || ev.pointerId !== doigt.id) return; const d = doigt; doigt = null; if (d.glisse && !(G.phase === 'moi' && G.dest != null && ev.type !== 'pointercancel')) { plateau.porter(null); plateau.ranger(G.e); } if (G.phase !== 'moi' || ev.type === 'pointercancel') return;
   if (d.glisse) { if (G.dest != null) lancer(G.sel, G.dest, -1); else afficher(); return; }                                         // glisser puis lâcher : le coup part
   if (d.neuf) return; const e = G.e, legal = G.sel != null ? R.coups(e, G.sel) : [];
-  if (d.j != null && d.j > 3) {                                                                                      // un adversaire : le viser si possible, sinon regarder ses possibilités
+  if (d.j != null && d.j >= NB) {                                                                                      // un adversaire : le viser si possible, sinon regarder ses possibilités
     if (G.dest != null) { const k = G.vis.touches.findIndex((t, n) => t.includes(d.j) && n !== G.vis.k); if (G.vis.touches[G.vis.k] && G.vis.touches[G.vis.k].includes(d.j)) return; if (k >= 0) { G.visee = k; son('p3', { gain: 0.3 }); afficher(); return; } }
     if (d.c >= 0 && legal.includes(d.c)) return tapCase(d.c); G.regarde = G.regarde === d.j ? null : d.j; if (G.regarde != null) { G.sel = G.dest = null; } afficher(); return;
   }
@@ -214,7 +215,7 @@ async function finPartie(f) {
   $('finTitre').textContent = nul ? 'Égalité' : g ? 'Victoire' : 'Défaite'; $('finTitre').classList.toggle('perdu', !g);
   const vie = [0, 1].map((c) => Math.round(R.vivants(G.e, c).reduce((s, j) => s + G.e.vie[j], 0))), n = R.vivants(G.e, g ? 0 : 1).length;
   $('finTxt').textContent = f.raison === 'limite' ? `60 coups joués. Vie restante : ${vie[0]} pour toi, ${vie[1]} pour l'ordinateur.` : `${g ? 'Tu gagnes' : 'L\'ordinateur gagne'} en ${G.e.n} coups, avec ${n} mage${n > 1 ? 's' : ''} encore debout.`;
-  const b = [0, 1, 2, 3].sort((x, y) => G.stats[y].degats + G.stats[y].morts * 300 - G.stats[x].degats - G.stats[x].morts * 300)[0], s = G.stats[b]; $('heros').replaceChildren(carteDe(b), el('div', {}, el('small', { class: 'mut' }, 'Ton meilleur mage'), el('b', {}, cartes[b].nom), `${s.degats} dégâts · ${s.morts} coup${s.morts > 1 ? 's' : ''} fatal${s.morts > 1 ? 's' : ''}`));
+  const b = miens.slice().sort((x, y) => G.stats[y].degats + G.stats[y].morts * 300 - G.stats[x].degats - G.stats[x].morts * 300)[0], s = G.stats[b]; $('heros').replaceChildren(carteDe(b), el('div', {}, el('small', { class: 'mut' }, 'Ton meilleur mage'), el('b', {}, cartes[b].nom), `${s.degats} dégâts · ${s.morts} coup${s.morts > 1 ? 's' : ''} fatal${s.morts > 1 ? 's' : ''}`));
   let r = null; const res = nul ? 'nul' : g ? 'victoire' : 'defaite', total = G.stats.slice(0, 4).reduce((a, x) => a + x.degats, 0), o = { contreOrdi: true, degatsInfliges: total }; try { r = AUTO || MANUEL ? recompense(PROFIL_VIDE, res, o) : profil.enregistrer(res, o); } catch (e) { /* mémoire pleine */ }
   if (r) { const x = r.gain, L = ligueDe(r.profil.trophees), bloc = (v, t) => el('div', { class: v < 0 ? 'moins' : '' }, (v > 0 ? '+' : '') + v, el('small', {}, t)); $('gains').replaceChildren(bloc(x.points, 'points'), bloc(x.trophees, `trophées · ${L.nom}`)); if (x.promotion) { $('promo').textContent = `Tu passes en ligue ${x.promotion.nom}`; $('promo').hidden = false; } }
   $('hud').hidden = true; $('fin').hidden = false;
@@ -236,19 +237,19 @@ function boucle(t) { if (MANUEL) return; requestAnimationFrame(boucle); const d 
 window.__echecs = { G, R, P, cf, camera, plateau, fx, cartes, lancer: (i, c, v) => lancer(i, c, v), choisir, poser, afficher, commencer: () => commencer(), renderer, get now() { return now; }, qualite: () => qualite, avance: async (n = 1, dt = 1 / 30) => { for (let k = 0; k < n; k++) { image(dt); await Promise.resolve(); await Promise.resolve(); await new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); }); } } };
 
 // ---------- démarrage ----------
-const quatre = (z, l) => $(z).replaceChildren(...l.map((j) => el('div', {}, carteDe(j), el('div', { class: 'r' }, roleCourt(cartes[j])))));
+const aligne = (z, l) => $(z).replaceChildren(...l.map((j) => el('div', {}, carteDe(j), el('div', { class: 'r' }, roleCourt(cartes[j])))));
 async function photos() { try { const a = await photo(moiHeros), b = await photo(luiHeros); for (const [id, u] of [['phMoi', a], ['phLui', b], ['advPh', b]]) { $(id).src = u; $(id).hidden = false; } G.photos = [a, b]; } catch (e) { console.warn('photo', e); } }
 async function init() {
   if (!pret.ok) { fatal('Ton équipe n\'est pas prête.', pret.raison); const a = el('a', { class: 'btn energy', style: 'margin:16px 8px 0' }, 'Choisir mon équipe'); a.dataset.page = 'equipe.html'; $('chargeSub').after(a); lierPages(); return; }
   const barre = (v) => { $('chargeBarre').style.width = Math.round(v * 100) + '%'; };
   try {
     await Promise.all([chargerBiblio(), ...infos.map((x) => iconePrete(x.icone)), document.fonts && document.fonts.load ? Promise.all(['40px "Lilita One"'].map((f) => document.fonts.load(f))).catch(() => {}) : null]);
-    await Promise.all([chargerMages(visuels.slice(0, 4), visuels.slice(4), (v) => barre(0.05 + v * 0.7)), plateau.decor()]);
+    await Promise.all([chargerMages(visuels.slice(0, NB), visuels.slice(NB), (v) => barre(0.05 + v * 0.7)), plateau.decor()]);
     const e = R.nouvelEtat(moi, lui, Math.random() < 0.5 || debutant ? 0 : 1); if (LOCAL && params.get('premier')) e.tour = +params.get('premier');
-    for (let i = 0; i < 8; i++) { await plateau.ajouter(i, { campM: R.camp(i), role: visuels[i], couleurs: infos[i].couleurs, icone: infos[i].icone, defenseur: e.fixe[i].defenseur, vieMax: e.fixe[i].vieMax }); barre(0.78 + (i + 1) * 0.02); await new Promise((r) => setTimeout(r)); }
+    for (let i = 0; i < 2 * NB; i++) { await plateau.ajouter(i, { campM: R.camp(i), role: visuels[i], couleurs: infos[i].couleurs, icone: infos[i].icone, defenseur: e.fixe[i].defenseur, vieMax: e.fixe[i].vieMax }); barre(0.78 + (i + 1) * 0.027); await new Promise((r) => setTimeout(r)); }
     await fx.precharger([...new Set([...infos.map((x) => x.icone), 'mirror-mirror', 'checked-shield', 'ghost', 'duck', 'cloud', ...(infos.some((x) => x.famille === 'element' || x.famille === 'copie') ? ['wave-crest', 'tornado', 'flower-twirl'] : []), ...(infos.some((x) => x.famille === 'ia') ? ['satellite'] : [])])]); if (moiHeros.chapeau) barre(0.97); G.e = e; plateau.ranger(e, true);
   } catch (e) { console.error(e); return fatal('Impossible de charger la partie.', String(e.message || e)); }
-  resize(); quatre('eqMoi', [0, 1, 2, 3]); quatre('eqLui', [4, 5, 6, 7]); main.push(...[0, 1, 2, 3].map((i) => { const b = el('button', { class: 'slot', onclick: () => { if (G.phase === 'moi' && G.sel !== i) choisir(i); } }, carteDe(i)); b.setAttribute('aria-label', cartes[i].nom); return b; })); $('main').replaceChildren(...main); $('advNom').textContent = luiHeros.nom; $('nomMoi').textContent = moiHeros.nom || 'Toi'; $('nomLui').textContent = luiHeros.nom + ' (ordinateur)'; photos(); if (debutant) $('debutTxt').textContent = 'Déplace un mage : son pouvoir part dès qu\'il arrive. Élimine les 4 mages adverses.';
+  resize(); aligne('eqMoi', miens); aligne('eqLui', miens.map((i) => i + NB)); main.push(...miens.map((i) => { const b = el('button', { class: 'slot', onclick: () => { if (G.phase === 'moi' && G.sel !== i) choisir(i); } }, carteDe(i)); b.setAttribute('aria-label', cartes[i].nom); return b; })); $('main').replaceChildren(...main); $('advNom').textContent = luiHeros.nom; $('nomMoi').textContent = moiHeros.nom || 'Toi'; $('nomLui').textContent = luiHeros.nom + ' (ordinateur)'; photos(); if (debutant) $('debutTxt').textContent = 'Déplace un mage : son pouvoir part dès qu\'il arrive. Élimine les 3 mages adverses.';
   $('charge').hidden = true; $('debut').hidden = false; G.phase = 'debut'; if (AUTO || MANUEL) commencer();
 }
 function commencer() {
